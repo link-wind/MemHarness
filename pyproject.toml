@@ -1,0 +1,51 @@
+[project]
+name = "memcanvas-workspace"
+version = "0.3.0"
+description = "MemCanvas monorepo: contractual compositional memory system & Tauri v2 research canvas"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "memcanvas-core",
+    "memcanvas-mcp",
+    "memcanvas-server",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.uv.workspace]
+members = [
+    "packages/memcanvas-core",
+    "packages/memcanvas-mcp",
+    "packages/memcanvas-server",
+]
+
+[tool.uv.sources]
+memcanvas-core = { workspace = true }
+memcanvas-mcp = { workspace = true }
+memcanvas-server = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.0",
+    "pytest>=8.3.0",
+    "ruff>=0.8.0",
+]
+research = [
+    "fastembed>=0.7,<1",
+    "numpy>=1.26,<3",
+    "scikit-learn>=1.6,<2",
+    "umap-learn>=0.5.7,<0.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
