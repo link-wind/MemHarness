@@ -25,7 +25,7 @@ def handoff_budget(context_window=None, image_count=0, file_count=0):
 def latest_turn(ws, session):
     if not session:
         return None
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         row = db.execute(
             """SELECT rowid,id FROM agent_runs WHERE session_id=? AND status!='rewound'
                AND rowid>? ORDER BY rowid DESC LIMIT 1""",
@@ -135,13 +135,13 @@ class Handoff:
 
 
 def persist(ws, run_id, handoff):
-    with ws.store.transaction():
+    with ws.harness_store.transaction():
         config = ws.runs.get_run(run_id).config
         ws.runs.update_run(run_id, config={**config, "handoff": handoff.metadata})
 
 
 def build_handoff(ws, session, adapter, attachments, *, run_id, before=None, reason=None):
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         rows = db.execute(
             """SELECT id FROM agent_runs WHERE session_id=? AND rowid>? AND status!='rewound'
                AND (? IS NULL OR rowid<?) ORDER BY rowid""",
@@ -221,7 +221,7 @@ def overflow(result):
 def remember(ws, sid, key, adapter, run_id, rowid, thread, retired):
     if not thread:
         return
-    with ws.store.transaction():
+    with ws.harness_store.transaction():
         mapping = ws.runs.get_session(sid).external_session
         entry = dict(
             thread_id=thread,

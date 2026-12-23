@@ -108,7 +108,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
             ws = state.workspace
             # Preserve _switch_lock -> store lock order when reading preferences.
             prefs = state.coding_preferences()
-            with ws.store.transaction():
+            with ws.dual_transaction():
                 ws.store.get_canvas(canvas_id)
                 session = create_bot_session(ws, canvas_id, req, prefs, state)
             return changed(session)
@@ -129,7 +129,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     async def patch_session(session_id: str, req: SessionPatch) -> dict[str, Any]:
         async with workspace_change_lock:
             if req.archived is not None:
-                with state.workspace.store.transaction() as conn:
+                with state.workspace.harness_store.transaction() as conn:
                     if conn.execute(
                         "SELECT 1 FROM workbench_bots WHERE home_session_id=?", (session_id,)
                     ).fetchone():

@@ -24,6 +24,7 @@ def request_project(state, request):
         return None
     pid = request.headers.get("X-MemCanvas-Project")
     db = state.workspace.store._conn
+    hdb = state.workspace.harness_store._conn
     cid = request.query_params.get("canvas_id")
     if len(parts) > 2:
         group, key = parts[1:3]
@@ -37,7 +38,7 @@ def request_project(state, request):
             if group == "agent":
                 group, key = parts[2:4]
             if table := ENTITY_TABLES.get(group):
-                row = db.execute(f"SELECT canvas_id FROM {table} WHERE id=?", (key,)).fetchone()
+                row = hdb.execute(f"SELECT canvas_id FROM {table} WHERE id=?", (key,)).fetchone()
                 if row:
                     cid = row[0]
     if cid and (owner := ownership(db, cid)):

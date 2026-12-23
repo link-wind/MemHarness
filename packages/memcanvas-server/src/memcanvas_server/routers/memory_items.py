@@ -126,8 +126,8 @@ def router(state, *, project=False):
     def write(cid):
         with state.repo_workspace() as (ws, directory):
             ws.scope.require("human", cid, "write")
-            with ws.store.transaction() as db:
-                yield ws, directory, db
+            with ws.dual_transaction() as (db, hdb):
+                yield ws, directory, db, hdb
             state.hub.publish_raw({"event_type": "bot.updated", "canvas_id": cid, "payload": {}})
 
     @api.get("/items")
@@ -155,7 +155,7 @@ def router(state, *, project=False):
     @api.post("/items")
     def add(req: AddMemory, cid: str = target) -> SavedMemory:
         _validate(req.title, req.content)
-        with write(cid) as (ws, directory, db):
+        with write(cid) as (ws, directory, db, hdb):
             clear_matching(db, cid, req.content)
             node, rev = save_node(
                 ws,
@@ -165,7 +165,7 @@ def router(state, *, project=False):
                 content=req.content,
                 metadata=memory_metadata(req.category),
             )
-            enqueue_memory(db, cid, node)
+            enqueue_memory(hdb, cid, node)
             return dict(item=_item(node, directory), working_rev=rev)
 
     @api.patch("/items/{node_id}")
@@ -173,7 +173,7 @@ def router(state, *, project=False):
         changes = req.model_dump(exclude_none=True, exclude={"category"})
         if not changes and not req.category:
             raise HTTPException(422, "No changes")
-        with write(cid) as (ws, directory, db):
+        with write(cid) as (ws, directory, _, hdb):
             old = _active(ws, cid, node_id)
             _validate(req.content or old.content, req.title or old.title)
             node, rev = save_node(
@@ -184,15 +184,15 @@ def router(state, *, project=False):
                 metadata=memory_metadata(req.category or _category(old), old),
                 **changes,
             )
-            enqueue_memory(db, cid, node)
+            enqueue_memory(hdb, cid, node)
             return dict(item=_item(node, directory), working_rev=rev)
 
     @api.post("/items/{node_id}/forget")
     def forget(node_id: str, req: ForgetMemory | None = None, cid: str = target) -> ForgetResult:
-        with write(cid) as (ws, _, db):
+        with write(cid) as (ws, _, db, hdb):
             n = _active(ws, cid, node_id)
             rid = (req and req.run_id) or n.metadata.get("source_run_id")
-            remove_pending_memory(db, cid, n.id)
+            remove_pending_memory(hdb, cid, n.id)
             key = uuid4().hex
             db.execute(
                 """INSERT INTO forgotten_memories
@@ -226,7 +226,7 @@ def router(state, *, project=False):
                 metadata={**n.metadata, "forgotten_edges": edges},
             )
             for source in {rid, n.metadata.get("source_run_id")}:
-                _mark(db, cid, source, n.id, True)
+                _mark(hdb, cid, source, n.id, True)
             return dict(forgotten_id=key, node_id=n.id, working_rev=rev)
 
     @api.get("/forgotten")
@@ -244,7 +244,7 @@ def router(state, *, project=False):
 
     @api.post("/forgotten/{forgotten_id}/restore")
     def restore(forgotten_id: str, cid: str = target) -> RestoreResult:
-        with write(cid) as (ws, _, db):
+        with write(cid) as (ws, _, db, hdb):
             row = db.execute(
                 "SELECT * FROM forgotten_memories WHERE id=? AND canvas_id=?", (forgotten_id, cid)
             ).fetchone()
@@ -289,8 +289,8 @@ def router(state, *, project=False):
                         continue
             db.execute("DELETE FROM forgotten_memories WHERE id=?", (forgotten_id,))
             for source in {row["source_run_id"], node.metadata.get("source_run_id")}:
-                _mark(db, cid, source, nid, False)
-            enqueue_memory(db, cid, node)
+                _mark(hdb, cid, source, nid, False)
+            enqueue_memory(hdb, cid, node)
             return dict(restored_node_id=node.id, working_rev=rev)
 
     return api

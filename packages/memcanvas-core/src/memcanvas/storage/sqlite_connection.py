@@ -122,6 +122,10 @@ class SQLiteConnection:
         raw_conn.row_factory = sqlite3.Row
         self._conn = _LockedConnection(raw_conn, self._lock)
         self._subscribers: list[EventSubscriber] = []
+        self._before_canvas_delete_hooks: list[Callable[[str], None]] = []
+        self._after_canvas_delete_hooks: list[Callable[[str], None]] = []
+        self._proposal_decision_hooks: list[Callable[[str, str, str], None]] = []
+        self._approval_checker: Callable[[str, str, str], bool] | None = None
         self._pending_events: list[EventRecord] = []
         self._in_tx = False
         try:
@@ -130,31 +134,37 @@ class SQLiteConnection:
             self._conn.close()
             raise
 
-    extra_schema = ""
-
     def _init_db(self) -> None:
         self._conn.execute("PRAGMA foreign_keys = ON;")
         self._conn.execute("PRAGMA busy_timeout = 5000;")
         if self.db_path != ":memory:":
             self._conn.execute("PRAGMA journal_mode = WAL;")
-        self._conn.executescript(SCHEMA_SQL + self.extra_schema)
+        self._conn.executescript(SCHEMA_SQL)
         self._conn.execute("PRAGMA foreign_keys = OFF;")
         self._conn.execute("PRAGMA legacy_alter_table = ON;")
         try:
             with self.transaction():
                 self._ensure_schema_migrations()
-                for statement in (
-                    FORGOTTEN_MEMORY_SQL + MEMORY_GOVERNANCE_SQL
-                ):
+                for statement in FORGOTTEN_MEMORY_SQL + MEMORY_GOVERNANCE_SQL:
                     self._conn.execute(statement)
                 migrate_projects(self._conn, self.db_path)
-                self._migrate_extensions()
         finally:
             self._conn.execute("PRAGMA legacy_alter_table = OFF;")
             self._conn.execute("PRAGMA foreign_keys = ON;")
 
-    def _migrate_extensions(self) -> None:
-        """Register optional storage extensions in the same migration transaction."""
+    def register_before_canvas_delete(self, callback: Callable[[str], None]) -> None:
+        self._before_canvas_delete_hooks.append(callback)
+
+    def register_after_canvas_delete(self, callback: Callable[[str], None]) -> None:
+        self._after_canvas_delete_hooks.append(callback)
+
+    def register_proposal_decision(self, callback: Callable[[str, str, str], None]) -> None:
+        self._proposal_decision_hooks.append(callback)
+
+    def set_approval_checker(
+        self, checker: Callable[[str, str, str], bool] | None
+    ) -> None:
+        self._approval_checker = checker
 
     def _ensure_schema_migrations(self) -> None:
         """Idempotently add new columns when opening legacy MemCanvas SQLite workspaces."""

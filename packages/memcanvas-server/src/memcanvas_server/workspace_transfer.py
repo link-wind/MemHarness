@@ -198,7 +198,12 @@ class WorkspaceTransfer:
             previous = None
             if overwrite_current:
                 old.close()
-            for sidecar in ("memcanvas.db-wal", "memcanvas.db-shm"):
+            for sidecar in (
+                "memcanvas.db-wal",
+                "memcanvas.db-shm",
+                "harness.db-wal",
+                "harness.db-shm",
+            ):
                 stale = staging / sidecar
                 if stale.exists():
                     stale.unlink()

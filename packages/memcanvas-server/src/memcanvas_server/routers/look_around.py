@@ -37,7 +37,7 @@ def router(state, *, project=False):
     def suggestions(bot_id: str, cid: str = target) -> BotSuggestionsResponse:
         with state.repo_workspace() as (ws, _):
             bot = engine.get_bot(ws, cid, bot_id, "read")
-            rows = engine.history(ws.store._conn, cid, bot_id, only_open=True)
+            rows = engine.history(ws.harness_store._conn, cid, bot_id, only_open=True)
             with _guard:
                 running = (state.workspace_dir, bot_id) in _running
             return dict(
@@ -66,7 +66,7 @@ def router(state, *, project=False):
                     local = list(engine.sense(ws, directory, bot))
                     if req.mode == "quick":
                         return local, None
-                    previous = engine.history(ws.store._conn, cid, bot_id)
+                    previous = engine.history(ws.harness_store._conn, cid, bot_id)
                     return local, (
                         state.coding_preferences(),
                         cli.build_prompt(directory, bot, local, previous),
@@ -77,7 +77,7 @@ def router(state, *, project=False):
             with state.repo_workspace() as (current, path):
                 if current is not ws or path != directory:
                     raise HTTPException(409, "Workspace changed")
-                with ws.store.transaction() as db:
+                with ws.harness_store.transaction() as db:
                     engine.get_bot(ws, cid, bot_id, "write")
                     result, changed = engine.reconcile(db, cid, bot_id, local, extra)
                 if changed:
@@ -92,7 +92,7 @@ def router(state, *, project=False):
         bot_id: str, suggestion_id: str, req: SuggestionAction, cid: str = target
     ) -> SuggestionActionResponse:
         with state.repo_workspace() as (ws, _):
-            with ws.store.transaction() as db:
+            with ws.harness_store.transaction() as db:
                 engine.get_bot(ws, cid, bot_id, "write")
                 result = engine.act(db, cid, bot_id, suggestion_id, req.action)
             publish(cid, bot_id)

@@ -20,17 +20,22 @@ from test_v064_phase4_history import home
 def test_reopen_legacy(tmp_path):
     path = tmp_path / "legacy.db"
     old = HarnessWorkspace(path)
-    names = {"memory_tidy_runs", "memory_salvage_state", "session_ride_along"}
+    mem_names = {"memory_tidy_runs", "memory_salvage_state"}
     with old.store.transaction() as db:
-        for name in names:
+        for name in mem_names:
             db.execute(f"DROP TABLE {name}")
+    with old.harness_store.transaction() as hdb:
+        hdb.execute("DROP TABLE session_ride_along")
     old.close()
     for _ in range(2):
         ws = HarnessWorkspace(path)
-        assert names <= {r[0] for r in ws.store._conn.execute("SELECT name FROM sqlite_master")}
+        assert mem_names <= {r[0] for r in ws.store._conn.execute("SELECT name FROM sqlite_master")}
+        assert "session_ride_along" in {
+            r[0] for r in ws.harness_store._conn.execute("SELECT name FROM sqlite_master")
+        }
         assert (
             "WHERE delivered_run_id IS NULL"
-            in ws.store._conn.execute(
+            in ws.harness_store._conn.execute(
                 "SELECT sql FROM sqlite_master WHERE name='idx_ride_along_pending'"
             ).fetchone()[0]
         )
@@ -278,7 +283,7 @@ def test_ride_along_queue(memory):
         ws.runs.create_session(sid, cid)
         if sid != "fresh":
             ws.runs.update_session(sid, external_session={"key": "id"}, archived=sid == "archived")
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         assert not enqueue_ride_along(db, cid, "memory_updated", "token: abc")
         for i in range(22):
             assert (
@@ -340,7 +345,7 @@ def test_real_resume_slash_and_bubble(memory, desk, monkeypatch):
     assert entries[0]["summary"] == "Prefer isolated transactions"
     assert "ride_along" not in turn("Again")["config"] and packets[-1] == "Again"
     other = wait(client, launch(desk, "basic", prompt="统一使用 SQLite 索引。"))
-    row = ws.store._conn.execute(
+    row = ws.harness_store._conn.execute(
         "SELECT * FROM session_ride_along WHERE delivered_run_id IS NULL"
     ).fetchone()
     assert row["session_id"] == sid and row["session_id"] != other["session_id"]
@@ -356,7 +361,7 @@ def test_pending_tidy_and_real_drift(memory, desk, tmp_path):
     file.write_text("ready")
     (item,) = capture("Decision: boot.py loads the environment", files=["boot.py"])
     file.unlink()
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         enqueue_ride_along(
             db, cid, "memory_updated", item["content"], payload={"node_id": item["node_id"]}
         )
@@ -364,7 +369,7 @@ def test_pending_tidy_and_real_drift(memory, desk, tmp_path):
     def pending():
         return [
             r[0]
-            for r in ws.store._conn.execute(
+            for r in ws.harness_store._conn.execute(
                 "SELECT summary FROM session_ride_along WHERE delivered_run_id IS NULL"
             )
         ]

@@ -14,7 +14,7 @@ from memcanvas_server.coding.checkpoints import restore_files, validate_range
 def conversation_history(ws, session):
     if not session:
         return ""
-    with ws.store.transaction() as conn:
+    with ws.harness_store.transaction() as conn:
         rows = conn.execute(
             """SELECT substr(prompt,1,4096), substr(final_answer,1,12288) FROM agent_runs
                WHERE session_id=? AND rowid>? AND status NOT IN ('running','rewound')

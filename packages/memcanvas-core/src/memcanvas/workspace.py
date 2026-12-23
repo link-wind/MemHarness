@@ -16,8 +16,6 @@ from memcanvas.storage.sqlite_store import SQLiteStore
 class MemCanvasWorkspace:
     """Entry point for opening or creating a local MemCanvas SQLite workspace."""
 
-    _store_type = SQLiteStore
-
     def __init__(
         self,
         db_path: str | Path = ":memory:",
@@ -26,7 +24,7 @@ class MemCanvasWorkspace:
         allow_transitive_capsule_read: bool = True,
         local_owner_id: str | None = None,
     ) -> None:
-        self.store = self._store_type(db_path)
+        self.store = SQLiteStore(db_path)
         self.scope = ScopeManager(
             self.store,
             allow_transitive_capsule_read=allow_transitive_capsule_read,

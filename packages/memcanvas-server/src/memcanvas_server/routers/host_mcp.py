@@ -51,7 +51,7 @@ def router(state):
     def notify(ws, name, action):
         groups = tracker.change(name, action)
         for cid, sessions in groups.items():
-            with ws.store.transaction() as db:
+            with ws.harness_store.transaction() as db:
                 enqueue_ride_along(
                     db,
                     cid,

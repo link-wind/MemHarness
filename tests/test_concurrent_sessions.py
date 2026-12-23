@@ -11,7 +11,7 @@ def test_session_migration_and_metadata(tmp_path: Path) -> None:
     path = tmp_path / "workspace.db"
     with HarnessWorkspace(path) as ws:
         ws.runs.create_session("old", "canvas")
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path.with_name("harness.db"))
     conn.execute("DROP TABLE execution_checkouts")
     conn.execute("DROP INDEX idx_run_session_key")
     conn.execute("ALTER TABLE agent_runs DROP COLUMN idempotency_key")
@@ -20,6 +20,7 @@ def test_session_migration_and_metadata(tmp_path: Path) -> None:
     with HarnessWorkspace(path) as ws:
         assert ws.runs.list_checkouts(repo_root="repo") == []
         assert ws.runs.get_session("old").bound_node_ids == []
+        ws.canvas.create_canvas("human", "Canvas", canvas_id="canvas")
         ws.runs.update_session(
             "old",
             executor="codex",

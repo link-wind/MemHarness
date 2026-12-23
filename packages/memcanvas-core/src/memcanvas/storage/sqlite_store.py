@@ -22,4 +22,6 @@ class SQLiteStore(
     """
 
     def on_proposal_decision(self, canvas_id: str, proposal_id: str, decision: str) -> None:
-        """Let extensions record the decision in the current transaction."""
+        """Let extensions record the decision."""
+        for hook in getattr(self, "_proposal_decision_hooks", ()):
+            hook(canvas_id, proposal_id, decision)

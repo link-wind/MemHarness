@@ -33,8 +33,7 @@ def notify(db, event: MemoryChangeEvent):
 
 
 def apply_tidy_ops(ws, ws_dir, cid, ops=None, *, expected_rev=None, owner_names=()):
-    db = ws.harness_store._conn
-    with http_errors():
+    with http_errors(), ws.dual_transaction() as (_, db):
         return core.apply_tidy_ops(
             ws, ws_dir, cid, ops, expected_rev=expected_rev, owner_names=owner_names,
             on_change=partial(notify, db), on_archive=partial(remove_pending_memory, db),
@@ -42,7 +41,7 @@ def apply_tidy_ops(ws, ws_dir, cid, ops=None, *, expected_rev=None, owner_names=
 
 
 def undo_tidy_run(ws, cid, run_id):
-    with http_errors():
+    with http_errors(), ws.dual_transaction() as (_, db):
         return core.undo_tidy_run(
-            ws, cid, run_id, on_undo=partial(undo_tidy_notifications, ws.harness_store._conn)
+            ws, cid, run_id, on_undo=partial(undo_tidy_notifications, db)
         )

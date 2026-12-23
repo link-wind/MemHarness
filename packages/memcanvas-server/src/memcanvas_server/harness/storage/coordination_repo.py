@@ -5,6 +5,8 @@ from uuid import uuid4
 
 from memcanvas.domain.errors import NotFoundError
 
+from .schema import PROJECT_TABLES
+
 
 def now():
     return datetime.now(UTC).isoformat()
@@ -44,6 +46,8 @@ class CoordinationRepository:
 
     def insert(self,table,**fields):
         data=dict(columns(fields))
+        if table in PROJECT_TABLES and "project_id" not in data and "canvas_id" in data:
+            data["project_id"]=self.store.resolve_project_id(data["canvas_id"])
         with self.store.transaction() as db:
             return db.execute(f"INSERT INTO {table} ({','.join(data)}) "
                        f"VALUES ({','.join('?' for _ in data)})",tuple(data.values())).lastrowid

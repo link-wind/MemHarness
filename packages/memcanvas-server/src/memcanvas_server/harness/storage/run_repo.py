@@ -124,8 +124,8 @@ class RunRepository(RunCheckouts, RunTraces):
     def register_run(self, record: AgentRunRecord) -> AgentRunRecord:
         """Recheck under BEGIN IMMEDIATE so competing sidecars cannot both launch."""
         assert record.session_id is not None
+        self._store.verify_canvas(record.canvas_id)
         with self._store.transaction() as conn:
-            self._store.get_canvas(record.canvas_id)
             if existing := self.check_launch(
                 record.session_id, record.canvas_id, record.idempotency_key
             ):

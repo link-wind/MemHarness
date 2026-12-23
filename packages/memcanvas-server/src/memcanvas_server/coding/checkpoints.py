@@ -124,7 +124,7 @@ def capture_turn(ws, env, sid, rowid, *, post=False):
             )
     except Exception as exc:
         update["checkpoint_error"] = str(exc)[:500]
-    with ws.store.transaction():
+    with ws.harness_store.transaction():
         ws.runs.update_run(env.run_id, config={**ws.runs.get_run(env.run_id).config, **update})
 
 
@@ -142,8 +142,9 @@ def validate_range(ws, directory, root, runs):
             raise RunConflictError("This worktree is no longer owned by the session.")
         path = validate_checkout(directory, record)
         _check_operation(path)
-    if ws.store.db_path != ":memory:" and Path(ws.store.db_path).resolve().is_relative_to(path):
-        raise RunConflictError("The checkout contains live workspace data.")
+    for db_path in (ws.store.db_path, ws.harness_store.db_path):
+        if db_path != ":memory:" and Path(db_path).resolve().is_relative_to(path):
+            raise RunConflictError("The checkout contains live workspace data.")
     if (_git_dir(path, "--git-dir") / "index").is_symlink():
         raise RunConflictError("Redirected Git index.")
     scope = _scope(first.checkout_id or first.session_id)

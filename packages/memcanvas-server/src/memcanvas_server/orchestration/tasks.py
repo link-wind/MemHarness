@@ -100,7 +100,7 @@ def create(state,cid,req):
     repo=ws.coordination
     base=baseline(state.project_dir)
     prefs = state.coding_preferences()
-    with ws.store.transaction():
+    with ws.harness_store.transaction():
         view=bot_home(ws,cid,HomeRequest(workspace_dir=str(state.project_dir),bot_id=req.bot_id),
                       prefs=prefs)
         bot=repo.get("workbench_bots",view["bot_id"])
@@ -122,7 +122,7 @@ def edit(state,tid,req,*,scope=None,raw=None,failure=None):
     ws=state.workspace
     repo=ws.coordination
     base=baseline(state.project_dir)
-    with ws.store.transaction():
+    with ws.harness_store.transaction():
         task=task_for(state,tid,True)
         editable(task)
         prev=repo.draft(task)
@@ -180,7 +180,7 @@ def approve(state,tid,req):
     ws=state.workspace
     repo=ws.coordination
     base=baseline(state.project_dir)
-    with ws.store.transaction():
+    with ws.harness_store.transaction():
         task=task_for(state,tid,True)
         prior=repo.one("SELECT * FROM task_confirmations WHERE confirmation_key=?",
                        req.confirmation_key)

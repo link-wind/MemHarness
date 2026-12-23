@@ -46,7 +46,7 @@ def workspace_lifespan(
                 if "preferred_coding_agent" in prefs.model_fields_set
                 else []
             )
-            recent = state.workspace.store._conn.execute(
+            recent = state.workspace.harness_store._conn.execute(
                 "SELECT executor FROM agent_sessions WHERE archived=0 AND turn_count>0 "
                 "ORDER BY updated_at DESC LIMIT 12"
             ).fetchall()

@@ -64,7 +64,7 @@ def test_builtin_session_replays_with_local_cli_without_rewriting_old_runs(tmp_p
         ws = app.state.memcanvas.workspace
         cid = ws.canvas.create_canvas("human", "Legacy").id
         ws.runs.create_session("old", cid, executor="builtin", model="obsolete")
-        with ws.store.transaction() as db:
+        with ws.harness_store.transaction() as db:
             db.execute(
                 """INSERT INTO agent_runs
                 (id,canvas_id,session_id,actor_id,prompt,model,status,created_at)
@@ -133,7 +133,7 @@ def test_archived_worker_is_readable_and_follow_up_replays_locally(tmp_path, mon
         assert attempt["checkout_id"] and dialect.directories[0] != repo
         assert (dialect.directories[0] / "app.py").read_bytes() == (repo / "app.py").read_bytes()
         # Simulate the routing fields of a historical confirmed worker.
-        with ws.store.transaction() as db:
+        with ws.harness_store.transaction() as db:
             db.execute("""UPDATE plan_items SET executor='builtin',model='obsolete',
                 frozen_json=json_set(frozen_json,'$.executor','builtin','$.model','obsolete')""")
             db.execute(
@@ -158,5 +158,5 @@ def test_archived_worker_is_readable_and_follow_up_replays_locally(tmp_path, mon
         run = client.get(run_url).json()["run"]
         assert run["config"]["coding_agent"] == "codex"
         assert run["model"] != "obsolete" and "worker evidence" in run["prompt"]
-        db = app.state.memcanvas.workspace.store._conn
+        db = app.state.memcanvas.workspace.harness_store._conn
         assert tuple(db.execute("SELECT * FROM plan_items").fetchone()) == before

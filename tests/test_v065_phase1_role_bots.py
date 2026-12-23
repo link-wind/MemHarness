@@ -27,7 +27,7 @@ def test_legacy_bot_migration(tmp_path):
             role="Existing role",
             coordinator=1,
         )
-    with sqlite3.connect(path) as db:
+    with sqlite3.connect(path.with_name("harness.db")) as db:
         for col in (
             "template_key",
             "soul_markdown",

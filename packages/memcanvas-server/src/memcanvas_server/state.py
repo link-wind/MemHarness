@@ -24,6 +24,7 @@ from pydantic import ValidationError
 
 from memcanvas_server.coding.adapters import CodingAgentId, validate_cli_override
 from memcanvas_server.file_lock import lock_exclusive
+from memcanvas_server.harness.event_bridge import bridge_external_memory_events
 from memcanvas_server.harness.workspace import HarnessWorkspace
 from memcanvas_server.run_manager import RunManager
 from memcanvas_server.runtime.event_bus import WebSocketEventHub
@@ -158,6 +159,7 @@ class ServerState(ProjectContext, WorkspaceTransfer):
             if events:
                 assert events[-1].seq is not None
                 self._last_synced_seq = events[-1].seq
+                bridge_external_memory_events(self.workspace, events)
             return events
 
     def resolve_workspace_target(self, new_dir: str | Path) -> Path:

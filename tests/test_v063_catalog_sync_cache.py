@@ -397,7 +397,7 @@ def test_startup_warms_only_recent_and_explicit_preference(tmp_path, monkeypatch
     cid = ws.canvas.create_canvas("human", "fixture").id
     ws.runs.create_session("used", cid, executor="agy")
     ws.runs.create_session("unused", cid, executor="codex")
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         db.execute("UPDATE agent_sessions SET turn_count=1 WHERE id='used'")
     calls = []
     started = threading.Event()

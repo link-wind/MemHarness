@@ -31,6 +31,7 @@ from memcanvas.engine.repo_sync import (
 
 from memcanvas_server.contracts import artifacts, workspace
 from memcanvas_server.harness.storage.schema import HARNESS_TRIGGERS, HARNESS_VIEWS
+from memcanvas_server.harness.storage.store import validate_harness_database
 from memcanvas_server.routers.common import (
     _ensure_canvas_role,
     _read_upload_limited,
@@ -197,11 +198,11 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
             if overwrite_current:
                 active = dict(state.run_manager.workspace_activity())
                 ws = state.workspace
-                for row in ws.store._conn.execute(
+                for row in ws.harness_store._conn.execute(
                     "SELECT id FROM agent_runs WHERE status='running'"
                 ).fetchall():
                     active.setdefault(row["id"], "running")
-                for row in ws.store._conn.execute(
+                for row in ws.harness_store._conn.execute(
                     "SELECT id, status FROM plan_item_attempts "
                     "WHERE status IN ('running','claiming','uncertain')"
                 ).fetchall():
@@ -223,7 +224,14 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with TemporaryDirectory(dir=target.parent, prefix=".memcanvas-upload-") as tmp:
                     staged = Path(tmp) / "workspace"
-                    summary = await asyncio.to_thread(restore_workspace_backup_zip, data, staged, extra_allowed_triggers=HARNESS_TRIGGERS, extra_allowed_views=HARNESS_VIEWS)
+                    summary = await asyncio.to_thread(
+                        restore_workspace_backup_zip,
+                        data,
+                        staged,
+                        extra_allowed_triggers=HARNESS_TRIGGERS,
+                        extra_allowed_views=HARNESS_VIEWS,
+                        extra_root_validators={"harness.db": validate_harness_database},
+                    )
                     sanitized = await asyncio.to_thread(state.sanitize_restored_metadata, staged)
                     for child in (staged / "projects").glob("prj_*"):
                         if child.is_dir():

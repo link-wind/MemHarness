@@ -21,14 +21,14 @@ from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_mcp import MemCanvasMCPServer
 from memcanvas_server.harness.mcp_server import HarnessMCPServer
 from memcanvas_server.harness.storage.run_repo import AgentRunRecord
-from memcanvas_server.harness.storage.schema import HARNESS_TRIGGERS, HARNESS_VIEWS
+from memcanvas_server.harness.storage.store import validate_harness_database
 from memcanvas_server.harness.workspace import HarnessWorkspace
 
 MEMORY_TABLES = {
     "projects", "canvases", "working_nodes", "working_edges", "snapshots", "snapshot_nodes",
     "snapshot_edges", "capsules", "capsule_imports", "scope_grants", "canvas_view_state",
     "events", "documents", "doc_chunks", "forgotten_memories", "memory_tidy_runs",
-    "memory_salvage_state", "fts_nodes", "fts_chunks",
+    "memory_salvage_state", "approved_memory_sources", "fts_nodes", "fts_chunks",
 }
 
 
@@ -109,7 +109,8 @@ def test_shared_file_and_harness_stdio(tmp_path):
         cid = ws.canvas.create_canvas("human", "Project").id
         assert tables(ws) == MEMORY_TABLES
     with HarnessWorkspace(path) as ws:
-        assert ws.harness_store is ws.store
+        assert ws.harness_store is not ws.store
+        assert tables(ws) == MEMORY_TABLES
         ws.runs.create_session("session", cid)
         ws.runs.create_run(AgentRunRecord(
             id="turn", canvas_id=cid, session_id="session", actor_id="human", model="m",
@@ -122,8 +123,7 @@ def test_shared_file_and_harness_stdio(tmp_path):
     restore_workspace_backup_zip(
         archive,
         target,
-        extra_allowed_triggers=HARNESS_TRIGGERS,
-        extra_allowed_views=HARNESS_VIEWS,
+        extra_root_validators={"harness.db": validate_harness_database},
     )
     server = HarnessMCPServer.from_workspace_dir(target)
     with server.workspace:
@@ -138,4 +138,4 @@ def test_shared_file_and_harness_stdio(tmp_path):
         result = json.loads(output.getvalue())["result"]
         page = json.loads(result["content"][0]["text"])
         assert page["text"] == "🚀" and page["next_text_offset"] == 3
-    assert list(target.glob("*.db")) == [target / "memcanvas.db"]
+    assert sorted(target.glob("*.db")) == [target / "harness.db", target / "memcanvas.db"]

@@ -9,7 +9,8 @@ from memcanvas.engine.export_backup import create_workspace_backup_zip, restore_
 from memcanvas.storage.project_repo import TABLES as MEMORY_TABLES
 from memcanvas_mcp.server import MemCanvasMCPServer
 from memcanvas_server.app import create_app
-from memcanvas_server.harness.storage.schema import HARNESS_TRIGGERS, HARNESS_VIEWS, PROJECT_TABLES
+from memcanvas_server.harness.storage.schema import PROJECT_TABLES
+from memcanvas_server.harness.storage.store import validate_harness_database
 from memcanvas_server.harness.workspace import HarnessWorkspace
 from p4_workspace import CHECKOUT, git
 from r4_fixture import copy_v05, hashes
@@ -28,14 +29,18 @@ def test_v05_all_rows_and_references(tmp_path):
         with HarnessWorkspace(path) as ws:
             assert hashes(path) == before
             db = ws.store._conn
+            hdb = ws.harness_store._conn
             item, = db.execute("SELECT * FROM projects")
             assert (item["name"], item["kind"], item["default_canvas_id"]) == (
                 "original", "git", "cvs_legacy"
             )
-            for table in TABLES:
+            for table in MEMORY_TABLES:
                 assert {row[0] for row in db.execute(f"SELECT project_id FROM {table}")} == {item["id"]}
+            for table in PROJECT_TABLES:
+                assert {row[0] for row in hdb.execute(f"SELECT project_id FROM {table}")} == {item["id"]}
             assert not db.execute("PRAGMA foreign_key_check").fetchall()
-            tree, = db.execute("SELECT worktree_path FROM execution_checkouts").fetchone()
+            assert not hdb.execute("PRAGMA foreign_key_check").fetchall()
+            tree, = hdb.execute("SELECT worktree_path FROM execution_checkouts").fetchone()
             assert Path(tree) == directory / "checkouts" / CHECKOUT
             assert git(Path(tree), "branch", "--show-current") == f"memcanvas/{CHECKOUT}"
             mcp = MemCanvasMCPServer(ws)
@@ -52,7 +57,7 @@ def test_v05_all_rows_and_references(tmp_path):
 def test_atomic_failure_rolls_back_ddl_and_data(tmp_path):
     path = copy_v05(tmp_path / "broken")
     with closing(sqlite3.connect(path)) as db, db:
-        db.execute("""CREATE TRIGGER stop_backfill BEFORE UPDATE ON execution_checkouts
+        db.execute("""CREATE TRIGGER stop_backfill BEFORE UPDATE ON canvases
                       BEGIN SELECT RAISE(ABORT,'fail last backfill'); END""")
     before = hashes(path)
     with pytest.raises(sqlite3.IntegrityError, match="fail last backfill"):
@@ -94,16 +99,20 @@ def test_projects_and_mcp(tmp_path):
         assert client.post(base + "/canvases", json={"title": "extra"}).is_success
         assert len(client.get(base + "/canvases").json()) == 2
         assert client.get(f"/api/canvases/{cid}", headers={"X-MemCanvas-Project": a["id"]}).status_code == 409
-        for table in TABLES[:-1]:
-            key = "id" if table == "canvases" else "canvas_id"
-            assert db.execute(f"SELECT project_id FROM {table} WHERE {key}=?", (cid,)).fetchone()[0] == pid
+        for table in MEMORY_TABLES:
+            assert db.execute(f"SELECT project_id FROM {table} WHERE id=?", (cid,)).fetchone()[0] == pid
+        hdb = ws.harness_store._conn
+        for table in PROJECT_TABLES[:-1]:
+            assert hdb.execute(f"SELECT project_id FROM {table} WHERE canvas_id=?", (cid,)).fetchone()[0] == pid
         rev = 0
         for status in ("pending", "rejected", "accepted", "superseded"):
-            with ws.store.transaction():
-                db.execute("""INSERT INTO memory_candidates
+            with ws.harness_store.transaction():
+                hdb.execute("""INSERT INTO memory_candidates
                     (id,canvas_id,kind,title,content,status,accepted_node_id,created_at,updated_at)
                     VALUES (?,?,'decision',?,?,?,?,'2026','2026')""",
                     (status, cid, status, status, "accepted" if status == "superseded" else status, status))
+            if status in ("accepted", "superseded"):
+                ws.store.record_approved_source(cid, status, status)
             _, rev = ws.canvas.upsert_node(
                 "human", cid, node_id=status, expected_rev=rev, title="policy " + status,
                 content="policy " + status, kind="decision",
@@ -149,7 +158,11 @@ def test_restore_checks_project_trigger_body_not_only_name(tmp_path):
             db.execute("""CREATE TRIGGER project_canvas_insert AFTER INSERT ON canvases
                           BEGIN SELECT 1; END""")
         altered = create_workspace_backup_zip(ws, source)
-    assert restore_workspace_backup_zip(valid, tmp_path / "valid", extra_allowed_triggers=HARNESS_TRIGGERS, extra_allowed_views=HARNESS_VIEWS)["canvas_count"] == 1
+    assert restore_workspace_backup_zip(
+        valid, tmp_path / "valid", extra_root_validators={"harness.db": validate_harness_database}
+    )["canvas_count"] == 1
     with pytest.raises(InvalidReferenceError, match="not a MemCanvas database"):
-        restore_workspace_backup_zip(altered, tmp_path / "altered", extra_allowed_triggers=HARNESS_TRIGGERS, extra_allowed_views=HARNESS_VIEWS)
+        restore_workspace_backup_zip(
+            altered, tmp_path / "altered", extra_root_validators={"harness.db": validate_harness_database}
+        )
     assert not (tmp_path / "altered").exists()

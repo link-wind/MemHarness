@@ -65,16 +65,17 @@ class RunCheckouts(RunRecords):
                 raise RunConflictError("Checkout session does not match canvas.")
             data = record.model_dump()
             data["candidate_verified"] = int(bool(record.candidate_verified))
+            data["project_id"] = self._store.resolve_project_id(record.canvas_id)
             conn.execute(
                 """INSERT INTO execution_checkouts
-                   (id, canvas_id, session_id, run_id, initial_run_id, parent_checkout_id,
-                    origin_sha, candidate_tested_sha, candidate_test_summary, candidate_verified,
-                    repo_root, worktree_path, branch_name, base_sha, target_branch, status,
-                    created_at, updated_at)
-                   VALUES (:id,:canvas_id,:session_id,:run_id,:initial_run_id,:parent_checkout_id,
-                           :origin_sha,:candidate_tested_sha,:candidate_test_summary,
-                           :candidate_verified,:repo_root,:worktree_path,:branch_name,:base_sha,
-                           :target_branch,:status,
+                   (id, canvas_id, project_id, session_id, run_id, initial_run_id,
+                    parent_checkout_id, origin_sha, candidate_tested_sha,
+                    candidate_test_summary, candidate_verified, repo_root, worktree_path,
+                    branch_name, base_sha, target_branch, status, created_at, updated_at)
+                   VALUES (:id,:canvas_id,:project_id,:session_id,:run_id,:initial_run_id,
+                           :parent_checkout_id,:origin_sha,:candidate_tested_sha,
+                           :candidate_test_summary,:candidate_verified,:repo_root,:worktree_path,
+                           :branch_name,:base_sha,:target_branch,:status,
                            :created_at,:updated_at)""",
                 data,
             )

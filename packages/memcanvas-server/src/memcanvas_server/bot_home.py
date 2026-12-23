@@ -46,11 +46,12 @@ def _defaults(prefs: CodingPreferences, bot=None, executor=None):
 def _create(ws, conn, cid, name, role, prefs, coordinator=False):
     sid = f"sess_{uuid4().hex}"
     bot = f"bot_{uuid4().hex}"
+    pid = ws.harness_store.resolve_project_id(cid)
     ws.runs.create_session(sid, cid, title=name, **_defaults(prefs))
     conn.execute(
-        """INSERT INTO workbench_bots(id,canvas_id,home_session_id,name,role,coordinator)
-           VALUES (?,?,?,?,?,?)""",
-        (bot, cid, sid, name, role, coordinator),
+        """INSERT INTO workbench_bots(id,canvas_id,project_id,home_session_id,name,role,coordinator)
+           VALUES (?,?,?,?,?,?,?)""",
+        (bot, cid, pid, sid, name, role, coordinator),
     )
     return bot
 
@@ -123,17 +124,17 @@ def _coordination(ws, cid, pending):
     repo = ws.coordination
     from .orchestration.memory_cycle import _files
 
+    working_rev = ws.store.get_canvas(cid).working_rev
     candidates = {}
     for row in repo.rows("""
         SELECT c.id,c.canvas_id,c.attempt_id,c.kind,c.title,c.content,c.status,c.target_hash,
                c.snapshot_version,c.accepted_node_id,c.test_summary,c.source_commit_sha,
-               json_extract(a.handoff_json,'$.changed_files') AS source_refs_json,
-               v.working_rev AS current_working_rev
+               json_extract(a.handoff_json,'$.changed_files') AS source_refs_json
         FROM memory_candidates c JOIN plan_item_attempts a ON a.id=c.attempt_id
           AND a.run_id=c.run_id
-        JOIN canvases v ON v.id=c.canvas_id
         WHERE c.canvas_id=? AND c.status IN ('accepted','pending') AND a.status='verified'
           AND c.kind!='evidence' AND length(c.content)<=240 ORDER BY c.created_at""", cid):
+        row["current_working_rev"] = working_rev
         row["source_refs"] = _files({"changed_files": row["source_refs"] or []})
         candidates.setdefault(row["attempt_id"], []).append(row)
     # Revised plans can carry an earlier execution. Keep it current while
@@ -174,7 +175,7 @@ def bot_home(
     from memcanvas_server.orchestration.inbox import unified
     from memcanvas_server.orchestration.work_items import annotate_tasks, annotate_timeline
 
-    with ws.store.transaction() as conn:
+    with ws.harness_store.transaction() as conn:
         writable = ws.scope.has_role("human", cid, "write")
         identity = conn.execute("SELECT workspace_id FROM workbench_identity").fetchone()
         if not identity:

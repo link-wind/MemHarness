@@ -262,18 +262,13 @@ def test_memory_provenance(work, status, node_status, expected):
         created_at=now(),
         updated_at=now(),
     )
-    repo.insert(
-        "working_nodes",
-        id="memory",
-        canvas_id=cid,
-        kind="decision",
-        title="幂等策略",
-        content=rule,
-        status=node_status,
-        metadata={"candidate_id": "source"},
-        created_at=now(),
-        updated_at=now(),
-    )
+    with state.workspace.store.transaction() as db:
+        db.execute(
+            """INSERT INTO working_nodes
+            (id,canvas_id,kind,title,content,status,metadata_json,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?)""",
+            ("memory", cid, "decision", "幂等策略", rule, node_status, '{"candidate_id":"source"}', now(), now()),
+        )
     url = start("wait")
     result = client.post(url + "/relay", json=body(client, url, question=rule + "吗？")).json()
     assert result["message_type"] == expected

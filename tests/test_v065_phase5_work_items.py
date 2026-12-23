@@ -81,7 +81,7 @@ def test_annotate_tasks_and_bot_home_projection(tmp_path: Path):
             ),
             prefs=prefs,
         )
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         db.execute(
             """INSERT INTO agent_runs
             (id,canvas_id,session_id,actor_id,model,prompt,status,final_answer,created_at)

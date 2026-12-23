@@ -40,34 +40,30 @@ class GraphReadRepository(CanvasRepository):
         )
     """
 
-    _APPROVED_SOURCE = """
-        (json_type(wn.metadata_json, '$.candidate_id') IS NULL OR EXISTS (
-            SELECT 1 FROM approved_memory_sources mc
-            WHERE mc.canvas_id=wn.canvas_id
-              AND mc.id=json_extract(wn.metadata_json,'$.candidate_id')
-              AND (mc.accepted_node_id IS NULL OR mc.accepted_node_id=wn.id)
-        ))
-    """ + _CURRENT_NODE
-
-    def _has_approvals(self) -> bool:
-        """Optional read model supplied by workspaces with an approval workflow."""
-        return self._conn.execute(
-            "SELECT 1 FROM sqlite_schema WHERE type='view' AND name='approved_memory_sources'"
-        ).fetchone() is not None
-
-    def _context_source(self) -> str:
-        if self._has_approvals():
-            return self._APPROVED_SOURCE
-        return "json_type(wn.metadata_json, '$.candidate_id') IS NULL" + self._CURRENT_NODE
+    def record_approved_source(
+        self, canvas_id: str, source_id: str, accepted_node_id: str | None = None
+    ) -> None:
+        """Record an approved candidate provenance entry inside memory.db."""
+        with self.transaction():
+            self._conn.execute(
+                """INSERT INTO approved_memory_sources (canvas_id, id, accepted_node_id)
+                VALUES (?, ?, ?)
+                ON CONFLICT(canvas_id, id) DO UPDATE SET
+                    accepted_node_id = excluded.accepted_node_id""",
+                (canvas_id, source_id, accepted_node_id),
+            )
 
     def accepted_source(self, node: Node) -> bool:
         if "candidate_id" not in node.metadata:
             return True
         source = node.metadata["candidate_id"]
+        if not isinstance(source, str):
+            return False
+        checker = getattr(self, "_approval_checker", None)
+        if checker is not None:
+            return bool(checker(node.canvas_id, source, node.id))
         return (
-            self._has_approvals()
-            and isinstance(source, str)
-            and self._conn.execute(
+            self._conn.execute(
                 "SELECT 1 FROM approved_memory_sources WHERE canvas_id=? AND id=? "
                 "AND (accepted_node_id IS NULL OR accepted_node_id=?)",
                 (node.canvas_id, source, node.id),
@@ -77,11 +73,11 @@ class GraphReadRepository(CanvasRepository):
 
     def context_nodes(self, canvas_id: str) -> list[Node]:
         rows = self._conn.execute(
-            f"SELECT wn.* FROM working_nodes wn WHERE wn.canvas_id=? AND {self._context_source()} "
+            f"SELECT wn.* FROM working_nodes wn WHERE wn.canvas_id=? {self._CURRENT_NODE} "
             "ORDER BY wn.created_at, wn.id",
             (canvas_id,),
         )
-        return [self._row_to_node(row) for row in rows]
+        return [node for row in rows if self.accepted_source(node := self._row_to_node(row))]
 
     def context_edges(self, canvas_id: str, visible: set[str]) -> list[Edge]:
         """Hide rationales as well as node bodies when a HEAD endpoint is excluded."""
@@ -133,13 +129,20 @@ class GraphReadRepository(CanvasRepository):
                 ON wn.canvas_id = fts_nodes.canvas_id AND wn.id = fts_nodes.node_id
              WHERE fts_nodes MATCH ?
                AND fts_nodes.canvas_id IN ({placeholders})
-               AND {status_filter} AND {self._context_source()}
+               AND {status_filter} {self._CURRENT_NODE}
              ORDER BY rank_score ASC
              LIMIT ?
         """
-        rows = self._conn.execute(sql, [fts_query, *canvas_ids, limit]).fetchall()
+        rows = self._conn.execute(sql, [fts_query, *canvas_ids, max(limit * 4, 40)]).fetchall()
         # SQLite bm25() returns negative values where more negative = better match.
-        return [(self._row_to_node(r), float(-r["rank_score"])) for r in rows]
+        results: list[tuple[Node, float]] = []
+        for row in rows:
+            node = self._row_to_node(row)
+            if self.accepted_source(node):
+                results.append((node, float(-row["rank_score"])))
+                if len(results) >= limit:
+                    break
+        return results
 
     @staticmethod
     def _row_to_node(row: sqlite3.Row) -> Node:

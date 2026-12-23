@@ -47,7 +47,7 @@ def changes(directory,before):
 def _load_checkout(ws, cid):
     if not cid or ws is None:
         return None
-    row=ws.store._conn.execute(
+    row=ws.harness_store._conn.execute(
         "SELECT * FROM execution_checkouts WHERE id=? AND status!='discarded'",
         (cid,),
     ).fetchone()
@@ -62,7 +62,7 @@ def resolve_attempt_merge(ws, attempt):
     if rec.status=="merged" and rec.merged_sha:
         return rec,rec.merged_sha
     # Look for a reconciled candidate child whose parent_checkout_id == cid and status == 'merged'
-    rows=ws.store._conn.execute(
+    rows=ws.harness_store._conn.execute(
         """SELECT * FROM execution_checkouts
            WHERE parent_checkout_id=? AND status='merged' AND merged_sha IS NOT NULL
            ORDER BY updated_at DESC LIMIT 1""",

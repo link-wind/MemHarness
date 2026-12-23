@@ -106,7 +106,7 @@ def enqueue_turn_updates(ws, cid, sid, summary, task_id=None, answer=""):
     updates = summary.get("memory_updates") or []
     if not (updates or files or task_id):
         return
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         for item in updates:
             remove_pending_memory(db, cid, item["node_id"])
             enqueue_ride_along(

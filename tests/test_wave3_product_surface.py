@@ -87,11 +87,16 @@ def test_retired_routes_and_legacy_table_are_absent(tmp_path: Path) -> None:
         assert client.get("/api/checkouts").json() == []
     with closing(sqlite3.connect(tmp_path / "workspace" / "memcanvas.db")) as db, db:
         rows = db.execute("SELECT name FROM sqlite_master WHERE type='table'")
-        tables = {name for (name,) in rows}
-        assert {"agent_runs", "agent_spans", "execution_checkouts"} <= tables
-        assert "runs" not in tables
+        mem_tables = {name for (name,) in rows}
+        assert not ({"agent_runs", "agent_spans", "execution_checkouts"} & mem_tables)
+        assert "runs" not in mem_tables
         db.execute("CREATE TABLE runs (id INTEGER PRIMARY KEY)")
         db.execute("INSERT INTO runs VALUES (1)")
+    with closing(sqlite3.connect(tmp_path / "workspace" / "harness.db")) as db:
+        rows = db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        harness_tables = {name for (name,) in rows}
+        assert {"agent_runs", "agent_spans", "execution_checkouts"} <= harness_tables
+        assert "runs" not in harness_tables
     with TestClient(create_app(tmp_path / "workspace")) as client:
         assert client.get("/api/workspace").is_success
     with closing(sqlite3.connect(tmp_path / "workspace" / "memcanvas.db")) as db, db:

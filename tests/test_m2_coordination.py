@@ -75,7 +75,7 @@ def test_m1_to_m2_migration_preserves_tasks_and_monotonic_numbers(tmp_path: Path
     cid = ws.canvas.create_canvas("human", "Main").id
     ws.scope.grant("human", cid, "admin")
     # Simulate an M1-era workbench_tasks table lacking 'task' in CHECK constraint.
-    with ws.store.transaction() as conn:
+    with ws.harness_store.transaction() as conn:
         conn.execute("DROP TABLE workbench_tasks")
         conn.execute(
             """CREATE TABLE workbench_tasks (
@@ -104,7 +104,7 @@ def test_m1_to_m2_migration_preserves_tasks_and_monotonic_numbers(tmp_path: Path
     # Re-open with M2 schema migrations
     ws2 = HarnessWorkspace(db_path, local_owner_id="human")
     try:
-        rows = ws2.store._conn.execute("SELECT * FROM workbench_tasks").fetchall()
+        rows = ws2.harness_store._conn.execute("SELECT * FROM workbench_tasks").fetchall()
         assert len(rows) == 1
         assert rows[0]["number"] == 1
         assert rows[0]["kind"] == "session"

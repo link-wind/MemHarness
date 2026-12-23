@@ -252,4 +252,10 @@ MEMORY_GOVERNANCE_SQL = (
         superseded_note TEXT,
         updated_at TEXT NOT NULL
     )""",
+    """CREATE TABLE IF NOT EXISTS approved_memory_sources (
+        canvas_id TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        accepted_node_id TEXT,
+        PRIMARY KEY (canvas_id, id)
+    )""",
 )

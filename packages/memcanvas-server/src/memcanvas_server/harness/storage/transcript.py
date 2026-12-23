@@ -56,7 +56,7 @@ def project(run, outputs=None):
 def read_item(ws, session, item_id):
     tag, _, suffix = item_id.partition(":")
     rid = suffix.partition(":")[0]
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         valid = db.execute(
             """SELECT 1 FROM agent_runs WHERE id=? AND session_id=? AND canvas_id=?
                AND status!='rewound' AND rowid>?""",

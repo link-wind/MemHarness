@@ -175,7 +175,7 @@ def test_m3a_checkout_decoupled_from_run_delete_and_exclusive_leases(tmp_path: P
             created_at=datetime.now(UTC).isoformat(),
         )
     )
-    with ws0.store.transaction() as conn:
+    with ws0.harness_store.transaction() as conn:
         conn.execute("PRAGMA foreign_keys = OFF;")
         conn.execute("DROP TABLE execution_checkouts")
         conn.execute(

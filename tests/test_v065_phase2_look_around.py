@@ -20,14 +20,14 @@ def test_legacy(tmp_path):
     path = tmp_path / "legacy.db"
     with HarnessWorkspace(path) as ws:
         ws.canvas.create_canvas("human", "Legacy", canvas_id="c")
-    with sqlite3.connect(path) as db:
+    with sqlite3.connect(path.with_name("harness.db")) as db:
         db.execute("DROP TABLE bot_suggestions")
         db.execute("ALTER TABLE workbench_bots DROP COLUMN last_patrol_at")
     db.close()
     for _ in range(2):
         with HarnessWorkspace(path) as ws:
             assert ws.store.get_canvas("c").title == "Legacy"
-            db = ws.store._conn
+            db = ws.harness_store._conn
             assert db.execute("SELECT count(*) FROM bot_suggestions").fetchone()[0] == 0
             assert (
                 db.execute("PRAGMA index_list(bot_suggestions)").fetchone()["name"]
@@ -61,7 +61,8 @@ def box(desk):
         cid=bot["canvas_id"],
         bid=bot["id"],
         sid=bot["home_session_id"],
-        db=state.workspace.store._conn,
+        db=state.workspace.harness_store._conn,
+        mem_db=state.workspace.store._conn,
         run=run,
         act=act,
         listing=lambda: client.get(path + "/suggestions").json(),
@@ -131,13 +132,13 @@ def test_sensors_cap_and_resolution(box):
     db.commit()
     (salvage,) = box.run()["suggestions"]
     assert salvage["source_kind"] == "memory_salvage" and salvage["target_ref"] == node.id
-    db.execute(
+    box.mem_db.execute(
         """INSERT INTO forgotten_memories
         (id,canvas_id,node_id,title,content,normalized_text,forgotten_at)
         VALUES ('forgot',?,?,'a','b','b',?)""",
         (box.cid, node.id, now),
     )
-    db.commit()
+    box.mem_db.commit()
     assert box.run()["open_count"] == 0
     db.execute("UPDATE execution_checkouts SET status='ready',candidate_verified=0")
     db.commit()
@@ -176,7 +177,7 @@ print(os.environ['RESPONSE'])
     path.chmod(0o700)
     monkeypatch.setenv("MEMCANVAS_CODEX_BIN", str(path))
     monkeypatch.setenv("REPO", str(tmp_path / "repo"))
-    with box.ws.store.transaction() as db:
+    with box.ws.harness_store.transaction() as db:
         db.execute("UPDATE workbench_bots SET default_agent='codex',look_around_focus='focusXYZ'")
 
     def answer(output):
@@ -232,7 +233,7 @@ def test_history_exact_and_jaccard(box, stub, action):
     )
     assert box.run("deep")["quiet"]
     assert len(box.listing()["suggestions"]) == int(action is None)
-    with box.ws.store.transaction() as db:
+    with box.ws.harness_store.transaction() as db:
         db.execute("UPDATE bot_suggestions SET updated_at='2000-01-01'")
     stub([ITEM])
     assert box.run("deep")["added"] == int(action == "start")
@@ -274,7 +275,7 @@ def test_guards_and_project(box, monkeypatch):
 
 def test_distinct_worktrees_and_dismissed_slot(box):
     now = utc_now().isoformat()
-    with box.ws.store.transaction() as db:
+    with box.ws.harness_store.transaction() as db:
         for name in ["backend", "catalog", "dashboard", "export"]:
             db.execute(
                 """INSERT INTO execution_checkouts
@@ -305,10 +306,10 @@ print('[[QUIET]]')
 """)
     peer.chmod(0o700)
     monkeypatch.setenv("MEMCANVAS_CLAUDE_BIN", str(peer))
-    with box.ws.store.transaction() as db:
+    with box.ws.harness_store.transaction() as db:
         db.execute("UPDATE workbench_bots SET default_agent='claude',default_model='offline'")
     assert box.run("deep")["quiet"]
-    with box.ws.store.transaction() as db:
+    with box.ws.harness_store.transaction() as db:
         db.execute("UPDATE workbench_bots SET default_agent='agy'")
     assert box.client.post(box.path + "/look-around", json={"mode": "deep"}).status_code == 422
     assert box.run()["quiet"]

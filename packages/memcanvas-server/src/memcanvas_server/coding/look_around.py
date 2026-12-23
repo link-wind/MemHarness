@@ -17,7 +17,7 @@ from .memory_salvage import scan_salvage_candidates
 
 def get_bot(ws, cid, bid, role):
     ws.scope.require("human", cid, role)
-    row = ws.store._conn.execute(
+    row = ws.harness_store._conn.execute(
         "SELECT * FROM workbench_bots WHERE canvas_id=? AND id=? AND archived=0", (cid, bid)
     ).fetchone()
     if not row:
@@ -136,7 +136,7 @@ def sense(ws, directory, bot, *, stale_hours=24):
     cid = bot["canvas_id"]
     cutoff = (utc_now() - timedelta(hours=stale_hours)).isoformat()
     yield from _drift(ws, directory, cid)
-    db = ws.store._conn
+    db = ws.harness_store._conn
     for row in db.execute(
         """
         SELECT id,branch_name,candidate_verified FROM execution_checkouts

@@ -71,7 +71,7 @@ def _statement(text):
     return " ".join(text.strip().rstrip("。.!！").split())
 
 
-def _answer(repo, task, req, live):
+def _answer(memory_store, repo, task, req, live):
     item = repo.get("plan_items", req.item_id)
     if (
         req.action_kind not in {"question", "clarification", "business_rule", "read"}
@@ -106,7 +106,7 @@ def _answer(repo, task, req, live):
 
     # Pending/rejected proposals never participate, even if linked in metadata.
     matches = [
-        node for node in repo.store.context_nodes(task["canvas_id"])
+        node for node in memory_store.context_nodes(task["canvas_id"])
         if node.kind == "decision" and node.status == "active"
         and node.progress not in ("stale", "blocked") and 0 < len(node.content) <= 2000
         and query in (_statement(node.content), _statement(node.title))
@@ -170,7 +170,7 @@ def relay(state, tid, req):
             ):
                 conflict("Live question changed")
             live = meta["questions"][0]
-        answer = _answer(repo, task, req, live)
+        answer = _answer(state.workspace.store, repo, task, req, live)
         payload = dict(
             question=req.question,
             question_id=req.question_id,

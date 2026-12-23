@@ -162,7 +162,7 @@ class Coordinator:
             if rs=="completed":
                 d=repo.draft(task,a["plan_revision"])
                 packet=evidence(run,a,d,self.state.project_dir,ws=ws)
-            with ws.store.transaction():
+            with ws.harness_store.transaction():
                 task=task_for(self.state,tid)
                 current=repo.latest(a["item_id"])
                 if current["id"]!=a["id"] or current["status"]!=a["status"] or current["handoff"]:
@@ -197,7 +197,7 @@ class Coordinator:
                 },
             )
         if task["cancel_requested"]:
-            with ws.store.transaction():
+            with ws.harness_store.transaction():
                 task=task_for(self.state,tid)
                 if task["status"]!="cancelled" and not any(a["status"] in BUSY for a in repo.attempts(tid)):
                     set_status(repo,task,"cancelled")
@@ -208,7 +208,7 @@ class Coordinator:
         ws=self.state.workspace
         repo=self.repo
         owner=self.state.instance_id
-        with ws.store.transaction():
+        with ws.harness_store.transaction():
             plan=repo.get("orchestration_plans",pid)
             task=task_for(self.state,plan["task_id"],True)
             if (task["active_plan_id"]!=pid or task["status"]!="running" or

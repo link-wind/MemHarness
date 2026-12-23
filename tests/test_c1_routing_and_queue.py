@@ -148,7 +148,7 @@ def test_nullable_migration_preserves_legacy_rows(tmp_path):
     for _ in range(2):
         with HarnessWorkspace(path) as ws:
             assert hashes(path) == legacy
-            db = ws.store._conn
+            db = ws.harness_store._conn
             for table, fields in extra.items():
                 info = {r[1]: r for r in db.execute(f"PRAGMA table_info({table})")}
                 for field in fields:
@@ -158,6 +158,7 @@ def test_nullable_migration_preserves_legacy_rows(tmp_path):
                         f"SELECT 1 FROM {table} WHERE {field} IS NOT NULL"
                     ).fetchall()
             assert not db.execute("PRAGMA foreign_key_check").fetchall()
+            assert not ws.store._conn.execute("PRAGMA foreign_key_check").fetchall()
 
 
 def test_bot_defaults_persist_and_inherit_only_for_owner(tmp_path):
@@ -520,16 +521,21 @@ def test_v06_migration_retains_project_columns_and_all_old_values(tmp_path, monk
             for field in fields:
                 old.delitem(AGENT_COLUMN_MIGRATIONS[table], field)
         with HarnessWorkspace(path) as ws:
-            db = ws.store._conn
             legacy = {}
-            for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'"):
-                columns = ",".join(f'"{r[1]}"' for r in db.execute(f'PRAGMA table_info("{name}")'))
-                sql = f'SELECT {columns} FROM "{name}"'
-                legacy[sql] = [tuple(row) for row in db.execute(sql)]
-            assert db.execute("SELECT project_id FROM agent_sessions").fetchone()[0]
+            for key, conn in (("mem", ws.store._conn), ("harness", ws.harness_store._conn)):
+                for (name,) in conn.execute("SELECT name FROM sqlite_master WHERE type='table'"):
+                    columns = ",".join(
+                        f'"{r[1]}"' for r in conn.execute(f'PRAGMA table_info("{name}")')
+                    )
+                    sql = f'SELECT {columns} FROM "{name}"'
+                    legacy[(key, sql)] = [tuple(row) for row in conn.execute(sql)]
+            assert ws.harness_store._conn.execute(
+                "SELECT project_id FROM agent_sessions"
+            ).fetchone()[0]
     with HarnessWorkspace(path) as ws:
-        for sql, rows in legacy.items():
-            assert [tuple(row) for row in ws.store._conn.execute(sql)] == rows, sql
+        conns = {"mem": ws.store._conn, "harness": ws.harness_store._conn}
+        for (key, sql), rows in legacy.items():
+            assert [tuple(row) for row in conns[key].execute(sql)] == rows, sql
         original = ws.runs.get_session("old_chat")
         assert original.reasoning_effort is None
         assert original.provider_instance_id == original.executor

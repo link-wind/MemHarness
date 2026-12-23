@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from memcanvas.engine.export_backup import create_workspace_backup_zip
 from memcanvas.engine.repo_sync import bind_workspace_repo
 from memcanvas_server.app import create_app
+from memcanvas_server.harness.storage.schema import HARNESS_TABLE_ORDER, SCHEMA_SQL
 from memcanvas_server.harness.workspace import HarnessWorkspace
 
 
@@ -62,7 +63,7 @@ def _create_legacy_workspace(ws_dir: Path, repo: Path) -> dict[str, str]:
         )
         snap, _ = ws.canvas.commit_snapshot("human", canvas.id, commit_msg="v1 legacy snapshot", expected_rev=rev)
         sess = ws.runs.create_session("sess_legacy_1", canvas.id, title="Legacy chat", executor="builtin")
-        with ws.store.transaction() as db:
+        with ws.harness_store.transaction() as db:
             db.execute(
                 """INSERT INTO agent_runs (
                     id, canvas_id, session_id, actor_id, prompt, model, status,
@@ -94,9 +95,31 @@ def _create_legacy_workspace(ws_dir: Path, repo: Path) -> dict[str, str]:
                 (n1.id, sess.id),
             )
 
-    # Simulate pre-v0.4 SQLite schema: drop M1-M4 tables & rebuild execution_checkouts WITH ON DELETE CASCADE
+    # Simulate pre-v0.4 single-file SQLite schema: combine into memcanvas.db, drop M1-M4 tables,
+    # and rebuild execution_checkouts WITH ON DELETE CASCADE (then remove harness.db).
     conn = sqlite3.connect(ws_dir / "memcanvas.db")
     conn.execute("PRAGMA foreign_keys = OFF")
+    conn.executescript(SCHEMA_SQL)
+    conn.execute("ATTACH DATABASE ? AS h", (str(ws_dir / "harness.db"),))
+    with conn:
+        for table in HARNESS_TABLE_ORDER:
+            if not conn.execute(
+                "SELECT 1 FROM h.sqlite_master WHERE type='table' AND name=?", (table,)
+            ).fetchone():
+                continue
+            if not conn.execute(
+                "SELECT 1 FROM main.sqlite_master WHERE type='table' AND name=?", (table,)
+            ).fetchone():
+                continue
+            cols = [r[1] for r in conn.execute(f"PRAGMA main.table_info({table})")]
+            hcols = {r[1] for r in conn.execute(f"PRAGMA h.table_info({table})")}
+            shared = ",".join(c for c in cols if c in hcols)
+            if shared:
+                conn.execute(
+                    f"INSERT OR IGNORE INTO main.{table} ({shared}) SELECT {shared} FROM h.{table}"
+                )
+    conn.execute("DETACH DATABASE h")
+    (ws_dir / "harness.db").unlink(missing_ok=True)
     conn.executescript(
         """
         DROP TABLE IF EXISTS automation_results;
@@ -187,9 +210,14 @@ def test_m5_legacy_backup_incremental_upgrade_reopen_and_evidence_roundtrip(tmp_
 
     # Opening an abandoned plan must not pause it, clear its owner, or rewrite its worker.
     def archive_rows():
-        with closing(sqlite3.connect(drill_ws / "memcanvas.db")) as db:
-            return {table: db.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
-                    for table in ("orchestration_plans", "plan_node_runs", "agent_sessions", "agent_runs")}
+        target = drill_ws / "harness.db" if (drill_ws / "harness.db").is_file() else drill_ws / "memcanvas.db"
+        with closing(sqlite3.connect(target)) as db:
+            return {
+                "orchestration_plans": db.execute("SELECT id, status, owner_instance_id FROM orchestration_plans ORDER BY id").fetchall(),
+                "plan_node_runs": db.execute("SELECT id, status FROM plan_node_runs ORDER BY id").fetchall(),
+                "agent_sessions": db.execute("SELECT id, executor, archived FROM agent_sessions ORDER BY id").fetchall(),
+                "agent_runs": db.execute("SELECT id, status FROM agent_runs ORDER BY id").fetchall(),
+            }
 
     with closing(sqlite3.connect(drill_ws / "memcanvas.db")) as db, db:
         db.execute("UPDATE orchestration_plans SET status='running', owner_instance_id='retired'")
@@ -290,7 +318,7 @@ def test_m5_partial_migration_guard_and_active_run_downgrade_refusal(tmp_path: P
         backup_zip = create_workspace_backup_zip(ws, ws_dir)
 
         # 1. Partial migration guard: remove checkout_lease_v1 marker -> cross-run reuse strictly blocked!
-        with ws.store.transaction() as db:
+        with ws.harness_store.transaction() as db:
             db.execute("DELETE FROM workbench_migrations WHERE name='checkout_lease_v1'")
         assert ws.runs.is_migration_applied("checkout_lease_v1") is False
         reuse_blocked = client.post(
@@ -303,7 +331,7 @@ def test_m5_partial_migration_guard_and_active_run_downgrade_refusal(tmp_path: P
         # 2. Seed an unfinished running agent_run -> overwrite/downgrade restore MUST return 409!
         now = datetime.now(UTC).isoformat()
         sess = ws.runs.create_session("sess_active", cid, title="Live session")
-        with ws.store.transaction() as db:
+        with ws.harness_store.transaction() as db:
             db.execute(
                 """INSERT INTO agent_runs (
                     id, canvas_id, session_id, actor_id, prompt, model, status, created_at
@@ -321,7 +349,7 @@ def test_m5_partial_migration_guard_and_active_run_downgrade_refusal(tmp_path: P
         assert "run_live_1" in blocked.json()["detail"]["active"]
 
         # 3. Once active run is settled (cancelled), overwrite restore is permitted cleanly!
-        with ws.store.transaction() as db:
+        with ws.harness_store.transaction() as db:
             db.execute("UPDATE agent_runs SET status='cancelled' WHERE id='run_live_1'")
         allowed = client.post(
             "/api/workspace/restore",

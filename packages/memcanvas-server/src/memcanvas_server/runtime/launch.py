@@ -83,7 +83,7 @@ def launch(
         ws.store.get_canvas(canvas_id)
         session = None
         if session_id is not None:
-            with ws.store.transaction():
+            with ws.harness_store.transaction():
                 if existing := ws.runs.check_launch(session_id, canvas_id, idempotency_key):
                     return existing.id
                 session = ws.runs.get_session(session_id)
@@ -207,7 +207,7 @@ def launch(
             if auto_sync_drift is None
             else auto_sync_drift
         )
-        with ws.store.transaction() as db:
+        with ws.dual_transaction() as (_, db):
             if session is None:
                 session = ws.runs.create_session(
                     f"sess_{uuid.uuid4().hex[:10]}",

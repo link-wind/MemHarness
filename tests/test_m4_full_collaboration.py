@@ -453,7 +453,7 @@ elif "ITEM_C" in task:
         )
         att_r1 = _latest_attempt(snap2, "r1")
         dead_owner = "deadbeef" * 4
-        with ws.store.transaction() as db:
+        with ws.harness_store.transaction() as db:
             db.execute(
                 "UPDATE agent_runs SET status='running', owner_instance_id=? WHERE id=?",
                 (dead_owner, att_r1["run_id"]),

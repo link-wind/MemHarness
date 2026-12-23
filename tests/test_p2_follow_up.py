@@ -29,12 +29,12 @@ def test_legacy_migration(tmp_path):
             created_at=now(),
         )
     )
-    with ws.store.transaction() as conn:
+    with ws.harness_store.transaction() as conn:
         conn.execute("ALTER TABLE agent_runs DROP COLUMN follow_up_of_attempt_id")
         before = dict(conn.execute("SELECT * FROM agent_runs").fetchone())
     ws.close()
     ws = HarnessWorkspace(db, local_owner_id="human")
-    assert dict(ws.store._conn.execute("SELECT * FROM agent_runs").fetchone()) == {
+    assert dict(ws.harness_store._conn.execute("SELECT * FROM agent_runs").fetchone()) == {
         **before,
         "follow_up_of_attempt_id": None,
     }
@@ -135,7 +135,7 @@ def test_released_worker(tmp_path, monkeypatch, model):
 
         def first():
             return dict(
-                ws.store._conn.execute(
+                ws.harness_store._conn.execute(
                     "SELECT * FROM plan_item_attempts WHERE id=?", (aid,)
                 ).fetchone()
             )

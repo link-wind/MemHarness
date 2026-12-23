@@ -1,7 +1,7 @@
 AUTOMATION_SQL = """
 CREATE TABLE IF NOT EXISTS automation_rules (
     id                TEXT PRIMARY KEY,
-    canvas_id         TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
+    canvas_id         TEXT NOT NULL,
     name              TEXT NOT NULL,
     version           INTEGER NOT NULL DEFAULT 1,
     event_type        TEXT NOT NULL CHECK(event_type IN ('attempt.failed', 'item.verified')),
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS automation_results (
     id                TEXT PRIMARY KEY,
     rule_id           TEXT NOT NULL REFERENCES automation_rules(id) ON DELETE CASCADE,
     rule_version      INTEGER NOT NULL,
-    canvas_id         TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
+    canvas_id         TEXT NOT NULL,
     source_event_id   TEXT NOT NULL,
     event_type        TEXT NOT NULL,
     action_type       TEXT NOT NULL CHECK(action_type IN ('reminder', 'draft_memory_candidate')),

@@ -23,7 +23,7 @@ def snapshot(state,tid):
     rev = state.hub.current_rev
     ws=state.workspace
     repo=ws.coordination
-    with ws.store.transaction():
+    with ws.harness_store.transaction():
         task=task_for(state,tid)
         pid=task["active_plan_id"]
         items=repo.items(pid)

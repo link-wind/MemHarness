@@ -214,7 +214,7 @@ def test_scoped_change_and_resume(desk, tmp_path, monkeypatch):
     assert client.delete(API + "/docs-mcp").json()["affected_session_ids"] == [first]
     assert status(first)["changed_since_launch"] == {"docs-mcp": "removed"}
     assert all(not status(s)["changed_since_launch"] for s in [second, "custom", "dsh"])
-    rows = state.workspace.store._conn.execute(
+    rows = state.workspace.harness_store._conn.execute(
         "SELECT session_id FROM session_ride_along WHERE kind='mcp_changed'"
     )
     assert [row[0] for row in rows] == [first]

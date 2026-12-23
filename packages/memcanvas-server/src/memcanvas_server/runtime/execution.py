@@ -132,7 +132,7 @@ async def execute_run(
                 ]
             key = json.dumps([adapter.continuation_key, str(root), checkout])
 
-            with ws.store.transaction() as db:
+            with ws.harness_store.transaction() as db:
                 rowid = db.execute(
                     "SELECT rowid FROM agent_runs WHERE id=?", (run_id,)
                 ).fetchone()[0]
@@ -304,7 +304,7 @@ async def execute_run(
                 # Keep the run ID, suppress the intermediate terminal event,
                 # and start a fresh read-only process with the frozen context.
                 assert replay_prompt and follow_up_of_attempt_id
-                with ws.store.transaction() as db:
+                with ws.harness_store.transaction() as db:
                     db.execute(
                         """UPDATE coordination_events SET payload_json=
                         json_set(payload_json,'$.resume_mode','hydrated_replay')

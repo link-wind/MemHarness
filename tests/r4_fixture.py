@@ -28,45 +28,77 @@ def copy_v05(directory: Path):
 
 
 def hashes(path):
-    with closing(sqlite3.connect(path)) as db:
-        tables = db.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name!='projects' ORDER BY name"
-        ).fetchall()
-        result = {}
-        # Hash every original column. C1 tests separately verify new fields start NULL.
-        added = {
-            "agent_sessions": {
-                "reasoning_effort", "provider_instance_id", "context_cleared_after_rowid"
-            },
-            "plan_items": {"reasoning_effort"},
-            "workbench_bots": {
-                "default_agent",
-                "default_model",
-                "default_effort",
-                "template_key",
-                "soul_markdown",
-                "safety_boundaries_json",
-                "default_skills_json",
-                "look_around_focus",
-                "look_around_enabled",
-                "last_patrol_at",
-            },
-        }
-        for (table,) in tables:
-            columns = ",".join(f'"{r[1]}"' for r in db.execute(f'PRAGMA table_info("{table}")')
-                               if r[1] != "project_id" and r[1] not in added.get(table, ()))
-            result[table] = sorted(hashlib.sha256(json.dumps(
-                row, default=bytes.hex, ensure_ascii=False).encode()).hexdigest()
-                for row in db.execute(f'SELECT {columns} FROM "{table}"'))
-        # A successful upgrade adds empty additive tables, never backfilled from chat.
-        # On rollback any leftover DDL still changes the legacy hash comparison.
-        if db.execute("SELECT 1 FROM sqlite_master WHERE name='projects'").fetchone():
-            for table in (
-                "forgotten_memories",
-                "bot_suggestions",
-                "memory_tidy_runs",
-                "memory_salvage_state",
-                "session_ride_along",
-            ):
-                assert result.pop(table) == []
-        return result
+    result = {}
+    added = {
+        "agent_sessions": {
+            "reasoning_effort", "provider_instance_id", "context_cleared_after_rowid"
+        },
+        "plan_items": {"reasoning_effort"},
+        "workbench_bots": {
+            "default_agent",
+            "default_model",
+            "default_effort",
+            "template_key",
+            "soul_markdown",
+            "safety_boundaries_json",
+            "default_skills_json",
+            "look_around_focus",
+            "look_around_enabled",
+            "last_patrol_at",
+        },
+    }
+    dbs = [path]
+    harness_path = Path(path).with_name("harness.db")
+    if harness_path.is_file():
+        dbs.append(harness_path)
+    has_projects = False
+    for db_file in dbs:
+        with closing(sqlite3.connect(db_file)) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='projects'").fetchone():
+                has_projects = True
+            tables = db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name!='projects' ORDER BY name"
+            ).fetchall()
+            for (table,) in tables:
+                if table == "workbench_migrations" and db_file == harness_path:
+                    # Exclude additive legacy_split_v1 migration marker from pre-split hash check.
+                    rows = db.execute(
+                        "SELECT name, applied_at FROM workbench_migrations "
+                        "WHERE name!='legacy_split_v1'"
+                    ).fetchall()
+                    result[table] = sorted(
+                        hashlib.sha256(
+                            json.dumps(row, default=bytes.hex, ensure_ascii=False).encode()
+                        ).hexdigest()
+                        for row in rows
+                    )
+                    continue
+                columns = ",".join(
+                    f'"{r[1]}"'
+                    for r in db.execute(f'PRAGMA table_info("{table}")')
+                    if r[1] != "project_id" and r[1] not in added.get(table, ())
+                )
+                row_hashes = [
+                    hashlib.sha256(
+                        json.dumps(row, default=bytes.hex, ensure_ascii=False).encode()
+                    ).hexdigest()
+                    for row in db.execute(f'SELECT {columns} FROM "{table}"')
+                ]
+                if table == "sqlite_sequence" and table in result:
+                    result[table] = sorted(result[table] + row_hashes)
+                else:
+                    result[table] = sorted(row_hashes)
+    # A successful upgrade adds empty additive tables, never backfilled from chat.
+    # On rollback any leftover DDL still changes the legacy hash comparison.
+    if has_projects:
+        for table in (
+            "forgotten_memories",
+            "bot_suggestions",
+            "memory_tidy_runs",
+            "memory_salvage_state",
+            "session_ride_along",
+            "approved_memory_sources",
+        ):
+            assert result.pop(table, []) == []
+    return result

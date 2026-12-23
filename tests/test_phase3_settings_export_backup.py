@@ -191,6 +191,7 @@ def test_wal_backup_and_restore_roundtrip(tmp_path: Path) -> None:
                 "backup_manifest.json",
                 "workspace.json",
                 "memcanvas.db",
+                "harness.db",
                 "MEMORY.md",
                 "skills/local.md",
                 "artifacts/story.html",
@@ -208,7 +209,7 @@ def test_wal_backup_and_restore_roundtrip(tmp_path: Path) -> None:
         info = response.json()
         assert info["workspace_dir"] == str(restored)
         assert info["canvas_count"] == 3 and info["capsule_count"] == 2
-        assert info["file_count"] == 7 and not info["repo_binding_cleared"]
+        assert info["file_count"] == 8 and not info["repo_binding_cleared"]
         assert client.get(f"/api/canvases/{_DEMO}").json() == before
         assert client.get("/api/workspace/memory").json()["content"] == "# Memory\n"
         for name in ("skills/local.md", "artifacts/story.html", "corpus/source.md"):

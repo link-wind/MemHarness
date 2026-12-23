@@ -114,7 +114,7 @@ CREATE INDEX IF NOT EXISTS idx_git_operations_checkout
 
 CREATE TABLE IF NOT EXISTS memory_candidates (
     id TEXT PRIMARY KEY,
-    canvas_id TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
+    canvas_id TEXT NOT NULL,
     task_id TEXT,
     item_id TEXT,
     attempt_id TEXT,
@@ -145,7 +145,7 @@ CREATE INDEX IF NOT EXISTS idx_memory_candidates_canvas
 
 CREATE TABLE IF NOT EXISTS orchestration_plans (
     id TEXT PRIMARY KEY,
-    canvas_id TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
+    canvas_id TEXT NOT NULL,
     title TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('ready','running','paused','completed','cancelled')),
     max_concurrency INTEGER NOT NULL,
@@ -187,7 +187,7 @@ CREATE TABLE IF NOT EXISTS workbench_identity (
 
 CREATE TABLE IF NOT EXISTS workbench_bots (
     id TEXT PRIMARY KEY,
-    canvas_id TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
+    canvas_id TEXT NOT NULL,
     home_session_id TEXT NOT NULL UNIQUE REFERENCES agent_sessions(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     role TEXT NOT NULL,
@@ -208,7 +208,7 @@ CREATE INDEX IF NOT EXISTS idx_bot_tasks ON workbench_tasks(bot_id);
 
 CREATE TABLE IF NOT EXISTS coordination_tasks (
     id TEXT PRIMARY KEY, task_number INTEGER NOT NULL UNIQUE,
-    canvas_id TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
+    canvas_id TEXT NOT NULL,
     bot_id TEXT NOT NULL REFERENCES workbench_bots(id) ON DELETE CASCADE,
     source_session_id TEXT NOT NULL, title TEXT NOT NULL, goal TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('draft','needs_revision','ready','running','paused',

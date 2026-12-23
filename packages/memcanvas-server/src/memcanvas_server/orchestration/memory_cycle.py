@@ -629,7 +629,7 @@ def generate_memory_candidates(
     cid = task["canvas_id"]
     ws.scope.require("human", cid, "write")
     created = []
-    with ws.store.transaction():
+    with ws.dual_transaction():
         canvas = ws.store.get_canvas(cid)
         verified = {
             a["id"]: a
@@ -755,7 +755,7 @@ def review_memory_candidate(
     """Per-item edit / accept / reject / defer with version, conflict, duplicate & merged-mainline guards."""
     ws.scope.require("human", canvas_id, "write")
     repo = ws.coordination
-    with ws.store.transaction():
+    with ws.dual_transaction():
         cand = repo.get("memory_candidates", candidate_id)
         if cand["canvas_id"] != canvas_id:
             raise HTTPException(404, "Memory candidate not found on this canvas.")
@@ -923,11 +923,10 @@ def review_memory_candidate(
                 )
         # Create immutable snapshot so prior versions remain readable even after future edits!
         snap, new_rev = ws.canvas.commit_snapshot(
-            "human",
-            canvas_id,
-            expected_rev=new_rev,
+            "human", canvas_id, expected_rev=new_rev,
             commit_msg=f"Accept memory candidate {candidate_id}: {title[:80]}",
         )
+        ws.store.record_approved_source(canvas_id, candidate_id, node.id)
         repo.update(
             "memory_candidates",
             candidate_id,

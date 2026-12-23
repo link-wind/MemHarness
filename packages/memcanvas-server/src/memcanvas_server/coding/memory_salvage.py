@@ -32,7 +32,7 @@ def scan_salvage_candidates(ws, cid, owner_names=()):
 
 
 def restore_salvage_candidate(ws, cid, candidate_hash, owner_names=()):
-    with http_errors(), ws.harness_store.transaction() as db:
+    with http_errors(), ws.dual_transaction() as (_, db):
         return core.restore_salvage_candidate(
             ws, cid, candidate_hash, owner_names, external_turns=_turns(ws, cid),
             on_change=partial(notify, db),
@@ -40,7 +40,7 @@ def restore_salvage_candidate(ws, cid, candidate_hash, owner_names=()):
 
 
 def dismiss_salvage_candidate(ws, cid, candidate_hash, owner_names=()):
-    with http_errors(), ws.harness_store.transaction():
+    with http_errors(), ws.dual_transaction():
         return core.dismiss_salvage_candidate(
             ws, cid, candidate_hash, owner_names, external_turns=_turns(ws, cid),
         )

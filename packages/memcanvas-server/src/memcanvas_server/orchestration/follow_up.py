@@ -55,7 +55,7 @@ def _history(repo, attempt, original):
 def follow_up(state, tid, aid, req):
     # Reserve the event and the run in the same BEGIN IMMEDIATE. Execution is
     # scheduled on the event loop and starts only after this synchronous block.
-    with state.repo_workspace() as (ws, directory), ws.store.transaction():
+    with state.repo_workspace() as (ws, directory), ws.harness_store.transaction():
         repo = ws.coordination
         task = task_for(state, tid, True)
         attempt = next((a for a in repo.attempts(tid) if a["id"] == aid), None)

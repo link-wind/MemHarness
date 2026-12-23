@@ -92,18 +92,20 @@ class RunRecords:
             created_at=now_iso,
             updated_at=now_iso,
         )
+        project_id = self._store.resolve_project_id(canvas_id)
         with self._store.transaction() as conn:
             conn.execute(
                 """
                 INSERT INTO agent_sessions (
-                    id, canvas_id, title, compacted_summary, compacted_until_run_id,
+                    id, canvas_id, project_id, title, compacted_summary, compacted_until_run_id,
                     turn_count, created_at, updated_at, executor, model, reasoning_effort,
                     provider_instance_id, bound_node_ids_json, archived, external_session_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     rec.id,
                     rec.canvas_id,
+                    project_id,
                     rec.title,
                     rec.compacted_summary,
                     rec.compacted_until_run_id,

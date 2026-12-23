@@ -68,13 +68,13 @@ def list_rules(state: Any, canvas_id: str) -> list[dict[str, Any]]:
     ws = state.workspace
     ws.store.get_canvas(canvas_id)
     ws.scope.require("human", canvas_id, "read")
-    rows = ws.store._conn.execute(
+    rows = ws.harness_store._conn.execute(
         "SELECT * FROM automation_rules WHERE canvas_id=? ORDER BY created_at DESC",
         (canvas_id,),
     ).fetchall()
     rules = [_row_to_rule(r) for r in rows]
     for rule in rules:
-        res_rows = ws.store._conn.execute(
+        res_rows = ws.harness_store._conn.execute(
             "SELECT * FROM automation_results WHERE rule_id=? ORDER BY created_at DESC LIMIT 10",
             (rule["id"],),
         ).fetchall()
@@ -90,7 +90,7 @@ def create_rule(
     ws.scope.require("human", canvas_id, "write")
     rid = uid("rule")
     ts = now()
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         db.execute(
             """INSERT INTO automation_rules (
                 id, canvas_id, name, version, event_type, scope_json, action_type,
@@ -108,7 +108,7 @@ def create_rule(
                 ts,
             ),
         )
-    row = ws.store._conn.execute(
+    row = ws.harness_store._conn.execute(
         "SELECT * FROM automation_rules WHERE id=?", (rid,)
     ).fetchone()
     rule = _row_to_rule(row)
@@ -120,7 +120,7 @@ def update_rule(
     state: Any, rule_id: str, req: UpdateAutomationRuleRequest
 ) -> dict[str, Any]:
     ws = state.workspace
-    row = ws.store._conn.execute(
+    row = ws.harness_store._conn.execute(
         "SELECT * FROM automation_rules WHERE id=?", (rule_id,)
     ).fetchone()
     if not row:
@@ -132,7 +132,7 @@ def update_rule(
     new_enabled = req.enabled if req.enabled is not None else cur["enabled"]
     # Bump version only when scope changes; toggling enabled preserves dedup for prior events
     new_version = cur["version"] + (1 if req.scope is not None and req.scope != cur["scope"] else 0)
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         db.execute(
             """UPDATE automation_rules
                SET name=?, version=?, scope_json=?, enabled=?, updated_at=?
@@ -147,7 +147,7 @@ def update_rule(
             ),
         )
     updated = _row_to_rule(
-        ws.store._conn.execute("SELECT * FROM automation_rules WHERE id=?", (rule_id,)).fetchone()
+        ws.harness_store._conn.execute("SELECT * FROM automation_rules WHERE id=?", (rule_id,)).fetchone()
     )
     updated["recent_results"] = list_rule_results(state, rule_id, limit=10)
     return updated
@@ -155,13 +155,13 @@ def update_rule(
 
 def list_rule_results(state: Any, rule_id: str, *, limit: int = 50) -> list[dict[str, Any]]:
     ws = state.workspace
-    row = ws.store._conn.execute(
+    row = ws.harness_store._conn.execute(
         "SELECT canvas_id FROM automation_rules WHERE id=?", (rule_id,)
     ).fetchone()
     if not row:
         raise NotFoundError("Automation rule not found")
     ws.scope.require("human", row["canvas_id"], "read")
-    rows = ws.store._conn.execute(
+    rows = ws.harness_store._conn.execute(
         "SELECT * FROM automation_results WHERE rule_id=? ORDER BY created_at DESC LIMIT ?",
         (rule_id, max(1, min(limit, 200))),
     ).fetchall()
@@ -200,7 +200,7 @@ def evaluate_automation_event(
     if origin == "automation" or event_type not in ALLOWED_EVENTS or not source_event_id:
         return []
     ws = state.workspace
-    rows = ws.store._conn.execute(
+    rows = ws.harness_store._conn.execute(
         "SELECT * FROM automation_rules WHERE canvas_id=? AND event_type=? AND enabled=1",
         (canvas_id, event_type),
     ).fetchall()
@@ -212,7 +212,7 @@ def evaluate_automation_event(
         if not _matches_scope(rule["scope"], payload):
             continue
         # Check dedup before producing any side-effect (like memory candidate draft)
-        existing = ws.store._conn.execute(
+        existing = ws.harness_store._conn.execute(
             """SELECT id FROM automation_results
                WHERE rule_id=? AND rule_version=? AND source_event_id=?""",
             (rule["id"], rule["version"], source_event_id),
@@ -251,7 +251,7 @@ def evaluate_automation_event(
         res_id = uid("ares")
         ts = now()
         try:
-            with ws.store.transaction() as db:
+            with ws.harness_store.transaction() as db:
                 db.execute(
                     """INSERT INTO automation_results (
                         id, rule_id, rule_version, canvas_id, source_event_id,
@@ -275,7 +275,7 @@ def evaluate_automation_event(
             # Concurrent replay hit UNIQUE(rule_id, rule_version, source_event_id)
             continue
         rec = _row_to_result(
-            ws.store._conn.execute("SELECT * FROM automation_results WHERE id=?", (res_id,)).fetchone()
+            ws.harness_store._conn.execute("SELECT * FROM automation_results WHERE id=?", (res_id,)).fetchone()
         )
         created.append(rec)
     return created

@@ -30,12 +30,13 @@ def test_legacy_run_upgrade(tmp_path):
                 created_at="then",
             )
         )
-    with sqlite3.connect(path) as db:
+    harness_path = path.with_name("harness.db")
+    with sqlite3.connect(harness_path) as db:
         db.execute("ALTER TABLE agent_runs DROP COLUMN memory_hits_json")
         old = db.execute("SELECT * FROM agent_runs").fetchone()
     with HarnessWorkspace(path) as ws:
         assert ws.runs.get_run("old").memory_hits == []
-        with sqlite3.connect(path) as db:
+        with sqlite3.connect(harness_path) as db:
             assert db.execute("SELECT * FROM agent_runs").fetchone() == (*old, "[]")
         ws.runs.update_run("old", memory_hits=[{"node_id": "n"}])
         assert ws.runs.update_run("old", status="completed").memory_hits == [{"node_id": "n"}]

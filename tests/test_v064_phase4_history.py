@@ -109,7 +109,7 @@ def test_rewind(history, desk):
 @pytest.mark.parametrize("guard", ["active", "attempt", "node", "lease"])
 def test_protected_suffix(history, desk, guard):
     ws, sid, cid, path = history
-    with ws.store.transaction() as db:
+    with ws.harness_store.transaction() as db:
         if guard == "active":
             ws.runs.update_run("r0", status="running")
         elif guard == "lease":

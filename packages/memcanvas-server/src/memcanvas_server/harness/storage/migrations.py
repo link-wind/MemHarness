@@ -1,11 +1,9 @@
-"""Upgrade legacy workspaces inside the shared project migration transaction."""
+"""Idempotent schema migrations for the standalone harness.db SQLite store."""
 
 from memcanvas.domain.models import utc_now
-from memcanvas.storage.project_repo import register_project_tables
 
 from .schema import (
     AGENT_COLUMN_MIGRATIONS,
-    APPROVAL_VIEW,
     BOT_SUGGESTIONS_SQL,
     PROJECT_TABLES,
     RIDE_ALONG_SQL,
@@ -116,5 +114,5 @@ def migrate_harness(db):
 
     for statement in BOT_SUGGESTIONS_SQL + RIDE_ALONG_SQL:
         db.execute(statement)
-    register_project_tables(db, PROJECT_TABLES)
-    db.execute(APPROVAL_VIEW.replace("CREATE VIEW", "CREATE VIEW IF NOT EXISTS"))
+    for table in PROJECT_TABLES:
+        db.execute(f"CREATE INDEX IF NOT EXISTS idx_{table}_project ON {table}(project_id)")

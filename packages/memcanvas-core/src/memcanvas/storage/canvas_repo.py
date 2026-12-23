@@ -61,7 +61,14 @@ class CanvasRepository(SQLiteConnection):
         return [self._row_to_canvas(r) for r in rows]
 
     def _before_canvas_delete(self, canvas_id: str) -> None:
-        """Check and release extension references within the deletion transaction."""
+        """Check extension guards before deleting a canvas."""
+        for hook in getattr(self, "_before_canvas_delete_hooks", ()):
+            hook(canvas_id)
+
+    def _after_canvas_delete(self, canvas_id: str) -> None:
+        """Clean up external extension state after a canvas is deleted."""
+        for hook in getattr(self, "_after_canvas_delete_hooks", ()):
+            hook(canvas_id)
 
     def delete_canvas(self, canvas_id: str) -> dict[str, str]:
         """Safely delete a canvas when unreferenced by active capsules on other canvases."""
@@ -146,6 +153,7 @@ class CanvasRepository(SQLiteConnection):
             self._conn.execute("DELETE FROM snapshots WHERE canvas_id = ?", (canvas_id,))
             self._conn.execute("DELETE FROM fts_nodes WHERE canvas_id = ?", (canvas_id,))
             self._conn.execute("DELETE FROM canvases WHERE id = ?", (canvas_id,))
+            self._after_canvas_delete(canvas_id)
             return {"canvas_id": canvas.id, "title": canvas.title}
 
     def bump_working_rev(self, canvas_id: str, expected_rev: int) -> int:
