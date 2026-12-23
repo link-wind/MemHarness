@@ -31,6 +31,10 @@ class NotFoundError(MemCanvasError):
     code = "NOT_FOUND"
 
 
+class ConflictError(MemCanvasError):
+    code = "CONFLICT"
+
+
 class RevisionConflictError(MemCanvasError):
     code = "REVISION_CONFLICT"
 

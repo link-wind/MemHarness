@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_server.bot_home import HomeRequest, bot_home
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from memcanvas_server.orchestration.work_items import (
     annotate_tasks,
     annotate_timeline,
@@ -52,7 +52,7 @@ def test_event_visibility_separates_coordinator_only_chatter():
 
 
 def test_annotate_tasks_and_bot_home_projection(tmp_path: Path):
-    ws = MemCanvasWorkspace(tmp_path / "memcanvas.db")
+    ws = HarnessWorkspace(tmp_path / "memcanvas.db")
     canvas = ws.canvas.create_canvas("human", "Work Items")
     prefs = CodingPreferences()
     initial = bot_home(

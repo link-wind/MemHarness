@@ -5,8 +5,16 @@ import re
 from pathlib import Path
 
 from memcanvas.engine.artifacts import load_workspace_repo_root
-from memcanvas.storage.run_repo import ExecutionCheckout
-from memcanvas_server.coding.checkout import _dirty_paths,_git_fingerprints,_head,_is_git_root,_git
+
+from memcanvas_server.coding.checkout import (
+    _dirty_paths,
+    _git,
+    _git_fingerprints,
+    _head,
+    _is_git_root,
+)
+from memcanvas_server.harness.storage.run_repo import ExecutionCheckout
+
 
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,allow_nan=False).encode()).hexdigest()

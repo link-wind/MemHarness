@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from memcanvas.domain.errors import InvalidReferenceError, RunConflictError
 from memcanvas.engine.artifacts import load_workspace_repo_root
-from memcanvas.storage.run_repo import AgentRunRecord
 
 from memcanvas_server.coding import context_handoff as context
 from memcanvas_server.coding.adapters import (
@@ -34,6 +33,7 @@ from memcanvas_server.coding.driver import default_permission, list_dialects
 from memcanvas_server.coding.instances import Registry
 from memcanvas_server.coding.packet import build_coding_task_packet
 from memcanvas_server.coding.ride_along import claim_ride_along
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord
 from memcanvas_server.orchestration.ambient import turn_memory
 
 from .execution import execute_run

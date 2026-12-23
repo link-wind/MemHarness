@@ -21,7 +21,6 @@ from memcanvas.engine.repo_sync import (
     inspect_git_status,
     inspect_repo_files,
 )
-from memcanvas.storage.run_repo import _ACTIVE_RUN
 
 from memcanvas_server.coding.checkout import lock_repository
 from memcanvas_server.coding.integration import (
@@ -48,6 +47,7 @@ from memcanvas_server.coding.worktree import (
     discard_checkout,
 )
 from memcanvas_server.contracts import artifacts, git
+from memcanvas_server.harness.storage.run_repo import _ACTIVE_RUN
 from memcanvas_server.orchestration.coordinator import Coordinator
 from memcanvas_server.routers.common import _ensure_canvas_role
 from memcanvas_server.schemas import DiscardCheckoutRequest, SwitchBranchRequest

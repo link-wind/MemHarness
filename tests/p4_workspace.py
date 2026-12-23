@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from memcanvas.engine.repo_sync import bind_workspace_repo
-from memcanvas.workspace import MemCanvasWorkspace
+from memcanvas_server.harness.workspace import HarnessWorkspace
 
 CHECKOUT = "wt_" + "a" * 32
 BRANCH = "memcanvas/" + CHECKOUT
@@ -50,7 +50,7 @@ def legacy_copy(project: Path) -> Path:
     git(repo, "worktree", "add", "-q", "-b", BRANCH, str(tree))
     src = root / "v04.db"
     now = datetime.now(UTC).isoformat()
-    with MemCanvasWorkspace(src, local_owner_id="human") as ws:
+    with HarnessWorkspace(src, local_owner_id="human") as ws:
         cid = ws.canvas.create_canvas("human", "历史项目", canvas_id="cvs_legacy").id
         node, rev = ws.canvas.upsert_node(
             "human",

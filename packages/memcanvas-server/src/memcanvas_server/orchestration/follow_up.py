@@ -6,10 +6,10 @@ from typing import Literal
 
 from fastapi import HTTPException
 from memcanvas.engine.artifacts import load_workspace_repo_root
-from memcanvas.storage.coordination_repo import uid
 from pydantic import Field
 
 from memcanvas_server.coding.driver import list_dialects
+from memcanvas_server.harness.storage.coordination_repo import uid
 
 from ..coding.adapters import get_coding_adapter, resolve_coding_transport
 from .drafting import Strict

@@ -14,13 +14,13 @@ from memcanvas.domain.models import NodeRef
 from memcanvas.engine.artifacts import check_code_ref_drift, default_allowed_code_roots, load_workspace_repo_root
 from memcanvas.engine.composition import estimate_tokens
 from memcanvas.engine.repo_sync import inspect_repo_files
-from memcanvas.workspace import MemCanvasWorkspace
 from pydantic import AliasChoices, BaseModel, Field
 
 from memcanvas_server.coding.checkout import _git, _is_git_root
 from memcanvas_server.coding.worktree import checkout_diff, checkout_for
-from memcanvas_server.orchestration.node_hash import content_hash
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from memcanvas_server.orchestration.handoff import redact
+from memcanvas_server.orchestration.node_hash import content_hash
 
 
 class CandidateInput(BaseModel, extra="forbid"):
@@ -97,7 +97,7 @@ def _attempt_scope(repo: Any, task: dict[str, Any], attempt: dict[str, Any]) -> 
 
 
 def module_index(
-    ws: MemCanvasWorkspace,
+    ws: HarnessWorkspace,
     directory: Path,
     canvas_id: str,
     *,
@@ -231,7 +231,7 @@ def module_index(
 
 
 def compare_memory_version(
-    ws: MemCanvasWorkspace,
+    ws: HarnessWorkspace,
     canvas_id: str,
     *,
     node_id: str,
@@ -328,7 +328,7 @@ def pack_item_context(
     token_budget: int | None = None,
 ) -> dict[str, Any]:
     """Pack accepted memory for a coordination item right before dispatch, checking drift, contracts & required constraint budget."""
-    ws: MemCanvasWorkspace = state.workspace
+    ws: HarnessWorkspace = state.workspace
     cid = task["canvas_id"]
     ws.scope.require("human", cid, "read")
     budget = token_budget or int((item.get("frozen") or {}).get("context_budget") or 2400)
@@ -484,7 +484,7 @@ def pack_item_context(
 
 
 def worktree_candidate_impact(
-    ws: MemCanvasWorkspace, directory: Path, canvas_id: str, checkout_id: str
+    ws: HarnessWorkspace, directory: Path, canvas_id: str, checkout_id: str
 ) -> dict[str, Any]:
     """Compute candidate impact strictly inside an unmerged worktree without touching mainline canvas or fingerprints."""
     ws.scope.require("human", canvas_id, "read")
@@ -617,7 +617,7 @@ def _files(handoff):
 
 
 def generate_memory_candidates(
-    ws: MemCanvasWorkspace,
+    ws: HarnessWorkspace,
     directory: Path,
     task_id: str,
     req: GenerateCandidatesRequest,
@@ -721,7 +721,7 @@ def generate_memory_candidates(
 
 
 def list_memory_candidates(
-    ws: MemCanvasWorkspace, canvas_id: str, *, task_id: str | None = None
+    ws: HarnessWorkspace, canvas_id: str, *, task_id: str | None = None
 ) -> list[dict[str, Any]]:
     ws.scope.require("human", canvas_id, "read")
     canvas = ws.store.get_canvas(canvas_id)
@@ -746,7 +746,7 @@ def list_memory_candidates(
 
 
 def review_memory_candidate(
-    ws: MemCanvasWorkspace,
+    ws: HarnessWorkspace,
     directory: Path,
     canvas_id: str,
     candidate_id: str,

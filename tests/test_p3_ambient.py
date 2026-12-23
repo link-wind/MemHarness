@@ -4,20 +4,20 @@ import sqlite3
 import time
 
 import pytest
-from scripted_dialect import ScriptedDialect
 from fastapi.testclient import TestClient
 from memcanvas.domain.models import Attachment
-from memcanvas.storage.run_repo import AgentRunRecord
-from memcanvas.workspace import MemCanvasWorkspace
+from memcanvas.engine import ambient
 from memcanvas_mcp.server import MemCanvasMCPServer
 from memcanvas_server.app import create_app
-from memcanvas_server.orchestration import ambient
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord
+from memcanvas_server.harness.workspace import HarnessWorkspace
+from scripted_dialect import ScriptedDialect
 from test_m3b_memory_cycle import _file_sha, _init_repo
 
 
 def test_legacy_run_upgrade(tmp_path):
     path = tmp_path / "legacy.db"
-    with MemCanvasWorkspace(path) as ws:
+    with HarnessWorkspace(path) as ws:
         ws.canvas.create_canvas("human", "Project", canvas_id="c")
         ws.runs.create_run(
             AgentRunRecord(
@@ -33,7 +33,7 @@ def test_legacy_run_upgrade(tmp_path):
     with sqlite3.connect(path) as db:
         db.execute("ALTER TABLE agent_runs DROP COLUMN memory_hits_json")
         old = db.execute("SELECT * FROM agent_runs").fetchone()
-    with MemCanvasWorkspace(path) as ws:
+    with HarnessWorkspace(path) as ws:
         assert ws.runs.get_run("old").memory_hits == []
         with sqlite3.connect(path) as db:
             assert db.execute("SELECT * FROM agent_runs").fetchone() == (*old, "[]")
@@ -234,7 +234,7 @@ def test_review_atomic_snapshot_and_new_session(project):
     assert node.id == result["node"]["id"] and node.content == receipt["content"]
     (hit,) = _launch(client)["memory_hits"]
     assert hit["node_id"] == node.id and hit["version"] == 1
-    with MemCanvasWorkspace(ws.store.db_path) as other:
+    with HarnessWorkspace(ws.store.db_path) as other:
         mcp = MemCanvasMCPServer(other, actor_id="human", workspace_dir=directory)
         text = mcp.call_tool("memcanvas_compile", {"canvas_id": "p3", "query": "Boot"})["text"]
         assert receipt["content"] in text and "eagerly" not in text

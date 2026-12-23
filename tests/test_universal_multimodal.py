@@ -8,15 +8,15 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from graph_actions import GraphActions
 from memcanvas.domain.models import Attachment
 from memcanvas.engine.artifacts import check_code_ref_drift, compute_code_ref_fingerprint
-from graph_actions import GraphActions
 from memcanvas.engine.graph_edits import mutate_graph
-from memcanvas.runtime.skills import get_skill, list_skills
 from memcanvas.engine.lint import run_epistemic_lint
 from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_mcp.server import MemCanvasMCPServer
 from memcanvas_server.app import create_app
+from memcanvas_server.harness.runtime.skills import get_skill, list_skills
 
 
 def test_universal_nodes_attachments_and_snapshot_roundtrip(tmp_path: Path) -> None:

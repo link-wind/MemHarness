@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 import test_p1_relay
 from fastapi.testclient import TestClient
-from memcanvas.storage.coordination_repo import now
-from memcanvas.storage.run_repo import AgentRunRecord
-from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_server.coding.checkout import lock_repository
+from memcanvas_server.harness.storage.coordination_repo import now
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from test_m2_coordination import _make_client, _wait_until
 
 work = test_p1_relay.work
@@ -16,7 +16,7 @@ work = test_p1_relay.work
 
 def test_legacy_migration(tmp_path):
     db = tmp_path / "old.db"
-    ws = MemCanvasWorkspace(db, local_owner_id="human")
+    ws = HarnessWorkspace(db, local_owner_id="human")
     cid = ws.canvas.create_canvas("human", "Existing").id
     ws.runs.create_run(
         AgentRunRecord(
@@ -33,7 +33,7 @@ def test_legacy_migration(tmp_path):
         conn.execute("ALTER TABLE agent_runs DROP COLUMN follow_up_of_attempt_id")
         before = dict(conn.execute("SELECT * FROM agent_runs").fetchone())
     ws.close()
-    ws = MemCanvasWorkspace(db, local_owner_id="human")
+    ws = HarnessWorkspace(db, local_owner_id="human")
     assert dict(ws.store._conn.execute("SELECT * FROM agent_runs").fetchone()) == {
         **before,
         "follow_up_of_attempt_id": None,

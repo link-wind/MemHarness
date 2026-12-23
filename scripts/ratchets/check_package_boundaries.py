@@ -19,8 +19,8 @@ RESEARCH = {
     "experiments",
 }
 FORBIDDEN = {
-    "memcanvas-core": RESEARCH | {"memcanvas_server", "memcanvas_mcp"},
-    "memcanvas-mcp": RESEARCH | {"memcanvas_server"},
+    "memcanvas-core": RESEARCH | {"memcanvas_server", "memcanvas_mcp", "fastapi", "uvicorn"},
+    "memcanvas-mcp": RESEARCH | {"memcanvas_server", "fastapi", "uvicorn"},
     "memcanvas-server": RESEARCH,
 }
 

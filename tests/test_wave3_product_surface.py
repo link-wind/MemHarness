@@ -52,8 +52,9 @@ from memcanvas_mcp.server import MemCanvasMCPServer
 
 assert not {"memcanvas_eval", "fastembed", "numpy", "sklearn", "umap"}.intersection(sys.modules)
 assert find_spec("memcanvas.backends") is None
+assert find_spec("memcanvas.runtime") is None
 for module in ("llm", "gateway", "async_runtime", "agent_runtime", "toolsets"):
-    assert find_spec("memcanvas.runtime." + module) is None
+    assert find_spec("memcanvas_server.harness.runtime." + module) is None
 assert find_spec("memcanvas_server.toolsets") is None
 
 """

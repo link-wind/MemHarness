@@ -26,7 +26,6 @@ from memcanvas.workspace import MemCanvasWorkspace
 
 from .graph_tools import GraphTools
 from .project_resolver import resolve_project
-from .thread_read import thread_read
 from .tool_definitions import _SLIM_TOOL_NAMES as _SLIM_TOOL_NAMES
 from .tool_definitions import (
     ToolDefinitions,
@@ -118,9 +117,6 @@ class MemCanvasMCPServer(ToolDefinitions, GraphTools):
 
     def _call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         ws = self.workspace
-
-        if name == "memcanvas_thread_read":
-            return thread_read(ws, self.actor_id, arguments)
 
         if name == "memcanvas_memory":
             args = _MemoryArguments.model_validate(arguments)

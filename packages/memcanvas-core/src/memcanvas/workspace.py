@@ -10,13 +10,13 @@ from memcanvas.engine.canvas_engine import CanvasEngine
 from memcanvas.engine.composition import CompositionEngine
 from memcanvas.engine.consolidation import ConsolidationEngine
 from memcanvas.engine.scope import ScopeManager
-from memcanvas.storage.coordination_repo import CoordinationRepository
-from memcanvas.storage.run_repo import RunRepository
 from memcanvas.storage.sqlite_store import SQLiteStore
 
 
 class MemCanvasWorkspace:
     """Entry point for opening or creating a local MemCanvas SQLite workspace."""
+
+    _store_type = SQLiteStore
 
     def __init__(
         self,
@@ -26,9 +26,7 @@ class MemCanvasWorkspace:
         allow_transitive_capsule_read: bool = True,
         local_owner_id: str | None = None,
     ) -> None:
-        self.store = SQLiteStore(db_path)
-        self.runs = RunRepository(self.store)
-        self.coordination = CoordinationRepository(self.store)
+        self.store = self._store_type(db_path)
         self.scope = ScopeManager(
             self.store,
             allow_transitive_capsule_read=allow_transitive_capsule_read,

@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 from memcanvas.domain.models import utc_now
-from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_server.coding import look_around, look_around_cli
 from memcanvas_server.coding.auto_memory import save_node
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from test_codex_app_server import desk as desk
 from test_v064_auto_memory import memory as memory
 from test_v064_phase4_history import home
@@ -18,14 +18,14 @@ from test_v064_phase4_history import home
 
 def test_legacy(tmp_path):
     path = tmp_path / "legacy.db"
-    with MemCanvasWorkspace(path) as ws:
+    with HarnessWorkspace(path) as ws:
         ws.canvas.create_canvas("human", "Legacy", canvas_id="c")
     with sqlite3.connect(path) as db:
         db.execute("DROP TABLE bot_suggestions")
         db.execute("ALTER TABLE workbench_bots DROP COLUMN last_patrol_at")
     db.close()
     for _ in range(2):
-        with MemCanvasWorkspace(path) as ws:
+        with HarnessWorkspace(path) as ws:
             assert ws.store.get_canvas("c").title == "Legacy"
             db = ws.store._conn
             assert db.execute("SELECT count(*) FROM bot_suggestions").fetchone()[0] == 0

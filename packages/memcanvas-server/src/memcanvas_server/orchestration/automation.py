@@ -7,8 +7,9 @@ import sqlite3
 from typing import Any, Literal
 
 from memcanvas.domain.errors import NotFoundError
-from memcanvas.storage.coordination_repo import now, uid
 from pydantic import BaseModel, Field
+
+from memcanvas_server.harness.storage.coordination_repo import now, uid
 
 from .memory_cycle import GenerateCandidatesRequest, generate_memory_candidates
 

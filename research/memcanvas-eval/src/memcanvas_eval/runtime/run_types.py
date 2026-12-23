@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from memcanvas.runtime.cost import CostSummary
+from .cost import CostSummary
 
 
 class StepTrace(BaseModel):

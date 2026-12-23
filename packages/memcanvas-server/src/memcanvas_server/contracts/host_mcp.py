@@ -28,7 +28,7 @@ class HostMcpCreate(Input):
 
     @model_validator(mode="after")
     def validate_server(self):
-        if self.name == "memcanvas":
+        if self.name in ("memcanvas", "memharness"):
             raise ValueError("Reserved server")
         if self.transport == "stdio":
             if not (self.command or "").strip() or self.url is not None or self.headers:

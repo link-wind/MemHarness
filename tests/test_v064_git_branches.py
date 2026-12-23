@@ -3,9 +3,9 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from memcanvas.storage.run_repo import AgentRunRecord
 from memcanvas_server.app import create_app
 from memcanvas_server.coding.checkout import lock_repository
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord
 
 LIST = "/api/repo/git/branches"
 SWITCH = "/api/repo/git/checkout"

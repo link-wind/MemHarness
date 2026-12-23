@@ -4,12 +4,12 @@ import json
 from hashlib import sha256
 
 from memcanvas.domain.models import Node
-from memcanvas.storage.run_repo import AgentRunRecord
-from memcanvas.storage.sqlite_store import SQLiteStore
 from memcanvas_server.coding.auto_memory import normalized, save_node
 from memcanvas_server.coding.memory_ops import memory_snapshot, validate_tidy_ops
 from memcanvas_server.coding.memory_salvage import is_owner_decision, scan_salvage_candidates
 from memcanvas_server.coding.ride_along import claim_ride_along, enqueue_ride_along
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from memcanvas_server.runtime import launch as runtime_launch
 from test_codex_app_server import desk as desk
 from test_codex_app_server import launch, wait
@@ -19,22 +19,22 @@ from test_v064_phase4_history import home
 
 def test_reopen_legacy(tmp_path):
     path = tmp_path / "legacy.db"
-    old = SQLiteStore(path)
+    old = HarnessWorkspace(path)
     names = {"memory_tidy_runs", "memory_salvage_state", "session_ride_along"}
-    with old.transaction() as db:
+    with old.store.transaction() as db:
         for name in names:
             db.execute(f"DROP TABLE {name}")
     old.close()
     for _ in range(2):
-        store = SQLiteStore(path)
-        assert names <= {r[0] for r in store._conn.execute("SELECT name FROM sqlite_master")}
+        ws = HarnessWorkspace(path)
+        assert names <= {r[0] for r in ws.store._conn.execute("SELECT name FROM sqlite_master")}
         assert (
             "WHERE delivered_run_id IS NULL"
-            in store._conn.execute(
+            in ws.store._conn.execute(
                 "SELECT sql FROM sqlite_master WHERE name='idx_ride_along_pending'"
             ).fetchone()[0]
         )
-        store.close()
+        ws.close()
 
 
 def test_atomic_guards_and_cap():

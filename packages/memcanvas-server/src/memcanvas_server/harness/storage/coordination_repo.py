@@ -1,9 +1,10 @@
 """Versioned task storage. Compound transitions use the workspace's BEGIN IMMEDIATE."""
 import json
-from datetime import UTC,datetime
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from memcanvas.domain.errors import NotFoundError
+
 
 def now():
     return datetime.now(UTC).isoformat()

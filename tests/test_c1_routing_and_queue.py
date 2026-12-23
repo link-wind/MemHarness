@@ -6,9 +6,9 @@ from contextlib import closing
 
 import pytest
 from fastapi.testclient import TestClient
-from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_server.app import create_app
 from memcanvas_server.coding.driver import list_dialects
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from r4_fixture import copy_v05, hashes
 from test_c0_multi_cli_catalog import GEMINI
 from test_codex_app_server import desk as desk
@@ -146,7 +146,7 @@ def test_nullable_migration_preserves_legacy_rows(tmp_path):
                 r[1] for r in db.execute(f"PRAGMA table_info({table})")
             )
     for _ in range(2):
-        with MemCanvasWorkspace(path) as ws:
+        with HarnessWorkspace(path) as ws:
             assert hashes(path) == legacy
             db = ws.store._conn
             for table, fields in extra.items():
@@ -506,7 +506,7 @@ def test_admission_failure_keeps_head_and_workspace_switch_clears(peers, tmp_pat
 
 
 def test_v06_migration_retains_project_columns_and_all_old_values(tmp_path, monkeypatch):
-    from memcanvas.storage.schema import AGENT_COLUMN_MIGRATIONS
+    from memcanvas_server.harness.storage.schema import AGENT_COLUMN_MIGRATIONS
 
     path = copy_v05(tmp_path / "v06")
     with monkeypatch.context() as old:
@@ -519,7 +519,7 @@ def test_v06_migration_retains_project_columns_and_all_old_values(tmp_path, monk
         }.items():
             for field in fields:
                 old.delitem(AGENT_COLUMN_MIGRATIONS[table], field)
-        with MemCanvasWorkspace(path) as ws:
+        with HarnessWorkspace(path) as ws:
             db = ws.store._conn
             legacy = {}
             for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'"):
@@ -527,7 +527,7 @@ def test_v06_migration_retains_project_columns_and_all_old_values(tmp_path, monk
                 sql = f'SELECT {columns} FROM "{name}"'
                 legacy[sql] = [tuple(row) for row in db.execute(sql)]
             assert db.execute("SELECT project_id FROM agent_sessions").fetchone()[0]
-    with MemCanvasWorkspace(path) as ws:
+    with HarnessWorkspace(path) as ws:
         for sql, rows in legacy.items():
             assert [tuple(row) for row in ws.store._conn.execute(sql)] == rows, sql
         original = ws.runs.get_session("old_chat")

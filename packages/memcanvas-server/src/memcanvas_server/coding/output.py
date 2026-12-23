@@ -8,11 +8,6 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from memcanvas.runtime import AgentEvent, AgentRunResult
-from memcanvas.runtime.cost import CostSummary
-from memcanvas.runtime.run_types import StepTrace
-from memcanvas.storage.run_repo import AgentSpanRecord
-
 from memcanvas_server.coding.adapters import (
     CodingAgentAdapter,
     NormalizedStreamEvent,
@@ -22,6 +17,10 @@ from memcanvas_server.coding.checkout import ExecutionEnv
 from memcanvas_server.coding.codex_app_server import CodexAppServer
 from memcanvas_server.coding.packet import CodingTaskPacket
 from memcanvas_server.coding.reasoning import Reasoning
+from memcanvas_server.harness.runtime import AgentEvent, AgentRunResult
+from memcanvas_server.harness.runtime.cost import CostSummary
+from memcanvas_server.harness.runtime.run_types import StepTrace
+from memcanvas_server.harness.storage.run_repo import AgentSpanRecord
 
 
 class _Output:

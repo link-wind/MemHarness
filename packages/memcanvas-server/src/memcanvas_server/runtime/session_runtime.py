@@ -10,12 +10,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from memcanvas.runtime import (
-    AgentEvent,
-    HITLDecision,
-    UserQuestionResponse,
-)
-
 from memcanvas_server.coding.checkout import (
     lock_follow_up,
     lock_repository,
@@ -24,6 +18,11 @@ from memcanvas_server.coding.codex_app_server import CodexAppServer
 from memcanvas_server.coding.dialects.claude_session import ClaudeSession
 from memcanvas_server.coding.driver import DriverCapabilities
 from memcanvas_server.coding.reasoning import Reasoning
+from memcanvas_server.harness.runtime import (
+    AgentEvent,
+    HITLDecision,
+    UserQuestionResponse,
+)
 
 
 @dataclass

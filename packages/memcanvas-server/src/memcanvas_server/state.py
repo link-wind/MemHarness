@@ -20,11 +20,11 @@ from memcanvas.engine.repo_sync import (
     read_workspace_meta,
     write_workspace_meta,
 )
-from memcanvas.workspace import MemCanvasWorkspace
 from pydantic import ValidationError
 
 from memcanvas_server.coding.adapters import CodingAgentId, validate_cli_override
 from memcanvas_server.file_lock import lock_exclusive
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from memcanvas_server.run_manager import RunManager
 from memcanvas_server.runtime.event_bus import WebSocketEventHub
 from memcanvas_server.schemas import (
@@ -78,7 +78,7 @@ class ServerState(ProjectContext, WorkspaceTransfer):
         self._lease = self._lease_path(self.instance_id).open("xb")
         try:
             lock_exclusive(self._lease)
-            self.workspace: MemCanvasWorkspace = self._open_workspace(self.workspace_dir)
+            self.workspace: HarnessWorkspace = self._open_workspace(self.workspace_dir)
         except BaseException:
             self._release_lease()
             raise
@@ -107,7 +107,7 @@ class ServerState(ProjectContext, WorkspaceTransfer):
             return True
         return False
 
-    def _open_workspace(self, directory: Path) -> MemCanvasWorkspace:
+    def _open_workspace(self, directory: Path) -> HarnessWorkspace:
         self._require_repo_in_scope(directory)
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "corpus").mkdir(exist_ok=True)
@@ -121,7 +121,7 @@ class ServerState(ProjectContext, WorkspaceTransfer):
             }
             write_workspace_meta(directory, meta)
 
-        ws = MemCanvasWorkspace(directory / "memcanvas.db", local_owner_id="human")
+        ws = HarnessWorkspace(directory / "memcanvas.db", local_owner_id="human")
         try:
             # Switching and restoring drain this instance before opening a workspace.
             ws.runs.recover_orphaned_runs(
@@ -137,7 +137,7 @@ class ServerState(ProjectContext, WorkspaceTransfer):
         ws.store.subscribe_events(lambda event: self._publish_workspace_event(ws, event))
         return ws
 
-    def _publish_workspace_event(self, ws: MemCanvasWorkspace, event: EventRecord) -> None:
+    def _publish_workspace_event(self, ws: HarnessWorkspace, event: EventRecord) -> None:
         with self._switch_lock:
             if self._closed or ws is not self.workspace:
                 return
@@ -244,7 +244,7 @@ class ServerState(ProjectContext, WorkspaceTransfer):
         with self._switch_lock:
             return self.scoped_info(self.workspace, self.workspace_dir)
 
-    def _workspace_info(self, workspace: MemCanvasWorkspace, directory: Path) -> dict[str, Any]:
+    def _workspace_info(self, workspace: HarnessWorkspace, directory: Path) -> dict[str, Any]:
         metadata = self.project_dir if workspace is self.workspace else directory
         repo = read_workspace_meta(metadata).get("repo")
         repo_root = load_workspace_repo_root(metadata)
@@ -273,7 +273,7 @@ class ServerState(ProjectContext, WorkspaceTransfer):
             )
 
     @contextmanager
-    def repo_workspace(self) -> Iterator[tuple[MemCanvasWorkspace, Path]]:
+    def repo_workspace(self) -> Iterator[tuple[HarnessWorkspace, Path]]:
         """Keep a repo operation on the same workspace while it reads or writes."""
         with self._switch_lock:
             self._require_repo_in_scope(self.project_dir)

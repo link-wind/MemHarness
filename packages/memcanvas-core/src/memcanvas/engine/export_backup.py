@@ -302,20 +302,11 @@ def _portable_path_key(path: PurePosixPath) -> str:
     return unicodedata.normalize("NFC", path.as_posix()).casefold()
 
 
-_ALLOWED_TRIGGER_SQL = {
-    **dict(allowed_triggers()),
-    "workbench_run": (
-        "CREATE TRIGGER workbench_run AFTER INSERT ON agent_runs BEGIN "
-        "INSERT INTO workbench_timeline(canvas_id,run_id) VALUES (NEW.canvas_id,NEW.id); END"
-    ),
-    "workbench_event": (
-        "CREATE TRIGGER workbench_event AFTER INSERT ON coordination_events BEGIN "
-        "INSERT INTO workbench_timeline(canvas_id,event_id) VALUES (NEW.canvas_id,NEW.event_id); END"
-    ),
-}
-
-
-def _validate_database(path: Path) -> dict[str, int]:
+def _validate_database(
+    path: Path,
+    extra_allowed_triggers: dict[str, str] | None = None,
+    extra_allowed_views: dict[str, str] | None = None,
+) -> dict[str, int]:
     with path.open("rb") as stream:
         if stream.read(len(_SQLITE_HEADER)) != _SQLITE_HEADER:
             raise InvalidReferenceError("Workspace backup contains an invalid SQLite database.")
@@ -324,12 +315,11 @@ def _validate_database(path: Path) -> dict[str, int]:
         tables = {name for name, kind, _ in objects if kind == "table"}
         if not _CORE_TABLES.keys() <= tables:
             raise InvalidReferenceError("The SQLite file is not a MemCanvas database.")
+        triggers = {**(extra_allowed_triggers or {}), **dict(allowed_triggers())}
         for name, kind, sql in objects:
-            if kind == "view":
-                raise InvalidReferenceError("The SQLite file is not a MemCanvas database.")
-            if kind == "trigger":
-                normalized = " ".join((sql or "").split())
-                if _ALLOWED_TRIGGER_SQL.get(name) != normalized:
+            if kind in ("trigger", "view"):
+                allowed = triggers if kind == "trigger" else (extra_allowed_views or {})
+                if allowed.get(name) != " ".join((sql or "").split()):
                     raise InvalidReferenceError("The SQLite file is not a MemCanvas database.")
         for table, required_columns in _CORE_TABLES.items():
             columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
@@ -351,6 +341,8 @@ def stage_workspace_backup(
     *,
     max_uncompressed_bytes: int = MAX_BACKUP_BYTES,
     max_entries: int = MAX_BACKUP_ENTRIES,
+    extra_allowed_triggers: dict[str, str] | None = None,
+    extra_allowed_views: dict[str, str] | None = None,
 ) -> Iterator[tuple[Path, dict[str, int]]]:
     """Extract and validate in isolation before allowing a workspace to adopt the files."""
     with TemporaryDirectory(prefix=".memcanvas-restore-", dir=staging_parent) as temp:
@@ -369,7 +361,9 @@ def stage_workspace_backup(
                     with archive.open(item) as source, destination.open("xb") as output:
                         shutil.copyfileobj(source, output)
                     count += 1
-            summary = _validate_database(staging / "memcanvas.db")
+            summary = _validate_database(
+                staging / "memcanvas.db", extra_allowed_triggers, extra_allowed_views
+            )
             read_workspace_meta(staging)
         except (
             zipfile.BadZipFile,
@@ -391,6 +385,8 @@ def restore_workspace_backup_zip(
     *,
     max_uncompressed_bytes: int = MAX_BACKUP_BYTES,
     max_entries: int = MAX_BACKUP_ENTRIES,
+    extra_allowed_triggers: dict[str, str] | None = None,
+    extra_allowed_views: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Restore into a new workspace directory with a single rename after validation."""
     target = target_dir.absolute()
@@ -398,7 +394,8 @@ def restore_workspace_backup_zip(
     while not parent.exists():
         parent = parent.parent
     with stage_workspace_backup(
-        zip_bytes, parent, max_uncompressed_bytes=max_uncompressed_bytes, max_entries=max_entries
+        zip_bytes, parent, max_uncompressed_bytes=max_uncompressed_bytes, max_entries=max_entries,
+        extra_allowed_triggers=extra_allowed_triggers, extra_allowed_views=extra_allowed_views,
     ) as (staging, summary):
         if target.exists() or target.is_symlink():
             raise InvalidReferenceError("Restore target already exists.")

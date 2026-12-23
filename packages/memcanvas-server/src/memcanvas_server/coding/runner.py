@@ -14,14 +14,14 @@ from typing import Any, Literal
 
 from memcanvas.engine.artifacts import load_workspace_repo_root
 from memcanvas.engine.repo_sync import analyze_canvas_drift, checkout_environment
-from memcanvas.runtime import AgentEvent
-from memcanvas.storage.run_repo import AgentSpanRecord
 from memcanvas.workspace import MemCanvasWorkspace
 
 from memcanvas_server.coding.acp import run_acp_session
 from memcanvas_server.coding.checkout import ExecutionEnv, collect_execution_diff
 from memcanvas_server.coding.codex_app_server import CodexAppServer
 from memcanvas_server.coding.packet import CodingTaskPacket
+from memcanvas_server.harness.runtime import AgentEvent
+from memcanvas_server.harness.storage.run_repo import AgentSpanRecord
 
 from .adapters import CodingAgentAdapter, PermissionMode
 from .dialects.claude_session import ClaudeSession, UnsupportedControl

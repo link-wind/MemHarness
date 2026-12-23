@@ -7,11 +7,11 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from memcanvas.runtime import HITLDecision
 from memcanvas_server.coding.attachments import store_attachment
 from memcanvas_server.coding.dialects.acp import run_acp_session
 from memcanvas_server.coding.driver import DriverCapabilities
 from memcanvas_server.coding.interactions import Interactions
+from memcanvas_server.harness.runtime import HITLDecision
 from memcanvas_server.runtime.session_runtime import ActiveRun
 from test_codex_app_server import desk as desk
 from test_codex_app_server import launch, wait

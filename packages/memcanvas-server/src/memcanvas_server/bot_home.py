@@ -5,8 +5,9 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import HTTPException
-from memcanvas.workspace import MemCanvasWorkspace
 from pydantic import Field
+
+from memcanvas_server.harness.workspace import HarnessWorkspace
 
 from .coding.adapters import CodingAgentId
 from .coding.bot_templates import BotPersona, SafeText, project_bot, save_persona
@@ -168,7 +169,7 @@ def _coordination(ws, cid, pending):
 
 
 def bot_home(
-    ws: MemCanvasWorkspace, cid: str, req: HomeRequest, live=(), *, prefs: CodingPreferences
+    ws: HarnessWorkspace, cid: str, req: HomeRequest, live=(), *, prefs: CodingPreferences
 ) -> dict[str, Any]:
     from memcanvas_server.orchestration.inbox import unified
     from memcanvas_server.orchestration.work_items import annotate_tasks, annotate_timeline

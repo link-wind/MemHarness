@@ -11,7 +11,7 @@ from uuid import uuid4
 from memcanvas.domain.errors import InvalidReferenceError, NotFoundError
 from memcanvas.domain.models import utc_now
 
-TABLES = ("canvases", "agent_sessions", "workbench_bots", "coordination_tasks", "execution_checkouts")
+TABLES = ("canvases",)
 current_project: ContextVar[str | None] = ContextVar("project", default=None)
 
 
@@ -66,8 +66,6 @@ def migrate_projects(db, db_path):
     from .schema import PROJECT_SQL
 
     db.execute(PROJECT_SQL)
-    for table in TABLES:
-        db.execute(f"CREATE INDEX IF NOT EXISTS idx_{table}_project ON {table}(project_id)")
     if not db.execute("SELECT 1 FROM projects LIMIT 1").fetchone():
         directory = Path(db_path).resolve().parent if db_path != ":memory:" else None
         root = None
@@ -82,21 +80,33 @@ def migrate_projects(db, db_path):
         kind = "git" if root and (Path(root) / ".git").exists() else "folder"
         pid = register(db, directory.name if directory else "Workspace",
                        root or (str(directory) if directory else None), kind, original=True)
-        for table in TABLES:
-            db.execute(f"UPDATE {table} SET project_id=? WHERE project_id IS NULL", (pid,))
         db.execute(
             "UPDATE projects SET default_canvas_id="
             "(SELECT id FROM canvases ORDER BY created_at,rowid LIMIT 1) WHERE id=?", (pid,)
         )
+    register_project_tables(db)
+
+
+def register_project_tables(db, extra_tables: tuple[str, ...] = ()):
+    for table in extra_tables or TABLES:
+        if not re.fullmatch(r"[a-z_][a-z_0-9]*", table):
+            raise ValueError("Invalid project table")
+        if "project_id" not in {r[1] for r in db.execute(f"PRAGMA table_info({table})")}:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN project_id TEXT")
+        db.execute(f"CREATE INDEX IF NOT EXISTS idx_{table}_project ON {table}(project_id)")
+        owner = ("SELECT id FROM projects ORDER BY rowid LIMIT 1" if table in TABLES else
+                 f"SELECT project_id FROM canvases WHERE id={table}.canvas_id")
+        db.execute(f"UPDATE {table} SET project_id=({owner}) WHERE project_id IS NULL")
     # Cover all writers, including previous versions with named-column inserts.
-    for sql in project_triggers():
+    for sql in project_triggers(extra_tables):
         db.execute(sql)
 
 
-def project_triggers():
+def project_triggers(extra_tables: tuple[str, ...] = ()):
     yield """CREATE TRIGGER IF NOT EXISTS project_canvas_insert AFTER INSERT ON canvases
         BEGIN
-          UPDATE canvases SET project_id=(SELECT id FROM projects WHERE archived=0 ORDER BY rowid LIMIT 1)
+          UPDATE canvases SET project_id=
+            (SELECT id FROM projects WHERE archived=0 ORDER BY rowid LIMIT 1)
             WHERE id=NEW.id AND project_id IS NULL;
           UPDATE projects SET default_canvas_id=NEW.id WHERE default_canvas_id IS NULL
             AND id=(SELECT project_id FROM canvases WHERE id=NEW.id);
@@ -107,7 +117,7 @@ def project_triggers():
             WHERE project_id=OLD.project_id ORDER BY created_at,rowid LIMIT 1)
             WHERE id=OLD.project_id AND (default_canvas_id IS NULL OR default_canvas_id=OLD.id);
         END"""
-    for table in TABLES[1:]:
+    for table in extra_tables:
         yield f"""CREATE TRIGGER IF NOT EXISTS project_{table}_insert AFTER INSERT ON {table}
             BEGIN
               UPDATE {table} SET project_id=(SELECT project_id FROM canvases WHERE id=NEW.canvas_id)
@@ -115,7 +125,7 @@ def project_triggers():
             END"""
 
 
-def allowed_triggers():
-    for sql in project_triggers():
+def allowed_triggers(extra_tables: tuple[str, ...] = ()):
+    for sql in project_triggers(extra_tables):
         ddl = " ".join(sql.replace(" IF NOT EXISTS", "").split())
         yield ddl.split()[2], ddl

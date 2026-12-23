@@ -1,10 +1,14 @@
 """Persistent coordination with explicit recipients. Chat never applies control actions."""
 from typing import Literal
+
 from fastapi import HTTPException
-from memcanvas.storage.coordination_repo import uid,now
 from pydantic import Field
+
+from memcanvas_server.harness.storage.coordination_repo import now, uid
+
 from .drafting import Strict
-from .tasks import task_for,conflict,editable
+from .tasks import conflict, editable, task_for
+
 
 class Message(Strict):
     message_type:Literal["progress","question","escalation","completion_report","heartbeat",

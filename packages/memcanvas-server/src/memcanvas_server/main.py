@@ -127,6 +127,10 @@ def main() -> None:
         from memcanvas_server.coding.host_mcp_wire import exec_stdio
 
         return exec_stdio(sys.argv[2])
+    if sys.argv[1:2] == ["--harness-mcp"]:
+        from memcanvas_server.harness.mcp_server.cli import main as harness_main
+
+        return harness_main(sys.argv[2:])
     if sys.argv[1:2] == ["--mcp"]:
         from memcanvas_mcp.cli import main as mcp_main
 

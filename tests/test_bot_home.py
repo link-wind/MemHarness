@@ -10,7 +10,7 @@ from test_phase2_coding_orchestrator import (
 
 
 def test_bot_scope_history_and_reopen(tmp_path, monkeypatch):
-    from memcanvas.storage.run_repo import AgentRunRecord
+    from memcanvas_server.harness.storage.run_repo import AgentRunRecord
 
     app = create_app(tmp_path)
     endpoint = "/api/canvases/one/bot-home"

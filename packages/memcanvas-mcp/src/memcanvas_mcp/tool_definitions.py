@@ -4,7 +4,6 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from .project_resolver import describe_projects
-from .thread_read import ThreadRead
 
 _ZONES = ("entry", "core", "external", "crosscutting")
 
@@ -15,7 +14,7 @@ def _contract_array(fields: str) -> dict[str, Any]:
 
 _SLIM_TOOL_NAMES = {
     "memcanvas_compile", "memcanvas_mutate", "memcanvas_expand",
-    "memcanvas_sync_drift", "memcanvas_overview", "memcanvas_thread_read",
+    "memcanvas_sync_drift", "memcanvas_overview",
 }
 
 
@@ -59,11 +58,6 @@ class ToolDefinitions:
     def tool_definitions(self) -> list[dict[str, Any]]:
         """Expose compact canvas, memory, proposal, and code drift sync schemas."""
         tools: list[dict[str, Any]] = [
-            {
-                "name": "memcanvas_thread_read",
-                "description": "Read a history item. Continue at next_text_offset until null.",
-                "inputSchema": ThreadRead.model_json_schema(),
-            },
             {
                 "name": "memcanvas_overview",
                 "description": "List graphs or inspect nodes, revision and lint.",

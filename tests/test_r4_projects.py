@@ -6,12 +6,15 @@ import pytest
 from fastapi.testclient import TestClient
 from memcanvas.domain.errors import InvalidReferenceError
 from memcanvas.engine.export_backup import create_workspace_backup_zip, restore_workspace_backup_zip
-from memcanvas.storage.project_repo import TABLES
-from memcanvas.workspace import MemCanvasWorkspace
+from memcanvas.storage.project_repo import TABLES as MEMORY_TABLES
 from memcanvas_mcp.server import MemCanvasMCPServer
 from memcanvas_server.app import create_app
+from memcanvas_server.harness.storage.schema import HARNESS_TRIGGERS, HARNESS_VIEWS, PROJECT_TABLES
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from p4_workspace import CHECKOUT, git
 from r4_fixture import copy_v05, hashes
+
+TABLES = MEMORY_TABLES + PROJECT_TABLES
 
 
 def test_v05_all_rows_and_references(tmp_path):
@@ -22,7 +25,7 @@ def test_v05_all_rows_and_references(tmp_path):
     assert all(before[k] for k in (*TABLES, "working_edges", "working_nodes", "snapshots",
                                   "snapshot_nodes", "agent_runs", "orchestration_plans", "plan_node_runs"))
     for _ in range(2):
-        with MemCanvasWorkspace(path) as ws:
+        with HarnessWorkspace(path) as ws:
             assert hashes(path) == before
             db = ws.store._conn
             item, = db.execute("SELECT * FROM projects")
@@ -53,7 +56,7 @@ def test_atomic_failure_rolls_back_ddl_and_data(tmp_path):
                       BEGIN SELECT RAISE(ABORT,'fail last backfill'); END""")
     before = hashes(path)
     with pytest.raises(sqlite3.IntegrityError, match="fail last backfill"):
-        MemCanvasWorkspace(path)
+        HarnessWorkspace(path)
     assert hashes(path) == before
     with closing(sqlite3.connect(path)) as db:
         assert not db.execute("SELECT 1 FROM sqlite_master WHERE name='projects'").fetchone()
@@ -67,7 +70,8 @@ def test_projects_and_mcp(tmp_path):
         state = app.state.memcanvas
         ws = state.workspace
         db = ws.store._conn
-        mcp = MemCanvasMCPServer(ws)
+        # Use a separate pure-memory connection, just like the built-in stdio client.
+        mcp = MemCanvasMCPServer.from_workspace_dir(state.workspace_dir)
         for tool in mcp.tool_definitions():
             assert "project_id" in tool["inputSchema"]["properties"]
         a, = client.get("/api/projects").json()
@@ -110,7 +114,7 @@ def test_projects_and_mcp(tmp_path):
         desktop = client.get(base + "/memory").json()
         assert [n["id"] for n in desktop["nodes"]] == ["accepted"]
         for name, kwargs in (("overview", {}), ("compile", {"query": "policy"})):
-            def lookup(**args):
+            def lookup(name=name, kwargs=kwargs, **args):
                 return mcp.call_tool("memcanvas_" + name, {**kwargs, **args})
             result = lookup(project_id=pid)
             legacy = lookup(canvas_id=cid)
@@ -132,11 +136,12 @@ def test_projects_and_mcp(tmp_path):
                 lookup(project_id=a["id"], canvas_id=cid)
         mcp.call_tool("memcanvas_memory", {"project_id": pid, "action": "replace", "content": "B only"})
         assert "B only" not in mcp.call_tool("memcanvas_memory", {"project_id": a["id"], "action": "read"})["content"]
+        mcp.workspace.close()
 
 
 def test_restore_checks_project_trigger_body_not_only_name(tmp_path):
     source = tmp_path / "source"
-    with MemCanvasWorkspace(source / "memcanvas.db") as ws:
+    with HarnessWorkspace(source / "memcanvas.db") as ws:
         ws.canvas.create_canvas("human", "Original")
         valid = create_workspace_backup_zip(ws, source)
         with ws.store.transaction() as db:
@@ -144,7 +149,7 @@ def test_restore_checks_project_trigger_body_not_only_name(tmp_path):
             db.execute("""CREATE TRIGGER project_canvas_insert AFTER INSERT ON canvases
                           BEGIN SELECT 1; END""")
         altered = create_workspace_backup_zip(ws, source)
-    assert restore_workspace_backup_zip(valid, tmp_path / "valid")["canvas_count"] == 1
+    assert restore_workspace_backup_zip(valid, tmp_path / "valid", extra_allowed_triggers=HARNESS_TRIGGERS, extra_allowed_views=HARNESS_VIEWS)["canvas_count"] == 1
     with pytest.raises(InvalidReferenceError, match="not a MemCanvas database"):
-        restore_workspace_backup_zip(altered, tmp_path / "altered")
+        restore_workspace_backup_zip(altered, tmp_path / "altered", extra_allowed_triggers=HARNESS_TRIGGERS, extra_allowed_views=HARNESS_VIEWS)
     assert not (tmp_path / "altered").exists()

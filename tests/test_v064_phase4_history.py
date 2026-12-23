@@ -1,8 +1,8 @@
 """Real SQLite mutations and local stdio turns, without an external account."""
 
 import pytest
-from memcanvas.storage.run_repo import AgentRunRecord, ExecutionCheckout
 from memcanvas_server.coding.reasoning import Reasoning
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord, ExecutionCheckout
 from test_codex_app_server import desk as desk
 from test_codex_app_server import launch, wait
 
@@ -229,7 +229,7 @@ def test_compacted_utf8_history(history):
 
 
 def test_live_guard_and_event_window(history, desk):
-    from memcanvas.runtime import AgentEvent
+    from memcanvas_server.harness.runtime import AgentEvent
     from memcanvas_server.runtime.session_runtime import ActiveRun
 
     _, sid, cid, path = history

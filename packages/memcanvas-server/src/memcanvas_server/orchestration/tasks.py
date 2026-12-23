@@ -1,10 +1,10 @@
 """Goal, immutable draft revisions and atomic approval. No launches from a transaction."""
 from fastapi import HTTPException
 from memcanvas.domain.errors import MemCanvasError
-from memcanvas.storage.coordination_repo import now, uid
 from pydantic import Field
 
 from memcanvas_server.bot_home import HomeRequest, bot_home
+from memcanvas_server.harness.storage.coordination_repo import now, uid
 
 from .ambient import project_memory
 from .cli_draft import planner_scope

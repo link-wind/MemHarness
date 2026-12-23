@@ -9,10 +9,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from memcanvas.runtime import AgentEvent
-from memcanvas.storage.run_repo import AgentRunRecord, AgentSessionRecord, AgentSpanRecord
-from memcanvas.workspace import MemCanvasWorkspace
-
 from memcanvas_server.coding import context_handoff as context
 from memcanvas_server.coding.attachments import ResolvedAttachment, codex_exec_image_args
 from memcanvas_server.coding.catalog.identity import catalog_identity
@@ -27,6 +23,13 @@ from memcanvas_server.coding.interactions import Interactions
 from memcanvas_server.coding.packet import CodingTaskPacket, build_coding_task_packet
 from memcanvas_server.coding.runner import stream_coding_run
 from memcanvas_server.coding.worktree import check_prerequisites
+from memcanvas_server.harness.runtime import AgentEvent
+from memcanvas_server.harness.storage.run_repo import (
+    AgentRunRecord,
+    AgentSessionRecord,
+    AgentSpanRecord,
+)
+from memcanvas_server.harness.workspace import HarnessWorkspace
 
 from .session_runtime import ActiveRun
 from .terminal import finish_turn
@@ -40,7 +43,7 @@ async def execute_run(
     active: ActiveRun,
     registered: AgentRunRecord,
     *,
-    ws: MemCanvasWorkspace,
+    ws: HarnessWorkspace,
     ws_dir: Path,
     mcp_workspace: Path,
     root: Path,

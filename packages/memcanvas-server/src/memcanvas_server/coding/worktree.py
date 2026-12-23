@@ -11,8 +11,6 @@ from typing import Any, NoReturn
 from memcanvas.domain.errors import InvalidReferenceError, NotFoundError, RunConflictError
 from memcanvas.engine.artifacts import load_workspace_repo_root
 from memcanvas.engine.repo_sync import analyze_canvas_drift, inspect_git_diff
-from memcanvas.storage.run_repo import ExecutionCheckout
-from memcanvas.workspace import MemCanvasWorkspace
 
 from memcanvas_server.coding.checkout import (
     ExecutionEnv,
@@ -22,6 +20,8 @@ from memcanvas_server.coding.checkout import (
     lock_repository,
 )
 from memcanvas_server.coding.worktree_cleanup import remove_staged
+from memcanvas_server.harness.storage.run_repo import ExecutionCheckout
+from memcanvas_server.harness.workspace import HarnessWorkspace
 
 
 def _reject(reason: str, message: str, **details: Any) -> NoReturn:
@@ -91,7 +91,7 @@ def check_prerequisites(root: Path, artifacts: dict[str, Any]) -> None:
 
 
 def create_worktree(
-    ws: MemCanvasWorkspace, directory: Path, root: Path, run_id: str
+    ws: HarnessWorkspace, directory: Path, root: Path, run_id: str
 ) -> ExecutionEnv:
     run = ws.runs.get_run(run_id)
     checkout_id = f"wt_{uuid.uuid4().hex}"
@@ -147,7 +147,7 @@ def create_worktree(
 
 
 def checkout_for(
-    ws: MemCanvasWorkspace,
+    ws: HarnessWorkspace,
     directory: Path,
     checkout_id: str,
     *,
@@ -197,7 +197,7 @@ def _changes(path: Path, *, ignored: bool = False) -> list[str]:
     return [entry[3:] for entry in status.split("\0") if entry]
 
 
-def describe_checkout(ws: MemCanvasWorkspace, record: ExecutionCheckout) -> dict[str, Any]:
+def describe_checkout(ws: HarnessWorkspace, record: ExecutionCheckout) -> dict[str, Any]:
     path = Path(record.worktree_path)
     session = ws.runs.get_session(record.session_id)
     run = ws.runs.get_run(record.run_id) if record.run_id else None
@@ -301,7 +301,7 @@ def _merge_heads(root: Path, path: Path, record: ExecutionCheckout) -> tuple[str
     return target, source
 
 
-def merge_checkout(ws: MemCanvasWorkspace, directory: Path, checkout_id: str) -> dict[str, Any]:
+def merge_checkout(ws: HarnessWorkspace, directory: Path, checkout_id: str) -> dict[str, Any]:
     root = load_workspace_repo_root(directory)
     if root is None:
         raise InvalidReferenceError("No bound repository.")
@@ -350,7 +350,7 @@ def merge_checkout(ws: MemCanvasWorkspace, directory: Path, checkout_id: str) ->
 
 
 def discard_checkout(
-    ws: MemCanvasWorkspace, directory: Path, checkout_id: str, *, force: bool
+    ws: HarnessWorkspace, directory: Path, checkout_id: str, *, force: bool
 ) -> dict[str, str]:
     root = load_workspace_repo_root(directory)
     if root is None:

@@ -85,7 +85,7 @@ def router(state):
                         data.builtin_memcanvas_enabled = body.enabled
                         if not body.enabled:
                             action = "removed"
-                    elif name == "memcanvas":
+                    elif name in ("memcanvas", "memharness"):
                         raise HTTPException(409, "Built-in server cannot be replaced or deleted")
                     elif isinstance(body, HostMcpCreate):
                         if old:
@@ -105,6 +105,8 @@ def router(state):
                     if data != previous:
                         save_registry(path, data)
                         affected = notify(ws, name, action)
+                        if isinstance(body, HostMcpToggle):
+                            affected = list(dict.fromkeys([*affected, *notify(ws, "memharness", action)]))
             except ValueError:
                 raise HTTPException(422, "Invalid MCP server configuration") from None
             except OSError:

@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from memcanvas.runtime import HITLDecision, UserQuestionResponse
+from memcanvas_server.harness.runtime import HITLDecision, UserQuestionResponse
 
 from ..driver import PermissionMode
 

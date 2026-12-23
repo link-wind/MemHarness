@@ -276,7 +276,7 @@ def test_docs_project_without_git_respects_root_ignore_patterns(tmp_path: Path) 
         assert status["branch"] == "" and status["dirty_files"] == []
 
 def test_list_runs_reconciles_stale_running_and_sse_heartbeat(tmp_path: Path) -> None:
-    from memcanvas.storage.run_repo import AgentRunRecord
+    from memcanvas_server.harness.storage.run_repo import AgentRunRecord
 
     ws_dir = tmp_path / "ws"
     app = create_app(ws_dir, workspaces_root=tmp_path)

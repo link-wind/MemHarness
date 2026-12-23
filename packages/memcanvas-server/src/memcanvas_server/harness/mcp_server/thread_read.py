@@ -3,8 +3,9 @@ import unicodedata
 
 from memcanvas.domain.errors import InvalidReferenceError
 from memcanvas.storage.project_repo import current_project, ownership
-from memcanvas.storage.transcript import read_item
 from pydantic import BaseModel
+
+from memcanvas_server.harness.storage.transcript import read_item
 
 
 class ThreadRead(BaseModel):

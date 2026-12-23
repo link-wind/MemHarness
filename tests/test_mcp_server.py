@@ -36,7 +36,6 @@ def test_mcp_server_full_tools_and_resources(tmp_path: Path) -> None:
     tool_names = {t["name"] for t in tools_resp["result"]["tools"]}
     assert tool_names == {
         "memcanvas_overview",
-        "memcanvas_thread_read",
         "memcanvas_compile",
         "memcanvas_mutate",
         "memcanvas_pack",
@@ -173,7 +172,6 @@ def test_mcp_slim_profile_and_compact_payloads(tmp_path: Path) -> None:
     slim_names = {t["name"] for t in tools_resp["result"]["tools"]}
     assert slim_names == {
         "memcanvas_overview",
-        "memcanvas_thread_read",
         "memcanvas_compile",
         "memcanvas_mutate",
         "memcanvas_expand",

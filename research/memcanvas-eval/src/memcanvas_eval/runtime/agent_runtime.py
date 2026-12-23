@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from memcanvas.engine.composition import estimate_tokens
-from memcanvas.runtime.run_types import (
-    AgentRunResult as AgentRunResult,
-)
-from memcanvas.runtime.run_types import (
-    StepTrace as StepTrace,
-)
 
 from memcanvas_eval.runtime.cost import CostTracker
 from memcanvas_eval.runtime.llm import ChatMessage, LLMProvider
 from memcanvas_eval.runtime.protocol import MemoryBackend, TaskState, ToolResult, ToolSpec
+from memcanvas_eval.runtime.run_types import (
+    AgentRunResult as AgentRunResult,
+)
+from memcanvas_eval.runtime.run_types import (
+    StepTrace as StepTrace,
+)
 
 from .accounting import (
     _EXPAND_TOOLS,

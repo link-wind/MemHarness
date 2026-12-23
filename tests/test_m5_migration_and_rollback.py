@@ -6,16 +6,16 @@ from __future__ import annotations
 import hashlib
 import shutil
 import sqlite3
-from contextlib import closing
 import subprocess
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 from memcanvas.engine.export_backup import create_workspace_backup_zip
 from memcanvas.engine.repo_sync import bind_workspace_repo
-from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_server.app import create_app
+from memcanvas_server.harness.workspace import HarnessWorkspace
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -34,7 +34,7 @@ def _create_legacy_workspace(ws_dir: Path, repo: Path) -> dict[str, str]:
     bind_workspace_repo(ws_dir, repo)
     now = datetime.now(UTC).isoformat()
 
-    with MemCanvasWorkspace(ws_dir / "memcanvas.db", local_owner_id="human") as ws:
+    with HarnessWorkspace(ws_dir / "memcanvas.db", local_owner_id="human") as ws:
         canvas = ws.canvas.create_canvas("human", "Legacy Architecture", canvas_id="cvs_legacy")
         n1, rev = ws.canvas.upsert_node(
             "human",

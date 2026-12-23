@@ -32,7 +32,7 @@ class Registry(BaseModel):
         return self
 
     def public_view(self, cwd):
-        names = {"memcanvas", *(server.name for server in self.servers)}
+        names = {"memcanvas", "memharness", *(server.name for server in self.servers)}
         return dict(
             builtin_memcanvas_enabled=self.builtin_memcanvas_enabled,
             servers=[
@@ -123,6 +123,16 @@ def resolve_session_host_mcp(
             command=sys.executable,
             env={},
             args=[*prefix, "--workspace-dir", str(ws_dir), "--profile", "slim"],
+        )
+        prefix = (
+            ["--harness-mcp"] if getattr(sys, "frozen", False)
+            else ["-m", "memcanvas_server.harness.mcp_server.cli"]
+        )
+        configs["memharness"] = dict(
+            transport="stdio",
+            command=sys.executable,
+            env={},
+            args=[*prefix, "--workspace-dir", str(ws_dir)],
         )
     result = HostMcpResolution(shadowed=sorted(own.intersection(configs)))
     for name, config in configs.items():

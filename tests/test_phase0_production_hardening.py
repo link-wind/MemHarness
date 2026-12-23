@@ -13,13 +13,13 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from fastapi.testclient import TestClient
 from memcanvas.domain.models import EventRecord
-from memcanvas.storage.run_repo import AgentRunRecord
 from memcanvas.storage.sqlite_store import SQLiteStore
-from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_mcp import MemCanvasMCPServer
 from memcanvas_server import create_app, main
 from memcanvas_server.coding import runner
 from memcanvas_server.file_lock import lock_exclusive
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from memcanvas_server.state import ServerState
 from starlette.testclient import WebSocketTestSession
 
@@ -219,7 +219,7 @@ def test_cli_applies_workspace_and_demo_settings(
 
 def _write_runs(directory: Path) -> list[AgentRunRecord]:
     timestamp = "2026-01-01T00:01:00+00:00"
-    with MemCanvasWorkspace(directory / "memcanvas.db") as ws:
+    with HarnessWorkspace(directory / "memcanvas.db") as ws:
         canvas = ws.canvas.create_canvas("human", "Run recovery")
         return [
             ws.runs.create_run(
@@ -239,7 +239,7 @@ def _write_runs(directory: Path) -> list[AgentRunRecord]:
         ]
 
 
-def _assert_recovered(ws: MemCanvasWorkspace, records: list[AgentRunRecord]) -> None:
+def _assert_recovered(ws: HarnessWorkspace, records: list[AgentRunRecord]) -> None:
     for record in records:
         current = ws.runs.get_run(record.id)
         if record.status == "running":
@@ -257,7 +257,7 @@ def test_orphaned_runs_are_recovered_on_startup_and_switch(tmp_path: Path) -> No
     app = create_app(first, workspaces_root=tmp_path)
     with TestClient(app) as client:
         _assert_recovered(app.state.memcanvas.workspace, first_records)
-        with MemCanvasWorkspace(second / "memcanvas.db") as unopened:
+        with HarnessWorkspace(second / "memcanvas.db") as unopened:
             assert unopened.runs.get_run("running").status == "running"
         assert client.post("/api/workspace/open", json={"workspace_dir": str(second)}).is_success
         _assert_recovered(app.state.memcanvas.workspace, second_records)
@@ -341,7 +341,7 @@ def test_poll_wins_after_commit_before_local_callback(
     monkeypatch.setattr(state.hub, "publish_sync", received.append)
     publish = state._publish_workspace_event
 
-    def publish_after_poll(workspace: MemCanvasWorkspace, event: EventRecord) -> None:
+    def publish_after_poll(workspace: HarnessWorkspace, event: EventRecord) -> None:
         assert state.poll_external_events(limit=1) == [event]
         publish(workspace, event)
 
@@ -363,7 +363,7 @@ def test_poll_fills_sequence_gaps_and_restarts_at_new_workspace(
     monkeypatch.setattr(state.hub, "publish_sync", received.append)
     try:
         old_workspace = state.workspace
-        with MemCanvasWorkspace(first / "memcanvas.db") as writer:
+        with HarnessWorkspace(first / "memcanvas.db") as writer:
             external = writer.store.append_event(EventRecord(event_type="external", actor_id="mcp"))
             local = old_workspace.store.append_event(
                 EventRecord(event_type="local", actor_id="human")
@@ -373,7 +373,7 @@ def test_poll_fills_sequence_gaps_and_restarts_at_new_workspace(
         assert state.poll_external_events(limit=1) == [local]
         assert received == [external, local]
 
-        with MemCanvasWorkspace(second / "memcanvas.db") as writer:
+        with HarnessWorkspace(second / "memcanvas.db") as writer:
             writer.canvas.create_canvas("human", "Existing canvas")
             state.switch_workspace(second)
             assert state.poll_external_events() == []

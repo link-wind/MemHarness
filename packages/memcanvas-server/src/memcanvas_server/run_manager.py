@@ -5,11 +5,10 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from memcanvas.runtime import AgentEvent
-
 from memcanvas_server.coding.catalog import AgentModelCatalog
 from memcanvas_server.coding.host_mcp_tracker import HostMcpTracker
 from memcanvas_server.coding.worktree import create_worktree
+from memcanvas_server.harness.runtime import AgentEvent
 
 from .runtime.launch import launch
 from .runtime.session_runtime import ActiveRun, SessionRuntime

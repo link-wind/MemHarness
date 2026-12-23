@@ -1,13 +1,12 @@
 
 from __future__ import annotations
 
-
-from memcanvas.storage.run_repo import AgentRunRecord, AgentSpanRecord
-from memcanvas.workspace import MemCanvasWorkspace
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord, AgentSpanRecord
+from memcanvas_server.harness.workspace import HarnessWorkspace
 
 
 def test_run_repository_persistence_and_otlp_export() -> None:
-    ws = MemCanvasWorkspace(":memory:")
+    ws = HarnessWorkspace(":memory:")
     ws.runs.create_run(
         AgentRunRecord(
             id="run_trace_1",

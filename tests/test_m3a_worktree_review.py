@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from memcanvas.storage.run_repo import AgentRunRecord
-from memcanvas.workspace import MemCanvasWorkspace
-
+from memcanvas.domain.errors import RunConflictError
 from memcanvas_server.app import create_app
 from memcanvas_server.coding.worktree import create_worktree
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord
+from memcanvas_server.harness.workspace import HarnessWorkspace
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -36,7 +36,7 @@ def _init_repo(repo: Path) -> str:
     return _git(repo, "rev-parse", "HEAD")
 
 
-def _spawn_worktree(ws: MemCanvasWorkspace, ws_dir: Path, repo: Path, cid: str, name: str):
+def _spawn_worktree(ws: HarnessWorkspace, ws_dir: Path, repo: Path, cid: str, name: str):
     sid = f"sess_{name}"
     rid = f"run_{name}"
     ws.runs.create_session(sid, cid, title=f"Worker {name}", executor="codex")
@@ -159,7 +159,7 @@ def test_m3a_checkout_decoupled_from_run_delete_and_exclusive_leases(tmp_path: P
     """Task 4.6: Legacy ON DELETE CASCADE migrates cleanly; deleting historical run preserves worktree; exclusive leases guard reuse."""
     db_path = tmp_path / "legacy.db"
     # Build a legacy DB with ON DELETE CASCADE on execution_checkouts
-    ws0 = MemCanvasWorkspace(db_path, local_owner_id="human")
+    ws0 = HarnessWorkspace(db_path, local_owner_id="human")
     cid = ws0.canvas.create_canvas("human", "Legacy").id
     ws0.scope.grant("human", cid, "admin")
     ws0.runs.create_session("s1", cid, title="Old")
@@ -199,7 +199,7 @@ def test_m3a_checkout_decoupled_from_run_delete_and_exclusive_leases(tmp_path: P
     ws0.close()
 
     # Reopen -> migration rebuilds execution_checkouts without ON DELETE CASCADE!
-    ws1 = MemCanvasWorkspace(db_path, local_owner_id="human")
+    ws1 = HarnessWorkspace(db_path, local_owner_id="human")
     try:
         assert ws1.runs.is_migration_applied("checkout_lease_v1") is True
         # Deleting historical run r1 MUST NOT delete execution_checkouts row!
@@ -213,7 +213,7 @@ def test_m3a_checkout_decoupled_from_run_delete_and_exclusive_leases(tmp_path: P
             lease_id="l1", checkout_id=ck.id, role="writer", attempt_id="att_1"
         )
         assert lease1["status"] == "active"
-        with pytest.raises(Exception):
+        with pytest.raises(RunConflictError):
             ws1.runs.acquire_checkout_lease(
                 lease_id="l2", checkout_id=ck.id, role="writer", attempt_id="att_2"
             )

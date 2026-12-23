@@ -6,9 +6,8 @@ import json
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel
-
 from memcanvas.domain.errors import NotFoundError, RunConflictError
+from pydantic import BaseModel
 
 from .run_records import RunRecords
 

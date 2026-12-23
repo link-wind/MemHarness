@@ -1,23 +1,21 @@
 """Claim under SQLite, launch after commit, reconcile only authoritative run records."""
 import json
 import logging
-from memcanvas.storage.project_repo import project_scope
 
 from fastapi import HTTPException
 from memcanvas.engine.artifacts import load_workspace_repo_root
-from memcanvas.storage.coordination_repo import now,uid
+from memcanvas.storage.project_repo import project_scope
 
 from memcanvas_server.coding.checkout import _git
 from memcanvas_server.coding.worktree import _branch
+from memcanvas_server.harness.storage.coordination_repo import now, uid
+
 from .automation import evaluate_automation_event
 from .handoff import (
-    baseline, changes, evidence, inputs_snapshot,
-    integration_receipt,
-    redact,
-    resolve_attempt_merge,
+    baseline, changes, evidence, inputs_snapshot, integration_receipt, redact, resolve_attempt_merge,
 )
 from .memory_cycle import GenerateCandidatesRequest, generate_memory_candidates, pack_item_context
-from .tasks import task_for,conflict,editable,plan_diff,recheck
+from .tasks import conflict, editable, plan_diff, recheck, task_for
 
 BUSY={"running","claiming","uncertain"}
 CLOSED={"completed","cancelled"}

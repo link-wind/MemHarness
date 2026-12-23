@@ -20,3 +20,6 @@ class SQLiteStore(
     SnapshotRepository reads the working graph through GraphReadRepository so
     snapshots and live writes always share the same revision checks.
     """
+
+    def on_proposal_decision(self, canvas_id: str, proposal_id: str, decision: str) -> None:
+        """Let extensions record the decision in the current transaction."""

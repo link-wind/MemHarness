@@ -10,7 +10,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from memcanvas.runtime import AgentEvent
+from memcanvas_server.harness.runtime import AgentEvent
 
 from .adapters import NormalizedStreamEvent, PermissionMode
 from .context_handoff import inject

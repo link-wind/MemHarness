@@ -13,7 +13,6 @@ import pytest
 from coding_process_checks import pid_is_running
 from memcanvas.domain.errors import InvalidReferenceError
 from memcanvas.engine.repo_sync import bind_workspace_repo, init_canvas_from_repo
-from memcanvas.runtime import AgentEvent
 from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_server.coding.adapters import (
     AntigravityAdapter,
@@ -24,6 +23,7 @@ from memcanvas_server.coding.adapters import (
 from memcanvas_server.coding.checkout import prepare_execution_env
 from memcanvas_server.coding.packet import build_coding_task_packet
 from memcanvas_server.coding.runner import _PROCESS_GROUPS, stream_coding_run
+from memcanvas_server.harness.runtime import AgentEvent
 
 _RUN_ID = "run-phase4"
 _SOURCE = "source.py"

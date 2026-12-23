@@ -6,10 +6,9 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
-
 from memcanvas.domain.errors import NotFoundError, RunConflictError
 from memcanvas.storage.sqlite_store import SQLiteStore
+from pydantic import BaseModel, Field
 
 
 class AgentSessionRecord(BaseModel):

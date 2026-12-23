@@ -2,7 +2,7 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from memcanvas.storage.coordination_repo import now
+from memcanvas_server.harness.storage.coordination_repo import now
 from scripted_dialect import ScriptedDialect
 from test_m2_coordination import _make_client, _wait_until
 

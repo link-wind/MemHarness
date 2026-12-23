@@ -98,13 +98,18 @@ def test_own_names(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("frozen", [False, True])
-def test_builtin_and_stdio(tmp_path, monkeypatch, frozen):
+@pytest.mark.parametrize("name", ["memcanvas", "memharness"])
+def test_builtin_and_stdio(tmp_path, monkeypatch, frozen, name):
     ws = tmp_path / "workspace"
     monkeypatch.setattr(sys, "frozen", frozen, raising=False)
-    mcp = resolve_session_host_mcp("codex", ws, tmp_path).deliverable["memcanvas"]
-    prefix = ["--mcp"] if frozen else ["-m", "memcanvas_mcp.cli"]
+    mcp = resolve_session_host_mcp("codex", ws, tmp_path).deliverable[name]
+    flag, module = ("--mcp", "memcanvas_mcp.cli") if name == "memcanvas" else (
+        "--harness-mcp", "memcanvas_server.harness.mcp_server.cli"
+    )
+    prefix = [flag] if frozen else ["-m", module]
+    profile = ["--profile", "slim"] if name == "memcanvas" else []
     assert mcp["command"] == sys.executable
-    assert mcp["args"] == [*prefix, "--workspace-dir", str(ws), "--profile", "slim"]
+    assert mcp["args"] == [*prefix, "--workspace-dir", str(ws), *profile]
     args = ["-m", "memcanvas_server.main"] if frozen else []
     response = subprocess.run(
         [sys.executable, *args, *mcp["args"]],
@@ -116,9 +121,11 @@ def test_builtin_and_stdio(tmp_path, monkeypatch, frozen):
         input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n',
     )
     tools = json.loads(response.stdout)["result"]["tools"]
-    assert len(tools) == 6 and {"memcanvas_compile", "memcanvas_thread_read"} <= {
-        t["name"] for t in tools
-    }
+    names = {tool["name"] for tool in tools}
+    if name == "memcanvas":
+        assert len(names) == 5 and "memcanvas_compile" in names
+    else:
+        assert names == {"memharness_thread_read"}
     assert (ws / "memcanvas.db").is_file()
 
 
@@ -128,6 +135,7 @@ def test_registry_crud(desk, registry, tmp_path, caplog):
     for invalid in [
         {**STDIO, "name": "../x"},
         {**STDIO, "name": "memcanvas"},
+        {**STDIO, "name": "memharness"},
         {**STDIO, "command": " "},
         {**HTTP, "url": "https://"},
         {**HTTP, "url": "file:///private"},
@@ -156,6 +164,7 @@ def test_registry_crud(desk, registry, tmp_path, caplog):
     client.patch(API + "/docs.http", json={"headers": {"Next": "new-private"}}).raise_for_status()
     client.put(API + "/builtin/memcanvas", json={"enabled": False}).raise_for_status()
     resolved = resolve_session_host_mcp("codex", tmp_path, tmp_path)
+    assert "memharness" not in resolved.deliverable
     assert "memcanvas" not in resolved.deliverable and SECRET not in repr(resolved)
     assert resolved.deliverable["docs-mcp"]["env"] == {"TOKEN": SECRET, "ADDED": "new-private"}
     assert resolved.deliverable["docs.http"]["headers"] == {
@@ -183,7 +192,7 @@ def test_scoped_change_and_resume(desk, tmp_path, monkeypatch):
         return client.get(f"/api/agent/sessions/{sid}/mcp-status").json()
 
     first = turn()["session_id"]
-    assert set(status(first)["delivered"]) == {"memcanvas", "docs-mcp"}
+    assert set(status(first)["delivered"]) == {"memcanvas", "memharness", "docs-mcp"}
     write(tmp_path / "repo/.codex/config.toml", "[mcp_servers.docs-mcp]")
     second = turn()["session_id"]
     assert status(second)["shadowed"] == ["docs-mcp"]
@@ -354,5 +363,17 @@ reply(req, dict(stopReason="end_turn"))
         assert run["status"] == "completed", run
         sid = run["session_id"]
         data = client.get(f"/api/agent/sessions/{sid}/mcp-status").json()
-        assert set(data["delivered"]) == {"docs-mcp", "docs.http", "memcanvas"}
+        assert set(data["delivered"]) == {"docs-mcp", "docs.http", "memcanvas", "memharness"}
     assert log.read_text().splitlines() == ["session/new", "session/load"]
+
+
+@pytest.mark.parametrize("own", ["memcanvas", "memharness"])
+def test_builtin_names_shadow_independently(tmp_path, monkeypatch, own):
+    from memcanvas_server.coding.host_mcp import Registry
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    write(tmp_path / ".codex/config.toml", f"[mcp_servers.{own}]")
+    result = resolve_session_host_mcp("codex", tmp_path / "workspace", tmp_path)
+    assert result.shadowed == [own]
+    assert set(result.deliverable) == {"memcanvas", "memharness"} - {own}
+    assert Registry().public_view(tmp_path)["shadowed_by_agent"]["codex"] == [own]

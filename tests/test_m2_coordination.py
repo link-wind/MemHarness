@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from scripted_dialect import ScriptedDialect
-from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_server.app import create_app
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from memcanvas_server.orchestration import drafting
 from pydantic import ValidationError
+from scripted_dialect import ScriptedDialect
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -71,7 +71,7 @@ def _make_client(tmp_path: Path, *, with_repo: bool = False):
 def test_m1_to_m2_migration_preserves_tasks_and_monotonic_numbers(tmp_path: Path):
     """Task 3.1: Existing M1 workbench_tasks with CHECK('plan','session') upgrades cleanly."""
     db_path = tmp_path / "m1.db"
-    ws = MemCanvasWorkspace(db_path, local_owner_id="human")
+    ws = HarnessWorkspace(db_path, local_owner_id="human")
     cid = ws.canvas.create_canvas("human", "Main").id
     ws.scope.grant("human", cid, "admin")
     # Simulate an M1-era workbench_tasks table lacking 'task' in CHECK constraint.
@@ -102,7 +102,7 @@ def test_m1_to_m2_migration_preserves_tasks_and_monotonic_numbers(tmp_path: Path
     ws.close()
 
     # Re-open with M2 schema migrations
-    ws2 = MemCanvasWorkspace(db_path, local_owner_id="human")
+    ws2 = HarnessWorkspace(db_path, local_owner_id="human")
     try:
         rows = ws2.store._conn.execute("SELECT * FROM workbench_tasks").fetchall()
         assert len(rows) == 1

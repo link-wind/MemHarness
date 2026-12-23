@@ -4,10 +4,10 @@ import json
 import sqlite3
 
 import pytest
-from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_server.coding.bot_offers import extract_bot_offer
 from memcanvas_server.coding.bot_templates import compile_bot_persona, session_persona
 from memcanvas_server.coding.packet import build_coding_task_packet
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from test_codex_app_server import desk as desk
 from test_codex_app_server import launch, wait
 from test_v064_phase4_history import home
@@ -15,7 +15,7 @@ from test_v064_phase4_history import home
 
 def test_legacy_bot_migration(tmp_path):
     path = tmp_path / "legacy.db"
-    with MemCanvasWorkspace(path) as ws:
+    with HarnessWorkspace(path) as ws:
         ws.canvas.create_canvas("human", "Legacy", canvas_id="c")
         ws.runs.create_session("s", "c", title="Scout")
         ws.coordination.insert(
@@ -39,7 +39,7 @@ def test_legacy_bot_migration(tmp_path):
             db.execute(f"ALTER TABLE workbench_bots DROP COLUMN {col}")
     db.close()
     for _ in range(2):
-        with MemCanvasWorkspace(path) as ws:
+        with HarnessWorkspace(path) as ws:
             row = ws.coordination.get("workbench_bots", "b")
             assert row["role"] == "Existing role" and not row["soul_markdown"]
             assert row["safety_boundaries"] == row["default_skills"] == []

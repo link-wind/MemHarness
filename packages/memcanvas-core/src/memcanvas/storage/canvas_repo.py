@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import sqlite3
 
-from .project_repo import current_project
 from memcanvas.domain.errors import (
     InvalidReferenceError,
     NotFoundError,
     RevisionConflictError,
-    RunConflictError,
     SnapshotInUseError,
 )
 from memcanvas.domain.models import (
@@ -15,6 +13,7 @@ from memcanvas.domain.models import (
     utc_now,
 )
 
+from .project_repo import current_project
 from .sqlite_connection import SQLiteConnection
 from .sqlite_values import _dt_to_iso, _iso_to_dt
 
@@ -61,27 +60,14 @@ class CanvasRepository(SQLiteConnection):
         ).fetchall()
         return [self._row_to_canvas(r) for r in rows]
 
+    def _before_canvas_delete(self, canvas_id: str) -> None:
+        """Check and release extension references within the deletion transaction."""
+
     def delete_canvas(self, canvas_id: str) -> dict[str, str]:
         """Safely delete a canvas when unreferenced by active capsules on other canvases."""
         with self.transaction():
             canvas = self.get_canvas(canvas_id)
-            if self._conn.execute(
-                "SELECT 1 FROM agent_runs WHERE canvas_id = ? AND status = 'running' LIMIT 1",
-                (canvas_id,),
-            ).fetchone():
-                raise RunConflictError("Cancel active runs before deleting this canvas.")
-            if self._conn.execute(
-                "SELECT 1 FROM execution_checkouts WHERE canvas_id = ? "
-                "AND status != 'discarded' LIMIT 1",
-                (canvas_id,),
-            ).fetchone():
-                raise RunConflictError("Clean up managed checkouts before deleting this canvas.")
-            if self._conn.execute(
-                "SELECT 1 FROM orchestration_plans WHERE canvas_id=? "
-                "AND status NOT IN ('cancelled','completed') LIMIT 1",
-                (canvas_id,),
-            ).fetchone():
-                raise RunConflictError("Cancel active plans before deleting this canvas.")
+            self._before_canvas_delete(canvas_id)
             all_canvases = self.list_canvases()
             if len(all_canvases) <= 1:
                 raise InvalidReferenceError(
@@ -159,8 +145,6 @@ class CanvasRepository(SQLiteConnection):
 
             self._conn.execute("DELETE FROM snapshots WHERE canvas_id = ?", (canvas_id,))
             self._conn.execute("DELETE FROM fts_nodes WHERE canvas_id = ?", (canvas_id,))
-            self._conn.execute("DELETE FROM agent_runs WHERE canvas_id = ?", (canvas_id,))
-            self._conn.execute("DELETE FROM agent_sessions WHERE canvas_id = ?", (canvas_id,))
             self._conn.execute("DELETE FROM canvases WHERE id = ?", (canvas_id,))
             return {"canvas_id": canvas.id, "title": canvas.title}
 

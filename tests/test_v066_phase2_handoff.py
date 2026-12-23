@@ -6,9 +6,6 @@ from types import SimpleNamespace
 
 import pytest
 from memcanvas.domain.errors import InvalidReferenceError, NotFoundError
-from memcanvas.storage.transcript import Item
-from memcanvas_mcp import MemCanvasMCPServer
-from memcanvas_mcp.thread_read import page
 from memcanvas_server.coding.context_handoff import (
     handoff_budget,
     native_id,
@@ -16,6 +13,9 @@ from memcanvas_server.coding.context_handoff import (
     pack,
     priorities,
 )
+from memcanvas_server.harness.mcp_server import HarnessMCPServer
+from memcanvas_server.harness.mcp_server.thread_read import page
+from memcanvas_server.harness.storage.transcript import Item
 from test_codex_app_server import desk as desk
 from test_codex_app_server import launch, wait
 from test_v066_phase1_accounts import disposable_home as disposable_home
@@ -96,8 +96,8 @@ def test_clear_barrier_and_legacy_upgrade(desk):
         "after barrier" in fresh["final_answer"] and "before barrier" not in fresh["final_answer"]
     )
     with pytest.raises(InvalidReferenceError):
-        MemCanvasMCPServer(ws).call_tool(
-            "memcanvas_thread_read",
+        HarnessMCPServer(ws).call_tool(
+            "memharness_thread_read",
             {
                 "session_id": sid,
                 "item_id": f"run:{first['id']}:user",
@@ -181,7 +181,7 @@ def test_priorities_budget_and_quoting():
     ]
     text, omitted = pack(items, 4096, "s", "agy")
     assert omitted == ["other"] and len(text) <= 4096
-    assert "memcanvas_thread_read" in text and "/\u2060clear" in text and "/\u2060test" in text
+    assert "memharness_thread_read" in text and "/\u2060clear" in text and "/\u2060test" in text
     assert (
         text.index("middle") < text.index("latest") < text.index("Traceback") < text.index("a.py")
     )
@@ -189,18 +189,17 @@ def test_priorities_budget_and_quoting():
     assert len(items[4].render(compact=True).split("\n")[1].encode()) <= 2048
 
 
-@pytest.mark.parametrize("profile", ["slim", "full"])
-def test_read_scoped_long_trace(desk, profile):
+def test_read_scoped_long_trace(desk):
     ws = desk[0].app.state.memcanvas.workspace
     run = turn(desk)
-    server = MemCanvasMCPServer(ws, profile=profile)
+    server = HarnessMCPServer(ws)
     rid = run["id"]
     output = "a" * 30690 + "🚀𠀀" + "b" * 20000
     ws.runs.update_run(
         rid, traces=[{"tool_calls": [dict(name="bash", summary={"output": output}, args={})]}]
     )
     args = dict(session_id=run["session_id"], item_id=f"run:{rid}:tool:0", max_chars=90000)
-    read = "memcanvas_thread_read"
+    read = "memharness_thread_read"
     first = server.call_tool(read, args)
     assert first["next_text_offset"] == 30720
     last = server.call_tool(read, {**args, "text_offset": first["next_text_offset"]})
@@ -227,9 +226,9 @@ def test_utf16_edges():
 def test_full_log_survives_summary_truncation(desk):
     ws = desk[0].app.state.memcanvas.workspace
     run = turn(desk, "p2-long")
-    server = MemCanvasMCPServer(ws, profile="slim")
+    server = HarnessMCPServer(ws)
     args = dict(session_id=run["session_id"], item_id=f"run:{run['id']}:tool:0")
-    first = server.call_tool("memcanvas_thread_read", args)
+    first = server.call_tool("memharness_thread_read", args)
     assert "first line" in first["text"] and first["total_chars"] > 51000
     sid = run["session_id"]
     ws.runs.update_session(sid, external_session={})
@@ -253,7 +252,7 @@ def test_large_omission_index_is_recoverable(desk):
     text = next_run["final_answer"]
     index = f"run:{next_run['id']}:omitted_item_ids"
     assert len(text) <= 4096 and "keep this instruction" in text and index in text
-    result = MemCanvasMCPServer(ws).call_tool(
-        "memcanvas_thread_read", {"session_id": sid, "item_id": index}
+    result = HarnessMCPServer(ws).call_tool(
+        "memharness_thread_read", {"session_id": sid, "item_id": index}
     )
     assert result["text"].splitlines() == next_run["config"]["handoff"]["omitted_item_ids"]

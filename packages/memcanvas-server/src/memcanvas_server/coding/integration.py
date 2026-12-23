@@ -8,11 +8,9 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import HTTPException
-from memcanvas.domain.errors import InvalidReferenceError, RunConflictError
+from memcanvas.domain.errors import InvalidReferenceError
 from memcanvas.engine.artifacts import load_workspace_repo_root
-from memcanvas.engine.repo_sync import analyze_canvas_drift, inspect_git_diff
-from memcanvas.storage.run_repo import ExecutionCheckout
-from memcanvas.workspace import MemCanvasWorkspace
+from memcanvas.engine.repo_sync import analyze_canvas_drift
 from pydantic import BaseModel, Field
 
 from memcanvas_server.coding import worktree as _wt
@@ -36,6 +34,8 @@ from memcanvas_server.coding.worktree import (
     managed_path,
     validate_checkout,
 )
+from memcanvas_server.harness.storage.run_repo import ExecutionCheckout
+from memcanvas_server.harness.workspace import HarnessWorkspace
 from memcanvas_server.orchestration import inbox
 from memcanvas_server.orchestration.handoff import redact
 
@@ -85,7 +85,7 @@ class LineFeedbackRequest(BaseModel, extra="forbid"):
 
 
 def preflight_checkout(
-    ws: MemCanvasWorkspace, directory: Path, checkout_id: str
+    ws: HarnessWorkspace, directory: Path, checkout_id: str
 ) -> dict[str, Any]:
     root = load_workspace_repo_root(directory)
     if root is None or not _is_git_root(root):
@@ -175,7 +175,7 @@ def preflight_checkout(
 
 
 def commit_selected_files(
-    ws: MemCanvasWorkspace,
+    ws: HarnessWorkspace,
     directory: Path,
     checkout_id: str,
     req: SelectedCommitRequest,
@@ -289,7 +289,7 @@ def commit_selected_files(
 
 
 def create_reconciled_candidate(
-    ws: MemCanvasWorkspace, directory: Path, checkout_id: str
+    ws: HarnessWorkspace, directory: Path, checkout_id: str
 ) -> dict[str, Any]:
     """Replay linear commits from a diverged worktree B onto latest target H1 in a fresh candidate worktree B'."""
     root = load_workspace_repo_root(directory)
@@ -430,7 +430,7 @@ def create_reconciled_candidate(
 
 
 def mark_candidate_retested(
-    ws: MemCanvasWorkspace, directory: Path, checkout_id: str, req: MarkRetestedRequest
+    ws: HarnessWorkspace, directory: Path, checkout_id: str, req: MarkRetestedRequest
 ) -> dict[str, Any]:
     record = checkout_for(ws, directory, checkout_id, write=True)
     if not record.parent_checkout_id:
@@ -456,7 +456,7 @@ def mark_candidate_retested(
 
 
 def merge_checkout_safe(
-    ws: MemCanvasWorkspace,
+    ws: HarnessWorkspace,
     directory: Path,
     checkout_id: str,
     *,
@@ -584,7 +584,7 @@ def merge_checkout_safe(
 
 
 def reconcile_git_operation(
-    ws: MemCanvasWorkspace, directory: Path, op_id: str
+    ws: HarnessWorkspace, directory: Path, op_id: str
 ) -> dict[str, Any]:
     """Reconcile an interrupted Git operation against actual Git refs without replaying side effects."""
     root = load_workspace_repo_root(directory)
@@ -657,7 +657,7 @@ def reconcile_git_operation(
 
 
 def reuse_checkout_for_attempt(
-    ws: MemCanvasWorkspace,
+    ws: HarnessWorkspace,
     directory: Path,
     checkout_id: str,
     req: ReuseCheckoutRequest,
@@ -687,7 +687,7 @@ def reuse_checkout_for_attempt(
 
 
 def release_checkout_executor(
-    ws: MemCanvasWorkspace, directory: Path, checkout_id: str, req: ReleaseExecutorRequest
+    ws: HarnessWorkspace, directory: Path, checkout_id: str, req: ReleaseExecutorRequest
 ) -> dict[str, Any]:
     """Release an idle executor lease while keeping worktree files, history, and other sessions intact."""
     record = checkout_for(ws, directory, checkout_id, write=True)

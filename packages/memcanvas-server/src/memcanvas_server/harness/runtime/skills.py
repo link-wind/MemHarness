@@ -13,10 +13,9 @@ import unicodedata
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
-
 from memcanvas.atomic_files import atomic_write_text
 from memcanvas.domain.errors import InvalidReferenceError, NotFoundError, PermissionDeniedError
+from pydantic import BaseModel
 
 _SKILL_SLUG = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 

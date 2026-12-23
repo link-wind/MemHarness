@@ -2,14 +2,14 @@ import sqlite3
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from memcanvas.storage.run_repo import AgentRunRecord, ExecutionCheckout
-from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_server.app import create_app
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord, ExecutionCheckout
+from memcanvas_server.harness.workspace import HarnessWorkspace
 
 
 def test_session_migration_and_metadata(tmp_path: Path) -> None:
     path = tmp_path / "workspace.db"
-    with MemCanvasWorkspace(path) as ws:
+    with HarnessWorkspace(path) as ws:
         ws.runs.create_session("old", "canvas")
     conn = sqlite3.connect(path)
     conn.execute("DROP TABLE execution_checkouts")
@@ -17,7 +17,7 @@ def test_session_migration_and_metadata(tmp_path: Path) -> None:
     conn.execute("ALTER TABLE agent_runs DROP COLUMN idempotency_key")
     conn.execute("ALTER TABLE agent_sessions DROP COLUMN bound_node_ids_json")
     conn.close()
-    with MemCanvasWorkspace(path) as ws:
+    with HarnessWorkspace(path) as ws:
         assert ws.runs.list_checkouts(repo_root="repo") == []
         assert ws.runs.get_session("old").bound_node_ids == []
         ws.runs.update_session(
@@ -44,7 +44,7 @@ def test_session_migration_and_metadata(tmp_path: Path) -> None:
         ws.runs.update_run(
             "r", status="completed", artifacts={"test": True}, proposal_id="p", checkout_id="c"
         )
-    with MemCanvasWorkspace(path) as ws:
+    with HarnessWorkspace(path) as ws:
         assert not ws.runs.list_sessions("canvas")
         (session,) = ws.runs.list_sessions("canvas", include_archived=True)
         assert session.bound_node_ids == ["n"] and session.external_session == {"codex": "ext"}
@@ -211,7 +211,7 @@ def test_recovery_respects_other_live_sidecars(tmp_path: Path) -> None:
 def test_active_replay_and_bounded_buffer(tmp_path: Path) -> None:
     import asyncio
 
-    from memcanvas.runtime import AgentEvent
+    from memcanvas_server.harness.runtime import AgentEvent
     from memcanvas_server.run_manager import ActiveRun
     from memcanvas_server.state import ServerState
 
@@ -252,7 +252,7 @@ def test_repository_deletion_protects_live_history_and_partial_updates(tmp_path:
     import pytest
     from memcanvas.domain.errors import RunConflictError
 
-    with MemCanvasWorkspace(tmp_path / "workspace.db") as ws:
+    with HarnessWorkspace(tmp_path / "workspace.db") as ws:
         cid = ws.canvas.create_canvas("human", "test").id
         repo = ws.runs
         repo.create_session("s", cid)

@@ -19,7 +19,6 @@ from fastapi.testclient import TestClient
 from memcanvas.domain.errors import InvalidReferenceError
 from memcanvas.domain.models import Attachment, CapsuleContract
 from memcanvas.engine.repo_sync import bind_workspace_repo
-from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_server.app import create_app
 from memcanvas_server.coding.adapters import (
     ClaudeCodeAdapter,
@@ -29,6 +28,7 @@ from memcanvas_server.coding.adapters import (
 )
 from memcanvas_server.coding.checkout import collect_execution_diff, prepare_execution_env
 from memcanvas_server.coding.packet import CapsuleCaveat, EdgeCaveat, build_coding_task_packet
+from memcanvas_server.harness.workspace import HarnessWorkspace
 
 
 def _git(repo: Path, *args: str, input_text: str | None = None) -> str:
@@ -84,7 +84,7 @@ def test_task_packet_preserves_contracts_outside_working_budget(repo: Path) -> N
     (directory / "MEMORY.md").write_text(
         "Use optimistic locking.\n" + "Workspace rule.\n" * 250, encoding="utf-8"
     )
-    with MemCanvasWorkspace() as ws:
+    with HarnessWorkspace() as ws:
         target = ws.canvas.create_canvas("human", "Application", canvas_id="application")
         source = ws.canvas.create_canvas("human", "Storage", canvas_id="storage")
         _, rev = ws.canvas.upsert_nodes_batch(
@@ -516,7 +516,7 @@ time.sleep(60)
                     )
                 )
 
-        with MemCanvasWorkspace(directory / "memcanvas.db") as ws:
+        with HarnessWorkspace(directory / "memcanvas.db") as ws:
             run = ws.runs.get_run(run_id)
             assert run.status == run.terminated_reason == "cancelled"
             assert run.final_answer == "Partial output"

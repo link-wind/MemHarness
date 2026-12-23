@@ -372,7 +372,7 @@ class ConsolidationEngine:
     ) -> dict[str, Any]:
         """Atomically accept or reject a staged proposal batch under optimistic concurrency."""
         self._scope.require(actor_id, canvas_id, "write")
-        with self._store.transaction() as conn:
+        with self._store.transaction():
             all_nodes = self._store.list_working_nodes(canvas_id)
             nodes_by_id = {n.id: n for n in all_nodes}
             staged_nodes = [
@@ -385,10 +385,7 @@ class ConsolidationEngine:
                     f"Pending proposal '{proposal_id}' not found on canvas '{canvas_id}'",
                     details={"canvas_id": canvas_id, "proposal_id": proposal_id},
                 )
-            conn.execute(
-                "UPDATE agent_runs SET proposal_status=? WHERE canvas_id=? AND proposal_id=?",
-                ("accepted" if decision == "accept" else "rejected", canvas_id, proposal_id),
-            )
+            self._store.on_proposal_decision(canvas_id, proposal_id, decision)
             staged_uris = {
                 NodeRef(canvas_id=canvas_id, node_id=n.id).to_uri() for n in staged_nodes
             }

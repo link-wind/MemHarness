@@ -30,6 +30,7 @@ from memcanvas.engine.repo_sync import (
 )
 
 from memcanvas_server.contracts import artifacts, workspace
+from memcanvas_server.harness.storage.schema import HARNESS_TRIGGERS, HARNESS_VIEWS
 from memcanvas_server.routers.common import (
     _ensure_canvas_role,
     _read_upload_limited,
@@ -222,7 +223,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with TemporaryDirectory(dir=target.parent, prefix=".memcanvas-upload-") as tmp:
                     staged = Path(tmp) / "workspace"
-                    summary = await asyncio.to_thread(restore_workspace_backup_zip, data, staged)
+                    summary = await asyncio.to_thread(restore_workspace_backup_zip, data, staged, extra_allowed_triggers=HARNESS_TRIGGERS, extra_allowed_views=HARNESS_VIEWS)
                     sanitized = await asyncio.to_thread(state.sanitize_restored_metadata, staged)
                     for child in (staged / "projects").glob("prj_*"):
                         if child.is_dir():

@@ -30,14 +30,7 @@ class GraphReadRepository(CanvasRepository):
 
     # Keep the editable working tree intact. Retrieval must fail closed for dangling,
     # foreign or unreviewed provenance, even if a legacy node was marked active.
-    _CONTEXT_SOURCE = """
-        (json_type(wn.metadata_json, '$.candidate_id') IS NULL OR EXISTS (
-            SELECT 1 FROM memory_candidates mc
-            WHERE mc.canvas_id=wn.canvas_id
-              AND mc.id=json_extract(wn.metadata_json,'$.candidate_id')
-              AND mc.status='accepted'
-              AND (mc.accepted_node_id IS NULL OR mc.accepted_node_id=wn.id)
-        ))
+    _CURRENT_NODE = """
         AND NOT coalesce(json_extract(wn.metadata_json,'$.superseded'),0)
         AND json_extract(wn.metadata_json,'$.superseded_by') IS NULL
         AND NOT EXISTS (
@@ -47,9 +40,44 @@ class GraphReadRepository(CanvasRepository):
         )
     """
 
+    _APPROVED_SOURCE = """
+        (json_type(wn.metadata_json, '$.candidate_id') IS NULL OR EXISTS (
+            SELECT 1 FROM approved_memory_sources mc
+            WHERE mc.canvas_id=wn.canvas_id
+              AND mc.id=json_extract(wn.metadata_json,'$.candidate_id')
+              AND (mc.accepted_node_id IS NULL OR mc.accepted_node_id=wn.id)
+        ))
+    """ + _CURRENT_NODE
+
+    def _has_approvals(self) -> bool:
+        """Optional read model supplied by workspaces with an approval workflow."""
+        return self._conn.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type='view' AND name='approved_memory_sources'"
+        ).fetchone() is not None
+
+    def _context_source(self) -> str:
+        if self._has_approvals():
+            return self._APPROVED_SOURCE
+        return "json_type(wn.metadata_json, '$.candidate_id') IS NULL" + self._CURRENT_NODE
+
+    def accepted_source(self, node: Node) -> bool:
+        if "candidate_id" not in node.metadata:
+            return True
+        source = node.metadata["candidate_id"]
+        return (
+            self._has_approvals()
+            and isinstance(source, str)
+            and self._conn.execute(
+                "SELECT 1 FROM approved_memory_sources WHERE canvas_id=? AND id=? "
+                "AND (accepted_node_id IS NULL OR accepted_node_id=?)",
+                (node.canvas_id, source, node.id),
+            ).fetchone()
+            is not None
+        )
+
     def context_nodes(self, canvas_id: str) -> list[Node]:
         rows = self._conn.execute(
-            f"SELECT wn.* FROM working_nodes wn WHERE wn.canvas_id=? AND {self._CONTEXT_SOURCE} "
+            f"SELECT wn.* FROM working_nodes wn WHERE wn.canvas_id=? AND {self._context_source()} "
             "ORDER BY wn.created_at, wn.id",
             (canvas_id,),
         )
@@ -67,20 +95,6 @@ class GraphReadRepository(CanvasRepository):
             for edge in self.list_working_edges(canvas_id)
             if edge.status == "active" and included(edge.src_ref) and included(edge.dst_ref)
         ]
-
-    def accepted_source(self, node: Node) -> bool:
-        if "candidate_id" not in node.metadata:
-            return True
-        source = node.metadata["candidate_id"]
-        return (
-            isinstance(source, str)
-            and self._conn.execute(
-                "SELECT 1 FROM memory_candidates WHERE canvas_id=? AND id=? AND status='accepted' "
-                "AND (accepted_node_id IS NULL OR accepted_node_id=?)",
-                (node.canvas_id, source, node.id),
-            ).fetchone()
-            is not None
-        )
 
     def list_working_nodes(self, canvas_id: str) -> list[Node]:
         rows = self._conn.execute(
@@ -119,7 +133,7 @@ class GraphReadRepository(CanvasRepository):
                 ON wn.canvas_id = fts_nodes.canvas_id AND wn.id = fts_nodes.node_id
              WHERE fts_nodes MATCH ?
                AND fts_nodes.canvas_id IN ({placeholders})
-               AND {status_filter} AND {self._CONTEXT_SOURCE}
+               AND {status_filter} AND {self._context_source()}
              ORDER BY rank_score ASC
              LIMIT ?
         """

@@ -6,7 +6,7 @@ import asyncio
 import uuid
 from typing import TYPE_CHECKING
 
-from memcanvas.runtime import AgentEvent, HITLDecision
+from memcanvas_server.harness.runtime import AgentEvent, HITLDecision
 
 if TYPE_CHECKING:
     from ..runtime.session_runtime import ActiveRun

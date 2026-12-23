@@ -151,7 +151,7 @@ def test_session_aware_expansion_hints_and_source_ref_inspect(tmp_path: Path) ->
 
 @pytest.mark.research
 def test_real_arxiv_verifier_scores_valid_and_hallucinated_refs() -> None:
-    from memcanvas.runtime import AgentRunResult, CostSummary
+    from memcanvas_eval.runtime import AgentRunResult, CostSummary
     pytest.importorskip("memcanvas_eval")
     from benchmarks.real_arxiv.build_and_eval import (
         RELATED_WORK_PAPERS,

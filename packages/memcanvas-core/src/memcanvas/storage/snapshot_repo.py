@@ -24,6 +24,14 @@ class SnapshotRepository(GraphReadRepository):
     # Immutable Snapshots
     # ------------------------------------------------------------------
 
+    def find_snapshot_version(self, canvas_id: str, node_id: str, updated_at: str) -> int | None:
+        """Return the first snapshot containing this exact revision of the node."""
+        row = self._conn.execute(
+            "SELECT min(version) FROM snapshot_nodes WHERE canvas_id=? AND id=? AND updated_at=?",
+            (canvas_id, node_id, updated_at),
+        ).fetchone()
+        return row[0]
+
     def commit_snapshot(
         self,
         canvas_id: str,

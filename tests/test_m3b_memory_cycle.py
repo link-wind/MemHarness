@@ -7,16 +7,15 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from scripted_dialect import ScriptedDialect
 from fastapi.testclient import TestClient
 from memcanvas.domain.models import Attachment, NodeViewState
 from memcanvas.engine.artifacts import _fingerprint_code_bytes
-from memcanvas.storage.run_repo import AgentRunRecord
 from memcanvas_mcp.server import MemCanvasMCPServer
-
 from memcanvas_server.app import create_app
 from memcanvas_server.coding.worktree import create_worktree
+from memcanvas_server.harness.storage.run_repo import AgentRunRecord
 from memcanvas_server.orchestration.memory_cycle import pack_item_context
+from scripted_dialect import ScriptedDialect
 
 
 def _git(cwd: Path, *args: str) -> str:
