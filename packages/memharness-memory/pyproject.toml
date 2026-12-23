@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "memharness-memory"
+version = "0.7.0"
+description = "Pluggable memory orchestration plane for MemHarness (powered by MemCanvas)"
+requires-python = ">=3.12"
+dependencies = [
+    "memcanvas-core>=0.4.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/memharness_memory"]

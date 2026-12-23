@@ -17,8 +17,6 @@ def main(root: Path) -> int:
                 "uv",
                 "run",
                 "--frozen",
-                "--no-group",
-                "research",
                 "python",
                 scripts / "export_openapi.py",
                 "--output",
@@ -39,7 +37,7 @@ def main(root: Path) -> int:
             print(
                 "OpenAPI contract drift in "
                 + ", ".join(stale)
-                + "\nRun uv run --frozen --no-group research python scripts/export_openapi.py "
+                + "\nRun uv run --frozen python scripts/export_openapi.py "
                 "&& node scripts/gen_openapi_types.mjs",
                 file=sys.stderr,
             )

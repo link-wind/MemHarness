@@ -9,15 +9,6 @@ apps/desktop/src/features/inspector/ContextInspectorTab.tsx 806
 apps/desktop/src/features/memory/ProjectMemoryPanel.tsx 440
 apps/desktop/src/features/repo/CodeViewer.tsx 422
 apps/desktop/src/features/repo/RepoPage.tsx 539
-packages/memcanvas-core/src/memcanvas/compiler/context_compiler.py 987
-packages/memcanvas-core/src/memcanvas/domain/models.py 367
-packages/memcanvas-core/src/memcanvas/engine/canvas_engine.py 836
-packages/memcanvas-core/src/memcanvas/engine/code_symbols.py 507
-packages/memcanvas-core/src/memcanvas/engine/compaction.py 572
-packages/memcanvas-core/src/memcanvas/engine/composition.py 827
-packages/memcanvas-core/src/memcanvas/engine/composition_validator.py 381
-packages/memcanvas-core/src/memcanvas/engine/consolidation.py 617
-packages/memcanvas-core/src/memcanvas/engine/export_backup.py 363
 packages/memcanvas-server/src/memcanvas_server/coding/integration.py 717
 packages/memcanvas-server/src/memcanvas_server/demo.py 862
 packages/memcanvas-server/src/memcanvas_server/ingestion/pipeline.py 484

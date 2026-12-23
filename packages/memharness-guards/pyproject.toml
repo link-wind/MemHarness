@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "memharness-guards"
+version = "0.7.0"
+description = "Engineering Harness: deterministic static architecture ratchets for agentic repositories"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+memharness-guards = "memharness_guards.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/memharness_guards"]

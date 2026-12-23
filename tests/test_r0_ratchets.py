@@ -149,9 +149,9 @@ def test_frontend_prune_never_transfers_or_raises_a_ceiling(tmp_path):
 def test_package_rules_cover_lazy_imports_and_dotted_names(tmp_path):
     core = write(
         tmp_path,
-        "packages/memcanvas-core/src/main.py",
+        "packages/memharness-memory/src/main.py",
         """
-import os, memcanvas_mcp.server
+import os, fastapi.routing
 from memcanvas_server import app
 def lazy():
     import numpy as np
@@ -171,7 +171,7 @@ importlib.import_module("umap")
     )
     log = run(tmp_path, PACKAGES, fails=True)
     for name in (
-        "memcanvas_mcp.server",
+        "fastapi.routing",
         "memcanvas_server",
         "numpy",
         "sklearn.mixture",

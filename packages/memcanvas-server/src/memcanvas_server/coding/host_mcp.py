@@ -50,8 +50,18 @@ class Registry(BaseModel):
 
 
 def default_path(*, home=None, env=None):
-    override = (os.environ if env is None else env).get("MEMCANVAS_MCP_REGISTRY_PATH")
-    return Path(override) if override else Path(home or Path.home()) / ".memcanvas/mcp_servers.json"
+    source = os.environ if env is None else env
+    override = source.get("MEMHARNESS_MCP_REGISTRY_PATH") or source.get(
+        "MEMCANVAS_MCP_REGISTRY_PATH"
+    )
+    if override:
+        return Path(override)
+    base = Path(home or Path.home())
+    primary = base / ".memharness/mcp_servers.json"
+    legacy = base / ".memcanvas/mcp_servers.json"
+    if primary.exists() or not legacy.exists():
+        return primary
+    return legacy
 
 
 def read_registry(path):

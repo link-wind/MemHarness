@@ -1,13 +1,16 @@
 [project]
-name = "memcanvas-workspace"
-version = "0.3.0"
-description = "MemCanvas monorepo: contractual compositional memory system & Tauri v2 research canvas"
+name = "memharness-workspace"
+version = "0.7.0"
+description = "MemHarness: Local-First Agent Harness & Auditable Memory Control Plane (powered by MemCanvas)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "memcanvas-core",
-    "memcanvas-mcp",
+    "memcanvas-core>=0.4.0",
+    "memcanvas-mcp>=0.4.0",
     "memcanvas-server",
+    "memharness-memory",
+    "memharness-guards",
+    "memharness-cli",
 ]
 
 [tool.uv]
@@ -15,16 +18,22 @@ default-groups = ["dev"]
 
 [tool.uv.workspace]
 members = [
-    "packages/memcanvas-core",
-    "packages/memcanvas-mcp",
     "packages/memcanvas-server",
+    "packages/memharness-memory",
+    "packages/memharness-guards",
+    "packages/memharness-cli",
 ]
 
 [tool.uv.sources]
-memcanvas-core = { workspace = true }
-memcanvas-mcp = { workspace = true }
 memcanvas-server = { workspace = true }
-memcanvas-eval = { path = "research/memcanvas-eval", editable = true }
+memharness-memory = { workspace = true }
+memharness-guards = { workspace = true }
+memharness-cli = { workspace = true }
+# Local dual-repo development links; for CI/release swap to:
+# memcanvas-core = { git = "https://github.com/link-wind/MemCanvas.git", tag = "v0.4.0", subdirectory = "packages/memcanvas-core" }
+# memcanvas-mcp = { git = "https://github.com/link-wind/MemCanvas.git", tag = "v0.4.0", subdirectory = "packages/memcanvas-mcp" }
+memcanvas-core = { path = "../MemCanvas/packages/memcanvas-core", editable = true }
+memcanvas-mcp = { path = "../MemCanvas/packages/memcanvas-mcp", editable = true }
 
 [dependency-groups]
 dev = [
@@ -32,13 +41,11 @@ dev = [
     "pytest>=8.3.0",
     "ruff>=0.8.0",
 ]
-research = ["memcanvas-eval"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
-markers = ["research: optional paper, comparison and benchmark suites (--group research)"]
 
 [tool.ruff]
 line-length = 100

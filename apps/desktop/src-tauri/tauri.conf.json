@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MemCanvas",
+  "productName": "MemHarness",
   "version": "0.3.0",
   "identifier": "ai.memcanvas.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "MemCanvas",
+        "title": "MemHarness",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "width": 1440,

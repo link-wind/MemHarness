@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "memharness-cli"
+version = "0.7.0"
+description = "Headless CLI entrypoint for MemHarness (run, guards, status, server, mcp)"
+requires-python = ">=3.12"
+dependencies = [
+    "memcanvas-core>=0.4.0",
+    "memcanvas-server",
+    "memharness-guards",
+    "memharness-memory",
+]
+
+[project.scripts]
+memharness = "memharness_cli.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/memharness_cli"]
