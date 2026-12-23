@@ -1,12 +1,10 @@
-"""Tests for PDF/Markdown corpus ingestion, provenance resolution, RQ2 10-capsule, and RQ3."""
+"""Tests for PDF/Markdown corpus ingestion, provenance resolution, and hybrid search."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
-from memcanvas import MemCanvasWorkspace
 from memcanvas_server import create_app
 from memcanvas_server.ingestion import ingest_markdown_text, normalize_arxiv_id
 
@@ -66,50 +64,3 @@ def test_hybrid_search_ranks_with_an_injected_embedder(tmp_path: Path) -> None:
         assert result.status_code == 200
         assert result.json()["mode"] == "hybrid_rrf"
         assert len(result.json()["hits"]) == 2
-
-
-@pytest.mark.research
-def test_rq2_ten_capsule_selective_expansion_hints(tmp_path: Path) -> None:
-    from memcanvas_eval.backends import MemCanvasBackend
-    from memcanvas_eval.runtime import TaskState
-    pytest.importorskip("memcanvas_eval")
-    from benchmarks.scicanvas import build_multi_capsule_tasks, materialize_task
-
-    tasks = build_multi_capsule_tasks(total_capsules=10, seed=101)
-    assert len(tasks) == 2
-    t1 = tasks[0]
-    assert len(t1.topics) == 10
-    assert len(t1.target_imports) == 10
-    total_papers = sum(len(t.nodes) for t in t1.topics)
-    assert total_papers >= 100
-
-    with MemCanvasWorkspace(tmp_path / "mc_10cap.db") as ws:
-        mc = MemCanvasBackend(ws)
-        materialize_task(t1, mc)
-        ctx = mc.compile_working_context(
-            "researcher",
-            TaskState(
-                task_id=t1.task_id, canvas_id=t1.target_canvas_id, query=t1.composition_query
-            ),
-            budget=750,
-        )
-        # Only a small subset of the 10 mounted capsules should trigger Expansion Hints!
-        assert 2 <= len(ctx.expansion_hints) <= 4
-
-
-@pytest.mark.research
-def test_rq3_multi_agent_refutation_dryrun() -> None:
-    pytest.importorskip("memcanvas_eval")
-    from experiments.run_rq3_collab import run_rq3_experiment
-
-    results = run_rq3_experiment(mode="dryrun")
-    assert len(results) == 2
-    by_method = {r.method: r for r in results}
-    scoped = by_method["memcanvas_scoped"]
-    flat = by_method["flat_broadcast"]
-
-    assert scoped.consistency_pass is True
-    assert flat.consistency_pass is True
-    assert scoped.redundant_worker_invocations == 0
-    assert flat.redundant_worker_invocations == 2
-    assert scoped.total_tokens < flat.total_tokens

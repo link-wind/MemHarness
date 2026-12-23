@@ -29,11 +29,12 @@ memcanvas-server = { workspace = true }
 memharness-memory = { workspace = true }
 memharness-guards = { workspace = true }
 memharness-cli = { workspace = true }
-# Local dual-repo development links; for CI/release swap to:
-# memcanvas-core = { git = "https://github.com/link-wind/MemCanvas.git", tag = "v0.4.0", subdirectory = "packages/memcanvas-core" }
-# memcanvas-mcp = { git = "https://github.com/link-wind/MemCanvas.git", tag = "v0.4.0", subdirectory = "packages/memcanvas-mcp" }
-memcanvas-core = { path = "../MemCanvas/packages/memcanvas-core", editable = true }
-memcanvas-mcp = { path = "../MemCanvas/packages/memcanvas-mcp", editable = true }
+# Independent MemCanvas memory engine pinned to GitHub release tag.
+# For local dual-repo editable development, temporarily swap to:
+# memcanvas-core = { path = "../MemCanvas/packages/memcanvas-core", editable = true }
+# memcanvas-mcp = { path = "../MemCanvas/packages/memcanvas-mcp", editable = true }
+memcanvas-core = { git = "https://github.com/link-wind/MemCanvas.git", tag = "v0.4.0", subdirectory = "packages/memcanvas-core" }
+memcanvas-mcp = { git = "https://github.com/link-wind/MemCanvas.git", tag = "v0.4.0", subdirectory = "packages/memcanvas-mcp" }
 
 [dependency-groups]
 dev = [
@@ -48,8 +49,9 @@ pythonpath = ["."]
 addopts = "-q"
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]

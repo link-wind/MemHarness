@@ -26,15 +26,15 @@ jobs:
           - os: macos-15
             triple: aarch64-apple-darwin
             bundles: "app,dmg"
-            artifact_name: memcanvas-macos-arm64
+            artifact_name: memharness-macos-arm64
           - os: macos-15-intel
             triple: x86_64-apple-darwin
             bundles: "app,dmg"
-            artifact_name: memcanvas-macos-x64
+            artifact_name: memharness-macos-x64
           - os: windows-latest
             triple: x86_64-pc-windows-msvc
             bundles: "nsis,msi"
-            artifact_name: memcanvas-windows-x64
+            artifact_name: memharness-windows-x64
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -59,10 +59,10 @@ jobs:
           python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
       - name: Install sidecar dependencies
-        run: uv sync --no-group research --no-dev --all-packages
+        run: uv sync --no-dev --all-packages
       - name: Check native process watchdog
         run: |
-          uv run --no-group research --no-dev python - <<'PY'
+          uv run --no-dev python - <<'PY'
           import os
           from memcanvas_server.main import _is_process_alive
           assert _is_process_alive(os.getpid())
@@ -77,7 +77,7 @@ jobs:
             args=(--tauri-triple "${{ matrix.triple }}")
             echo "SIDECAR_CONFIG=src-tauri/tauri.sidecar.conf.json" >> "$GITHUB_ENV"
           fi
-          uv run --no-group research --no-dev --with pyinstaller python scripts/build_sidecar.py "${args[@]}" --smoke-test
+          uv run --no-dev --with pyinstaller python scripts/build_sidecar.py "${args[@]}" --smoke-test
       - name: Install desktop dependencies
         run: npm --prefix apps/desktop ci
       - name: Build native installers
@@ -85,11 +85,11 @@ jobs:
       - name: Verify the macOS bundle signature, engine layout and both protocols
         if: runner.os == 'macOS'
         run: |
-          codesign --verify --deep --strict apps/desktop/src-tauri/target/release/bundle/macos/MemCanvas.app
-          uv run --no-group research --no-dev python - <<'PY'
+          codesign --verify --deep --strict apps/desktop/src-tauri/target/release/bundle/macos/MemHarness.app
+          uv run --no-dev python - <<'PY'
           from pathlib import Path
           from scripts.build_sidecar import smoke_test
-          contents = Path("apps/desktop/src-tauri/target/release/bundle/macos/MemCanvas.app/Contents")
+          contents = Path("apps/desktop/src-tauri/target/release/bundle/macos/MemHarness.app/Contents")
           assert (contents / "Frameworks/base_library.zip").samefile(contents / "Resources/base_library.zip")
           smoke_test((contents / "MacOS/memcanvas-sidecar").resolve(strict=True))
           PY
@@ -134,5 +134,5 @@ jobs:
           body: |
             These installers are unsigned. Verify the download against `SHA256SUMS.txt` and proceed only if you trust this release.
 
-            - **macOS** — Drag MemCanvas into Applications. If Gatekeeper blocks it, run `xattr -cr /Applications/MemCanvas.app` in Terminal and reopen the app.
+            - **macOS** — Drag MemHarness into Applications. If Gatekeeper blocks it, run `xattr -cr /Applications/MemHarness.app` in Terminal and reopen the app.
             - **Windows x64** — Install either the setup EXE or the MSI. If SmartScreen prompts you, choose **More info -> Run anyway**.

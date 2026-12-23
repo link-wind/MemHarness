@@ -11,9 +11,7 @@ from memcanvas_server.coding.worktree import _branch
 from memcanvas_server.harness.storage.coordination_repo import now, uid
 
 from .automation import evaluate_automation_event
-from .handoff import (
-    baseline, changes, evidence, inputs_snapshot, integration_receipt, redact, resolve_attempt_merge,
-)
+from .handoff import baseline, changes, evidence, inputs_snapshot, integration_receipt, redact, resolve_attempt_merge
 from .memory_cycle import GenerateCandidatesRequest, generate_memory_candidates, pack_item_context
 from .tasks import conflict, editable, plan_diff, recheck, task_for
 

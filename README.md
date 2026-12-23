@@ -1,6 +1,6 @@
 # MemHarness — Local-First Agent Harness & Auditable Memory Control Plane
 
-**MemHarness** is a local-first **Agent Harness** and **Memory Control Plane** that unifies heterogeneous Coding CLIs (**Codex**, **Claude Code**, **Gemini CLI**, **Antigravity**) behind deterministic execution guardrails, isolated Git Worktrees, hidden-ref turn checkpoints, quiet multi-bot orchestration, and auditable contractual memory powered by the independent **[MemCanvas](../MemCanvas)** engine.
+**MemHarness** is a local-first **Agent Harness** and **Memory Control Plane** that unifies heterogeneous Coding CLIs (**Codex**, **Claude Code**, **Gemini CLI**, **Antigravity**) behind deterministic execution guardrails, isolated Git Worktrees, hidden-ref turn checkpoints, quiet multi-bot orchestration, and auditable contractual memory powered by the independent **[MemCanvas](https://github.com/link-wind/MemCanvas)** engine.
 
 ---
 
@@ -26,7 +26,7 @@ External Coding CLIs (Claude Code / Codex / Cursor / Antigravity)
                                     │ embeds `memcanvas-core` + `memcanvas-mcp` (>=0.4.0)
                                     ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ MemCanvas (Independent Memory Engine Repository: ../MemCanvas)           │
+│ MemCanvas (Independent Memory Engine: github.com/link-wind/MemCanvas)    │
 │  └── .memcanvas/memcanvas.db      Portable project memory (18 tables + FTS5)
 │      Versioned Semantic Graph · CapsuleContract L1/L2/L3 Validator       │
 │      Stratified ContextCompiler · Safe Auto-Memory · Hash Tidy · Drift   │
@@ -55,7 +55,7 @@ External Coding CLIs (Claude Code / Codex / Cursor / Antigravity)
 ## Quickstart
 
 ```bash
-# 1. Ensure companion MemCanvas repo is checked out at ../MemCanvas (or pinned via git tag v0.4.0)
+# 1. Install workspace dependencies (automatically pulls MemCanvas@v0.4.0 from GitHub)
 uv sync --dev
 
 # 2. Run headless CLI checks

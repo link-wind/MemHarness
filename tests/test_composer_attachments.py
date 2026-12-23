@@ -12,7 +12,6 @@ import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-
 from memcanvas_server.app import create_app
 from memcanvas_server.coding.attachments import (
     MAX_IMAGE_BYTES,

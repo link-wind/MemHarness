@@ -13,13 +13,13 @@ import pytest
 from fastapi.testclient import TestClient
 from memcanvas.domain.models import Attachment
 from memcanvas.engine.artifacts import default_allowed_code_roots, resolve_code_ref_path
+from memcanvas.engine.lint import run_epistemic_lint
 from memcanvas.engine.repo_sync import (
     bind_workspace_repo,
     init_canvas_from_repo,
     read_workspace_meta,
     scan_repository,
 )
-from memcanvas.engine.lint import run_epistemic_lint
 from memcanvas.workspace import MemCanvasWorkspace
 from memcanvas_mcp.server import MemCanvasMCPServer
 from memcanvas_server.app import create_app

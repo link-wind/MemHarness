@@ -236,30 +236,20 @@ wheels = [
 [[package]]
 name = "memcanvas-core"
 version = "0.4.0"
-source = { editable = "../MemCanvas/packages/memcanvas-core" }
+source = { git = "https://github.com/link-wind/MemCanvas.git?subdirectory=packages%2Fmemcanvas-core&tag=v0.4.0#c7d0507b07fc8ee155a8854491777a847bced3c9" }
 dependencies = [
     { name = "networkx" },
     { name = "pathspec" },
     { name = "pydantic" },
 ]
 
-[package.metadata]
-requires-dist = [
-    { name = "networkx", specifier = ">=3.3" },
-    { name = "pathspec", specifier = ">=0.12.1,<2" },
-    { name = "pydantic", specifier = ">=2.9.0" },
-]
-
 [[package]]
 name = "memcanvas-mcp"
 version = "0.4.0"
-source = { editable = "../MemCanvas/packages/memcanvas-mcp" }
+source = { git = "https://github.com/link-wind/MemCanvas.git?subdirectory=packages%2Fmemcanvas-mcp&tag=v0.4.0#c7d0507b07fc8ee155a8854491777a847bced3c9" }
 dependencies = [
     { name = "memcanvas-core" },
 ]
-
-[package.metadata]
-requires-dist = [{ name = "memcanvas-core", editable = "../MemCanvas/packages/memcanvas-core" }]
 
 [[package]]
 name = "memcanvas-server"
@@ -276,7 +266,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115.0" },
-    { name = "memcanvas-core", editable = "../MemCanvas/packages/memcanvas-core" },
+    { name = "memcanvas-core", git = "https://github.com/link-wind/MemCanvas.git?subdirectory=packages%2Fmemcanvas-core&tag=v0.4.0" },
     { name = "pypdf", specifier = ">=5.0.0" },
     { name = "python-multipart", specifier = ">=0.0.18" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32.0" },
@@ -295,7 +285,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "memcanvas-core", editable = "../MemCanvas/packages/memcanvas-core" },
+    { name = "memcanvas-core", git = "https://github.com/link-wind/MemCanvas.git?subdirectory=packages%2Fmemcanvas-core&tag=v0.4.0" },
     { name = "memcanvas-server", editable = "packages/memcanvas-server" },
     { name = "memharness-guards", editable = "packages/memharness-guards" },
     { name = "memharness-memory", editable = "packages/memharness-memory" },
@@ -315,7 +305,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "memcanvas-core", editable = "../MemCanvas/packages/memcanvas-core" }]
+requires-dist = [{ name = "memcanvas-core", git = "https://github.com/link-wind/MemCanvas.git?subdirectory=packages%2Fmemcanvas-core&tag=v0.4.0" }]
 
 [[package]]
 name = "memharness-workspace"
@@ -339,8 +329,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "memcanvas-core", editable = "../MemCanvas/packages/memcanvas-core" },
-    { name = "memcanvas-mcp", editable = "../MemCanvas/packages/memcanvas-mcp" },
+    { name = "memcanvas-core", git = "https://github.com/link-wind/MemCanvas.git?subdirectory=packages%2Fmemcanvas-core&tag=v0.4.0" },
+    { name = "memcanvas-mcp", git = "https://github.com/link-wind/MemCanvas.git?subdirectory=packages%2Fmemcanvas-mcp&tag=v0.4.0" },
     { name = "memcanvas-server", editable = "packages/memcanvas-server" },
     { name = "memharness-cli", editable = "packages/memharness-cli" },
     { name = "memharness-guards", editable = "packages/memharness-guards" },

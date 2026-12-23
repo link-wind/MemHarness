@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Annotated
 
 from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import FileResponse
@@ -26,7 +27,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     )
     async def upload_composer_attachment(
         canvas_id: str,
-        file: UploadFile = File(...),
+        file: Annotated[UploadFile, File(...)],
     ) -> ComposerAttachment:
         data = await file.read()
         async with workspace_change_lock:

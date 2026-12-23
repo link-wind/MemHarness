@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Python workspace dependencies
-        run: uv sync --no-group research --all-packages
+        run: uv sync --all-packages
       - name: Lint with Ruff
         run: uv run ruff check packages tests
       - uses: actions/setup-node@v4
@@ -27,7 +27,7 @@ jobs:
       - name: Install desktop compiler for ratchet tests
         run: npm --prefix apps/desktop ci --ignore-scripts
       - name: Run product pytest suite
-        run: uv run --frozen --no-group research pytest -m "not research" -v
+        run: uv run --frozen pytest -v
 
   frontend:
     name: Desktop / Web Frontend

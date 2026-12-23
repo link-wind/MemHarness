@@ -2,7 +2,7 @@
 """Build the standalone MemCanvas daemon with PyInstaller.
 
 Run from the checkout with:
-  `uv run --no-group research --no-dev --with pyinstaller python scripts/build_sidecar.py`
+  `uv run --no-dev --with pyinstaller python scripts/build_sidecar.py`
 For Tauri, use `--onedir` with tauri.sidecar.macos.conf.json on macOS, or
 `--tauri-triple` with tauri.sidecar.conf.json for a single-file sidecar on Windows.
 """
@@ -39,6 +39,7 @@ HIDDEN_IMPORTS = (
     "memcanvas",
     "memcanvas_mcp",
     "memcanvas_server",
+    "memharness_memory",
 )
 EXCLUDED_MODULES = (
     "fastembed",
