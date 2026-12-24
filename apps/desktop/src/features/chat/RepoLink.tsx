@@ -1,4 +1,5 @@
 import { Children, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Dialog } from "../../components/ui";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
@@ -42,9 +43,12 @@ export function RepoLink({ value }: { value: string }) {
   if (path.startsWith("/") || path.split("/").includes("..") || imagePath.test(path)) return value;
   return <>
     <button type="button" className="mc-repo-link" onClick={() => void preview().catch(reportError)}>{value}</button>
-    {file !== undefined && <Dialog open title={value} size="lg" onClose={() => show(undefined)}>
-      <pre className="max-h-[65vh] overflow-auto text-xs">{file}</pre>
-    </Dialog>}
+    {file !== undefined && createPortal(
+      <Dialog open title={value} size="lg" onClose={() => show(undefined)}>
+        <pre className="max-h-[65vh] overflow-auto text-xs">{file}</pre>
+      </Dialog>,
+      document.body,
+    )}
   </>;
 }
 

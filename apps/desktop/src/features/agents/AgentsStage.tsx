@@ -1,31 +1,24 @@
-import { QueuedBubbles } from "../chat/composer/DraftActions";
 import { useTimelineScroll } from "../chat/useTimelineScroll";
 import { useThreadFind, FindActive } from "../chat/useThreadFind";
 import { ThreadFindBar } from "../chat/ThreadFindBar";
-import { TimelineSystemDivider } from "../chat/HandoffRow";
 import { useStageRuns, useSessionInbox } from "../../stores/threadSelectors";
 import { useEntityEntry } from "../../stores/keyed";
 import { NoteSender, type SendFileNotes } from "../chat/diffNotes";
-import { InlineTurnDiff } from "../chat/InlineTurnDiff";
 import { Message, followUps } from "../chat/Message";
-import { TurnWorkingStatus } from "../chat/TurnWorkingStatus";
 import { JumpToLatestButton } from "../chat/JumpToLatestButton";
 import { MessageRail } from "../chat/MessageRail";
-import { MemoryUpdatedRow } from "../chat/MemoryUpdatedRow";
-import { MemoryReceiptRow } from "../chat/MemoryReceiptRow";
 import { DockedPromptCard } from "../chat/DockedPromptCard";
 import { ChevronRight, GitBranch, PanelRight } from "lucide-react";
-import { useContext, useMemo, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AgentSession, BotTask } from "../../api/types";
-import { Button, IconButton } from "../../components/ui";
+import { IconButton } from "../../components/ui";
 import { useAgentThreadsStore, type ThreadRun } from "../../stores/useAgentThreadsStore";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { RideAlongBadge } from "../chat/RideAlongBadge";
-import { BotOfferCard, stripBotOffer } from "../bots/BotOfferCard";
+import { stripBotOffer } from "../bots/BotOfferCard";
 import { PendingMessage } from "../chat/PendingMessage";
+import { TranscriptTurnBody, TranscriptTurnFooter } from "../chat/TranscriptTurns";
 import { InboxPrompt } from "./InboxPrompt";
-import { StreamingMarkdown, StreamGap } from "../chat/StreamingMarkdown";
 import { reportError } from "./dispatch";
 import { BoundNodes, ThreadContextDrawer } from "./ThreadContextDrawer";
 import { ThreadComposer } from "./ThreadComposer";
@@ -48,7 +41,8 @@ function RunPrompt({
   const attempt = task?.attempts.find((a) => a.session_id === run.sessionId && a.run_id === run.id);
   if (!task || !attempt) {
     return (
-      <Message attachments={run.selection?.attachments ?? run.record?.config?.attachments}
+      <Message
+        attachments={run.selection?.attachments ?? run.record?.config?.attachments}
         message={{ id: run.id, text: run.prompt }}
         zh={zh}
         runId={rewind ? run.id : undefined}
@@ -91,6 +85,7 @@ export function AgentsStage({
   compact = false,
   parallel = false,
   peek = false,
+  visible = true,
   composerId,
   task,
 }: {
@@ -98,35 +93,61 @@ export function AgentsStage({
   compact?: boolean;
   parallel?: boolean;
   peek?: boolean;
+  visible?: boolean;
   composerId?: string;
   task?: BotTask;
 }) {
   const sender = useRef<SendFileNotes>(null);
   const mainSender = useContext(NoteSender);
   const [drawer, showDrawer] = useState(false);
-  const { locale } = useWorkspaceStore();
+  const locale = useWorkspaceStore((s) => s.locale);
   const zh = locale === "zh";
   const nodes = useCanvasStore((s) => s.detail?.nodes) ?? [];
   const bound = nodes.filter((n) => session.bound_node_ids.includes(n.id));
   const inboxById = useSessionInbox(session.id);
-  const reconnect = useAgentThreadsStore(s => s.reconnect);
-  const runs = useStageRuns(session.id)
+  const reconnect = useAgentThreadsStore((s) => s.reconnect);
+  const runs = useStageRuns(session.id);
   const latest = runs.at(-1);
-  const latestAnswer = runs.filter(r => r.status === "running" || r.result?.final_answer || r.record?.final_answer || r.streamingText).at(-1);
-  const delivery = useAgentThreadsStore(s => s.deliveryBySession[session.id]);
+  const latestAnswer = runs
+    .filter((r) => r.status === "running" || r.result?.final_answer || r.record?.final_answer || r.streamingText)
+    .at(-1);
+  const delivery = useAgentThreadsStore((s) => s.deliveryBySession[session.id]);
   const sessionId = peek ? composerId : session.archived ? undefined : session.id;
-  const messages = useMemo(() => runs.flatMap((run) => [
-    ...(task?.attempts.some((a) => a.run_id === run.id && a.session_id === run.sessionId)
-      ? []
-      : [{ id: run.id, text: run.prompt }]),
-    ...followUps(run),
-  ]), [task, runs]);
+  const messages = useMemo(
+    () =>
+      runs.flatMap((run) => [
+        ...(task?.attempts.some((a) => a.run_id === run.id && a.session_id === run.sessionId)
+          ? []
+          : [{ id: run.id, text: run.prompt }]),
+        ...followUps(run),
+      ]),
+    [task, runs],
+  );
   const pending = Object.entries(inboxById);
   const activeRunId = useEntityEntry(useAgentThreadsStore, "activeRunBySession", session.id);
   const scroll = useRef<HTMLDivElement>(null);
   const snap = delivery?.body.idempotency_key ?? activeRunId;
-  const { setFollowing, detach, away, spacer, jumpToLatest } = useTimelineScroll(scroll, session.id, snap);
+  const { follow, setFollowing, detach, away, spacer, jumpToLatest, fit } = useTimelineScroll(
+    scroll,
+    session.id,
+    snap,
+    visible,
+  );
   const find = useThreadFind(scroll, session.id, setFollowing);
+  const [unread, setUnread] = useState(0);
+  const previousCount = useRef(runs.length);
+
+  useLayoutEffect(() => {
+    if (!visible) return;
+    if (follow.current) fit();
+    else if (runs.length > previousCount.current) setUnread((n) => n + runs.length - previousCount.current);
+    previousCount.current = runs.length;
+  }, [runs.length, latest?.streamingText, latest?.status, visible, follow, fit]);
+
+  useLayoutEffect(() => {
+    if (!away && follow.current) setUnread(0);
+  }, [away, snap, follow]);
+
   return (
     <NoteSender.Provider value={peek ? mainSender : sender}>
       <main className="mc-chat-pane flex min-w-0 flex-1 flex-col">
@@ -151,69 +172,70 @@ export function AgentsStage({
           <div data-thread={session.id} ref={scroll} className="min-h-0 flex-1 overflow-auto">
             <div className="chat-column space-y-6 py-5">
               <FindActive.Provider value={find.open}>
-              {runs.map((r) => {
-                const deltas = r.result?.coding_summary?.ride_along ?? r.result?.cost?.coding_summary?.ride_along ??
-                  r.record?.cost?.coding_summary?.ride_along;
-                const offer = r.result?.coding_summary?.bot_offer ?? r.result?.cost?.coding_summary?.bot_offer ??
-                  r.record?.cost?.coding_summary?.bot_offer;
-                const text = stripBotOffer(r.result?.final_answer || r.record?.final_answer || r.streamingText || "", offer);
-                return (
-                  <article key={r.id} data-run-status={r.status} className="space-y-3">
-                    <TimelineSystemDivider run={r} zh={zh} />
-                    <RunPrompt run={r} task={task}
-                      rewind={!peek && !activeRunId && r.status !== "running" && (!task || task.kind === "session")
-                        && !r.record?.follow_up_of_attempt_id && !r.record?.artifacts?.coordination_attempt_id} zh={zh} sessionId={sessionId} />
-                    {!!deltas?.length && <RideAlongBadge entries={deltas} zh={zh} />}
-                    <MemoryReceiptRow rowId={r.id} hits={r.record?.memory_hits ?? r.memoryHits} zh={zh} />
-                    {followUps(r).map((input) => (
-                      <Message key={input.id} message={input} zh={zh} sessionId={sessionId} />
-                    ))}
-                    <TurnWorkingStatus runId={r.id} running={r.status === "running"} status={r.status} run={r} zh={zh} />
-                    <StreamingMarkdown id={r.id} text={text} streaming={r.status === "running"}
-                      canvasId={session.canvas_id} sessionId={sessionId} latest={r === latestAnswer}
-                      peek={peek} time={r.finishedAt ?? r.record?.finished_at ?? undefined} zh={zh} />
-                    {offer && <BotOfferCard offer={offer} canvasId={session.canvas_id} runId={r.id} zh={zh} />}
-                    <MemoryUpdatedRow runId={r.id} canvasId={session.canvas_id} zh={zh}
-                      updates={r.result?.coding_summary?.memory_updates ?? r.record?.cost?.coding_summary?.memory_updates} />
-                    <InlineTurnDiff
-                      runId={r.id}
-                      zh={zh}
-                      sessionId={sessionId}
-                      taskId={task?.kind === "task" ? task.source_id : undefined}
-                      worker={task?.attempts.find((a) => a.run_id === r.id)}
-                      files={
-                        (
-                          r.result?.coding_summary ??
-                          r.result?.cost?.coding_summary ??
-                          r.record?.cost?.coding_summary
-                        )?.changed_file_stats
-                      }
-                    />
-                    {(r.error || !["running", "completed"].includes(r.status)) && (
-                      <p role="status" className="text-xs text-ink-muted">
-                        {r.error ||
-                          (compact && zh
-                            ? (
-                                {
-                                  running: "进行中",
-                                  completed: "已完成",
-                                  cancelled: "已取消",
-                                  failed: "失败",
-                                  interrupted: "已中断",
-                                } as Record<string, string>
-                              )[r.status] || r.status
-                            : r.status)}
-                      </p>
-                    )}
-                    <StreamGap running={r.status === "running"} id={r.id} gap={r.gap} zh={zh} />
-                    {r.disconnected && (
-                      <Button onClick={() => void reconnect(r.id).catch(reportError)}>
-                        {zh ? "重新连接" : "Reconnect"}
-                      </Button>
-                    )}
-                  </article>
-                );
-              })}
+                {runs.map((r) => {
+                  const summary =
+                    r.result?.coding_summary ??
+                    r.result?.cost?.coding_summary ??
+                    r.record?.cost?.coding_summary;
+                  const offer = summary?.bot_offer;
+                  const text = stripBotOffer(
+                    r.result?.final_answer || r.record?.final_answer || r.streamingText || "",
+                    offer,
+                  );
+                  return (
+                    <article key={r.id} data-run-status={r.status} className="space-y-3">
+                      <TranscriptTurnBody
+                        runId={r.id}
+                        run={r}
+                        status={r.status}
+                        text={text}
+                        canvasId={session.canvas_id}
+                        sessionId={sessionId}
+                        latest={r === latestAnswer}
+                        peek={peek}
+                        finishedAt={r.finishedAt ?? r.record?.finished_at ?? undefined}
+                        zh={zh}
+                        promptNode={
+                          <RunPrompt
+                            run={r}
+                            task={task}
+                            rewind={
+                              !peek &&
+                              !activeRunId &&
+                              r.status !== "running" &&
+                              (!task || task.kind === "session") &&
+                              !r.record?.follow_up_of_attempt_id &&
+                              !r.record?.artifacts?.coordination_attempt_id
+                            }
+                            zh={zh}
+                            sessionId={sessionId}
+                          />
+                        }
+                        rideAlong={summary?.ride_along}
+                        memoryHits={r.record?.memory_hits ?? r.memoryHits}
+                        memoryUpdates={summary?.memory_updates}
+                        statusClassName="text-xs text-ink-muted"
+                        renderStatusAs="p"
+                        showStatusWhen="error_or_terminal"
+                      />
+                      <TranscriptTurnFooter
+                        runId={r.id}
+                        run={r}
+                        status={r.status}
+                        canvasId={session.canvas_id}
+                        sessionId={sessionId}
+                        zh={zh}
+                        offer={offer}
+                        changedFiles={summary?.changed_file_stats}
+                        taskId={task?.kind === "task" ? task.source_id : undefined}
+                        worker={task?.attempts.find((a) => a.run_id === r.id)}
+                        reconnectVariant="button"
+                        reconnect={reconnect}
+                        onReconnectError={reportError}
+                      />
+                    </article>
+                  );
+                })}
               </FindActive.Provider>
               <PendingMessage sid={session.id} zh={zh} />
               {!latest && !delivery && (
@@ -221,16 +243,22 @@ export function AgentsStage({
                   {zh ? "输入第一条消息开始会话" : "Send a message to begin."}
                 </p>
               )}
-              {!peek && <QueuedBubbles sid={session.id} zh={zh} />}
             </div>
             <div ref={spacer} aria-hidden="true" />
           </div>
           <ThreadFindBar find={find} zh={zh} />
           <MessageRail messages={messages} viewport={scroll} zh={zh} onJump={detach} />
-          <JumpToLatestButton visible={away} zh={zh} onClick={jumpToLatest} />
+          <JumpToLatestButton visible={away} unread={unread} zh={zh} onClick={jumpToLatest} />
         </div>
         <div className="mc-chat-dock">
-          {!peek && <DockedPromptCard items={pending} zh={zh} restoreFocus={!parallel} renderItem={(item) => <InboxPrompt item={item} />} />}
+          {!peek && (
+            <DockedPromptCard
+              items={pending}
+              zh={zh}
+              restoreFocus={!parallel}
+              renderItem={(item) => <InboxPrompt item={item} />}
+            />
+          )}
           {!peek && !session.archived && (
             <ThreadComposer session={session} compact={compact} parallel={parallel || !!task} />
           )}

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest";
 import type { AgentInboxItem, BotView, WorkbenchBot } from "../../api/types";
 import { deskModel } from "./deskModel";

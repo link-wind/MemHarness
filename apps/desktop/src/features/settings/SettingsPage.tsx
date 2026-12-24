@@ -1,7 +1,13 @@
 import { ChevronRight, FolderOpen, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CodingAgentId } from "../../api/types";
-import { isImeComposing, SettingsGroup } from "../../components/ui";
+import {
+  Button,
+  Dialog,
+  hasOpenModalOrMenu,
+  isImeComposing,
+  SettingsGroup,
+} from "../../components/ui";
 import { useModalStore, type SettingsModalTab } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { ShortcutList } from "../modals/KeyboardShortcutsModal";
@@ -16,7 +22,20 @@ import {
   MemoryTab,
   type Translate,
 } from "./SettingsPanes";
+import { SettingsDirtyProvider, useSettingsDirtyState } from "./useSettingsDirty";
 import "./settings.css";
+
+// hasOpenModalOrMenu() includes `.prefs-layout` itself so outer shortcuts stay
+// paused while Settings is visible. Ignore `.prefs-layout` when checking whether
+// a modal/dialog/menu is open *above* Settings.
+function hasNestedOverlayOpen(): boolean {
+  if (!hasOpenModalOrMenu()) return false;
+  return Boolean(
+    document.querySelector(
+      "dialog[open], [role='dialog'][aria-modal='true'], [data-mc-modal='true'], .mc-popover-menu, [role='menu'][data-open], [role='listbox'][data-open], [data-slot='popover'][data-open]"
+    )
+  );
+}
 
 function Pane({ id, t, choose }: { id: SettingsModalTab; t: Translate; choose: (id: SettingsModalTab, target?: string) => void }) {
   const api = useWorkspaceStore(s => s.client);
@@ -44,6 +63,8 @@ function SettingsContent({ t }: { t: Translate }) {
   const zh = useWorkspaceStore(s => s.locale === "zh");
   const workspace = useWorkspaceStore(s => s.workspace);
   const [visited, setVisited] = useState<SettingsModalTab[]>([tab]);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const { isDirty } = useSettingsDirtyState();
   const item = useModalStore(s => s.settingsItem);
   const [location, setLocation] = useState<{ id: SettingsModalTab; target: string } | undefined>(
     () => tab === "coding" && item && cliIds.some(id => id === (item as CodingAgentId)) ? { id: tab, target: "cli-" + item } : undefined
@@ -86,29 +107,52 @@ function SettingsContent({ t }: { t: Translate }) {
 
   const current = settingsPanes.find(p => p.id === tab)!;
   const close = useModalStore(s => s.closeSettingsModal);
+  const layoutRef = useRef<HTMLElement>(null);
+
+  const requestClose = useCallback(() => {
+    if (isDirty) {
+      setDiscardOpen(true);
+    } else {
+      close();
+    }
+  }, [isDirty, close]);
+
+  useEffect(() => {
+    const search = layoutRef.current?.querySelector<HTMLInputElement>(".prefs-search input");
+    if (!location && search && !document.activeElement?.closest(".prefs-layout")) {
+      search.focus({ preventScroll: true });
+    }
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || isImeComposing(e) || hasNestedOverlayOpen()) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        requestClose();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        const search = layoutRef.current?.querySelector<HTMLInputElement>(".prefs-search input");
+        search?.focus();
+        search?.select();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [requestClose]);
+
   function choose(id: SettingsModalTab, target?: string) {
     setVisited(prev => prev.includes(id) ? prev : [...prev, id]);
     setLocation(target ? { id, target } : undefined);
     openTab(id);
   }
-  return <main aria-label={t("设置", "Settings")} className="prefs-layout" onKeyDown={e => {
-    if (e.defaultPrevented || isImeComposing(e) || document.querySelector("dialog[open], .mc-popover-menu")) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      close();
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-      e.preventDefault();
-      const search = e.currentTarget.querySelector<HTMLInputElement>(".prefs-search input");
-      search?.focus();
-      search?.select();
-    }
-  }}>
+  return <main ref={layoutRef} aria-label={t("设置", "Settings")} className="prefs-layout" tabIndex={-1}>
     <div className="prefs-titlebar" data-tauri-drag-region />
-    <SettingsNavigation zh={zh} tab={tab} choose={choose} />
+    <SettingsNavigation zh={zh} tab={tab} choose={choose} onRequestClose={requestClose} />
     <div className="prefs-content" ref={content}>
       <div className="prefs-breadcrumb" data-tauri-drag-region>
         {t("设置", "Settings")}<ChevronRight size={14} /><strong>{zh ? current.zh : current.en}</strong>
-        <button aria-label={t("关闭设置", "Close settings")} onClick={close}><X size={17} /></button>
+        <button aria-label={t("关闭设置", "Close settings")} onClick={requestClose}><X size={17} /></button>
       </div>
       {settingsPanes.map(({ id, zh: cn, en, group }) => {
         const active = id === tab;
@@ -123,6 +167,26 @@ function SettingsContent({ t }: { t: Translate }) {
         </section>;
       })}
     </div>
+    <Dialog
+      open={discardOpen}
+      onClose={() => setDiscardOpen(false)}
+      size="sm"
+      title={t("有未保存的更改", "Discard unsaved changes?")}
+      footer={
+        <>
+          <Button size="sm" variant="ghost" onClick={() => setDiscardOpen(false)}>
+            {t("继续编辑", "Keep editing")}
+          </Button>
+          <Button size="sm" variant="danger" onClick={() => { setDiscardOpen(false); close(); }}>
+            {t("放弃更改", "Discard changes")}
+          </Button>
+        </>
+      }
+    >
+      <p className="m-0 text-sm text-ink-secondary">
+        {t("有未保存的更改，是否放弃并返回？", "You have unsaved changes. Discard them and return?")}
+      </p>
+    </Dialog>
   </main>;
 }
 
@@ -130,5 +194,9 @@ export function SettingsPage() {
   const workspaceDir = useWorkspaceStore(s => s.workspace?.workspace_dir);
   const locale = useWorkspaceStore(s => s.locale);
   const t: Translate = (zh, en) => locale === "zh" ? zh : en;
-  return <SettingsContent key={workspaceDir} t={t} />;
+  return (
+    <SettingsDirtyProvider key={workspaceDir}>
+      <SettingsContent t={t} />
+    </SettingsDirtyProvider>
+  );
 }

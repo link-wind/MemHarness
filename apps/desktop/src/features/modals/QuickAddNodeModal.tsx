@@ -70,7 +70,7 @@ export function QuickAddNodeModal() {
       size="sm"
       footer={
         <>
-          <Button variant="secondary" size="md" onClick={close} disabled={submitting}>
+          <Button variant="ghost" size="md" onClick={close} disabled={submitting}>
             {t.cancel}
           </Button>
           <Button

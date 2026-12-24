@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest";
 import type { MemCanvasApiClient } from "../../api/client";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { TurnStatusLine } from "./TurnStatusLine";
+import { TurnWorkingStatus } from "./TurnWorkingStatus";
 import { EventRow } from "./EventRow";
 import { CalmCard } from "./CalmCard";
 import { MessageRail } from "./MessageRail";
@@ -19,7 +19,7 @@ it("times live work, collapses on completion and remembers each run across remou
   const startedAt = "2026-01-01T00:00:00Z";
   vi.setSystemTime(new Date(startedAt));
   const done = (
-    <TurnStatusLine
+    <TurnWorkingStatus
       zh
       runId="first"
       running={false}
@@ -27,7 +27,7 @@ it("times live work, collapses on completion and remembers each run across remou
       finishedAt="2026-01-01T00:00:18Z"
     />
   );
-  const { rerender, unmount } = render(<TurnStatusLine zh runId="first" running startedAt={startedAt} />);
+  const { rerender, unmount } = render(<TurnWorkingStatus zh runId="first" running startedAt={startedAt} />);
   act(() => vi.advanceTimersByTime(3000));
   expect(screen.getByRole("status")).toHaveTextContent("处理中 3s");
   rerender(done);
@@ -39,7 +39,7 @@ it("times live work, collapses on completion and remembers each run across remou
   render(
     <>
       {done}
-      <TurnStatusLine zh runId="second" running={false} />
+      <TurnWorkingStatus zh runId="second" running={false} />
     </>,
   );
   expect(screen.getByText("暂无步骤记录")).toBeVisible();
@@ -56,7 +56,7 @@ it("reads persisted spans only on demand and previews before showing the full hi
     })),
   });
   useWorkspaceStore.setState({ client: { getAgentRun } as unknown as MemCanvasApiClient });
-  render(<TurnStatusLine runId="r" running={false} zh />);
+  render(<TurnWorkingStatus runId="r" running={false} zh />);
   expect(getAgentRun).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button"));
   expect(await screen.findByText(/file-5 · 14 ms/)).toHaveClass("chat-preview");
@@ -139,7 +139,7 @@ it("uses the wall time of overlapping spans when run timestamps are absent", asy
     ],
   });
   useWorkspaceStore.setState({ client: { getAgentRun } as unknown as MemCanvasApiClient });
-  render(<TurnStatusLine runId="overlap" running={false} zh />);
+  render(<TurnWorkingStatus runId="overlap" running={false} zh />);
   fireEvent.click(screen.getByText("工作记录"));
   expect(await screen.findByText("已用时 5s")).toBeVisible();
   expect(screen.queryByText("显示更多")).toBeNull();

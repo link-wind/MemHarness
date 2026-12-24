@@ -20,6 +20,7 @@ export {
 let workspaceListsRequestSeq = 0;
 let pendingConnection: Promise<MemCanvasApiClient | null> | null = null;
 let pendingProbe: MemCanvasApiClient | null = null;
+let probeRetryTimer: number | null = null;
 let automaticRecoveryAvailable = true;
 
 export function rootCanvasId(canvases: CanvasModel[], workspace: WorkspaceInfo | null): string | null {
@@ -58,6 +59,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     set({ wsConnected });
     if (wsConnected) {
       automaticRecoveryAvailable = true;
+      if (probeRetryTimer !== null) {
+        window.clearTimeout(probeRetryTimer);
+        probeRetryTimer = null;
+      }
       return;
     }
     if (pendingProbe === api) return;
@@ -68,6 +73,22 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       if (state.runtimeMode === "tauri" && automaticRecoveryAvailable) {
         automaticRecoveryAvailable = false;
         void state.bootstrap(true);
+      } else if (state.runtimeMode === "web") {
+        // Avoid tearing down active client/drafts/streams on a transient blip while WS reconnect backoff runs.
+        if (probeRetryTimer !== null) window.clearTimeout(probeRetryTimer);
+        probeRetryTimer = window.setTimeout(() => {
+          probeRetryTimer = null;
+          const retryState = get();
+          if (retryState.client !== api || retryState.wsConnected || retryState.connectionState !== "ready") return;
+          void api.checkConnection(3000).catch((retryErr: unknown) => {
+            const finalState = get();
+            if (finalState.client !== api || finalState.wsConnected || finalState.connectionState !== "ready") return;
+            set({
+              connectionState: "connectionError",
+              connectionError: retryErr instanceof Error ? retryErr.message : String(retryErr),
+            });
+          });
+        }, 2500);
       } else {
         set({
           client: null,
@@ -102,7 +123,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
           ? lastCanvasId
           : rootCanvasId(canvases, currentWorkspace);
         const canvas = useCanvasStore.getState();
-        canvas.resetEventSeq();
         const repoSeq = repoStatusRequestSeq;
         // selectCanvas sets the active ID synchronously. The desk can resolve
         // its recipient while the board fetches details, events and snapshots.

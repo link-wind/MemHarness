@@ -47,7 +47,8 @@ it("adds a categorized memory only on committed Enter", async () => {
   await screen.findByText("启动限制");
   const field = screen.getByLabelText("添加项目记忆");
   fireEvent.change(field, { target: { value: "  使用本地索引 " } });
-  fireEvent.change(screen.getByLabelText("记忆分类"), { target: { value: "convention" } });
+  fireEvent.click(screen.getByRole("button", { name: "记忆分类" }));
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "约定" }));
   fireEvent.keyDown(field, { key: "Enter", isComposing: true });
   fireEvent.keyDown(field, { key: "Enter", keyCode: 229 });
   expect(api.addMemoryItem).not.toHaveBeenCalled();

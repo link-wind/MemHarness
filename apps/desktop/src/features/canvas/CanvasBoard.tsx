@@ -76,15 +76,6 @@ function CanvasBoardInner() {
         data-connecting={isConnecting ? "true" : undefined}
         data-link-mode={linkSourceNodeId ? "true" : undefined}
       >
-      {!linked && <button
-        type="button"
-        onClick={() => setMemoryPanelOpen(!memoryPanelOpen)}
-        className="absolute right-3 top-3 z-25 inline-flex items-center gap-1.5 rounded-full border border-border-default bg-surface/95 px-2.5 py-1 text-xs font-medium text-ink-secondary shadow-xs transition-colors hover:border-border-strong hover:text-ink-primary cursor-pointer"
-        aria-pressed={memoryPanelOpen}
-      >
-        <Layers size={13} aria-hidden="true" />
-        <span>{locale === "zh" ? "项目解构与记忆" : "Project Memory"}</span>
-      </button>}
       {/* Floating Timeline Pill & View Scope Overlay (liberates full vertical canvas height) */}
       <CanvasTimelineBar
         locale={locale}
@@ -101,6 +92,17 @@ function CanvasBoardInner() {
           foldAll,
           unfoldAll,
         } : undefined}
+        rightAction={!linked ? (
+          <button
+            type="button"
+            onClick={() => setMemoryPanelOpen(!memoryPanelOpen)}
+            className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-full border border-border-default bg-surface/95 px-2.5 py-1 text-xs font-medium text-ink-secondary shadow-xs transition-colors hover:border-border-strong hover:text-ink-primary cursor-pointer"
+            aria-pressed={memoryPanelOpen}
+          >
+            <Layers size={13} aria-hidden="true" />
+            <span>{locale === "zh" ? "项目解构与记忆" : "Project Memory"}</span>
+          </button>
+        ) : undefined}
         onSelectVersion={(version) => void enterSnapshotReplay(version)}
         onCreateMilestone={(msg) => createMilestoneSnapshot(msg)}
         onToggleCleanMode={toggleCleanArchitectureMode}

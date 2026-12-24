@@ -29,7 +29,10 @@ export function ExecutionDesk({
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [focus, setFocus] = useState<number | null>(null);
-  const [ratio, setRatio] = useState(Number(readPreference(storage + ":width")) || 0.5);
+  const [ratio, setRatio] = useState(() => {
+    const saved = Number(readPreference(storage + ":width"));
+    return Number.isFinite(saved) && saved > 0 ? Math.max(0.2, Math.min(0.8, saved)) : 0.5;
+  });
   useEffect(() => {
     const observer = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
     observer.observe(host.current!);
@@ -43,10 +46,28 @@ export function ExecutionDesk({
     }
   }, [pair]);
   const min = Math.min(340, Math.floor(width / 2));
-  const left = Math.max(min, Math.min(width - min, Math.floor(width * ratio)));
+  const max = Math.max(min, width - min);
+  const left = Math.max(min, Math.min(max, Math.floor(width * ratio)));
+  const saveTimerRef = useRef<{ timer: number; key: string; value: string } | null>(null);
+  useEffect(() => () => {
+    const pending = saveTimerRef.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    saveTimerRef.current = null;
+    savePreference(pending.key, pending.value);
+  }, []);
   function resize(value: number) {
-    setRatio(value);
-    savePreference(storage + ":width", String(value));
+    if (!Number.isFinite(value)) return;
+    const clamped = Math.max(0.2, Math.min(0.8, value));
+    setRatio(clamped);
+    const key = storage + ":width";
+    const serialized = String(clamped);
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current.timer);
+    const timer = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      savePreference(key, serialized);
+    }, 150);
+    saveTimerRef.current = { timer, key, value: serialized };
   }
   return (
     <div className="desk-dual" ref={host}>
@@ -64,10 +85,12 @@ export function ExecutionDesk({
               <ResizeHandle
                 ariaLabel={zh ? "调整分栏" : "Resize panes"}
                 min={min}
-                max={width - min}
+                max={max}
                 value={left}
                 direction={1}
-                onResize={(w) => resize(w / width)}
+                onResize={(w) => {
+                  if (width > 0) resize(w / width);
+                }}
                 onReset={() => resize(0.5)}
               />
             )}

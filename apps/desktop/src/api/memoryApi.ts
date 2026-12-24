@@ -1,11 +1,11 @@
 import type {
   AddMemory, EditMemory, MemoryItems, SavedMemory, ForgetResult, ForgottenMemory, RestoreResult,
-  AutomationResultRecord, AutomationRuleRecord, MemoryCandidateRecord, MemoryVersionCompareResponse,
-  ModuleIndexResponse, Receipt,
+  AutomationRuleRecord, MemoryCandidateRecord, MemoryVersionCompareResponse,
+  ModuleIndexResponse,
 } from "./types";
 import type {
   AttachmentModel, CodePreviewResponse, CompileContextRequest, CompiledContextResponse,
-  CorpusSearchHit, MemoryMaintenanceReport, ProposalList, CreateAutomationRuleRequest,
+  CorpusSearchHit, CreateAutomationRuleRequest,
   UpdateAutomationRuleRequest, NodeModel, ResolvedSourceRef, ValidateCompositionRequest,
   ValidateCompositionResponse, WorkspaceArtifactItem,
 } from "./types";
@@ -40,18 +40,10 @@ export function memoryApi(http: Transport) {
   > {
     const form = new FormData();
     form.append("file", file);
-    const headers: Record<string, string> = {};
-    if (http.conn.token) {
-      headers.Authorization = `Bearer ${http.conn.token}`;
-    }
-    const res = await fetch(`${http.conn.baseUrl}/api/artifacts/upload`, {
+    const res = await http.fetchResponse("/api/artifacts/upload", {
       method: "POST",
-      headers,
       body: form,
     });
-    if (!res.ok) {
-      throw new Error(`Artifact upload failed (HTTP ${res.status})`);
-    }
     return (await res.json()) as WorkspaceArtifactItem & { title: string; sha256: string };
   }
 
@@ -131,12 +123,6 @@ export function memoryApi(http: Transport) {
     return http.request(`/api/canvases/${encodeURIComponent(canvasId)}/memory-version-compare?${q}`);
   }
 
-  function getWorktreeImpact(canvasId: string, checkoutId: string): Promise<Record<string, unknown>> {
-    return http.request(
-      `/api/canvases/${encodeURIComponent(canvasId)}/worktree-impact?checkout_id=${encodeURIComponent(checkoutId)}`,
-    );
-  }
-
   function generateMemoryCandidates(
     taskId: string,
     items?: Array<Record<string, unknown>>,
@@ -181,15 +167,6 @@ export function memoryApi(http: Transport) {
     });
   }
 
-  function routeCompileWorkspace(
-    payload: CompileContextRequest & { max_canvases?: number }
-  ): Promise<CompiledContextResponse> {
-    return http.request("/api/workspace/route-compile", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  }
-
   function validateCanvasComposition(
     canvasId: string,
     payload: ValidateCompositionRequest = {}
@@ -198,28 +175,6 @@ export function memoryApi(http: Transport) {
       method: "POST",
       body: JSON.stringify(payload),
     });
-  }
-
-  function listCanvasProposals(canvasId: string): Promise<ProposalList> {
-    return http.request(`/api/canvases/${encodeURIComponent(canvasId)}/proposals`);
-  }
-
-  function reviewCanvasProposal(
-    canvasId: string,
-    proposalId: string,
-    payload: { decision: "accept" | "reject"; expected_rev: number; actor_id?: string }
-  ): Promise<Record<string, unknown>> {
-    return http.request(
-      `/api/canvases/${encodeURIComponent(canvasId)}/proposals/${encodeURIComponent(proposalId)}/review`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }
-    );
-  }
-
-  function getCanvasMaintenance(canvasId: string): Promise<MemoryMaintenanceReport> {
-    return http.request(`/api/canvases/${encodeURIComponent(canvasId)}/maintenance`);
   }
 
   function listAutomationRules(canvasId: string): Promise<AutomationRuleRecord[]> {
@@ -244,10 +199,6 @@ export function memoryApi(http: Transport) {
       method: "PATCH",
       body: JSON.stringify(body),
     });
-  }
-
-  function listAutomationRuleResults(ruleId: string, limit = 50): Promise<AutomationResultRecord[]> {
-    return http.request(`/api/automation-rules/${encodeURIComponent(ruleId)}/results?limit=${limit}`);
   }
 
   const memory = (cid: string) => `/api/canvases/${encodeURIComponent(cid)}/memory`;
@@ -276,17 +227,11 @@ export function memoryApi(http: Transport) {
         method: "POST",
       });
     },
-    adoptAnswer(projectId: string, run_id: string, content: string): Promise<Receipt> {
-      return http.request("/api/projects/" + encodeURIComponent(projectId) + "/memory", {
-        method: "POST", body: JSON.stringify({ run_id, content }),
-      });
-    },
     artifactRawUrl, fetchArtifactText, fetchArtifactBlob, listArtifacts, uploadArtifact,
     attachNodeArtifact, detachNodeArtifact, previewCodeAttachment, searchCorpus, resolveSourceRef,
     fetchCorpusDocument, getCanvasModules, refreshCanvasModules, compareMemoryVersion,
-    getWorktreeImpact, generateMemoryCandidates, listMemoryCandidates, reviewMemoryCandidate,
-    compileCanvasContext, routeCompileWorkspace, validateCanvasComposition, listCanvasProposals,
-    reviewCanvasProposal, getCanvasMaintenance, listAutomationRules, createAutomationRule,
-    updateAutomationRule, listAutomationRuleResults,
+    generateMemoryCandidates, listMemoryCandidates, reviewMemoryCandidate,
+    compileCanvasContext, validateCanvasComposition,
+    listAutomationRules, createAutomationRule, updateAutomationRule,
   };
 }

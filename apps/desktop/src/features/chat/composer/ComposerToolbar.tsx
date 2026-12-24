@@ -165,7 +165,14 @@ export function ComposerToolbar({
         </ComposerPopover>
       )}
       <ModelEffortSwitcher {...options} picker={picker} />
-      <ContextUsagePopover sessionId={sessionId} executor={executor} model={options.model} zh={zh} picker={picker} />
+      <ContextUsagePopover
+        sessionId={sessionId}
+        executor={executor}
+        provider_instance_id={options.provider_instance_id}
+        model={options.model}
+        zh={zh}
+        picker={picker}
+      />
       {children}
     </div>
   );

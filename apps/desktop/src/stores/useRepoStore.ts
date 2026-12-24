@@ -31,6 +31,8 @@ interface RepoState {
   path?: string;
   file?: RepoFile;
   diff?: GitDiff;
+  filesByPath: Record<string, RepoFile>;
+  diffsByKey: Record<string, GitDiff>;
   compare: NonNullable<GitDiff["compare"]>;
   staged: boolean;
   mode: "files" | "git";
@@ -49,28 +51,28 @@ interface RepoState {
   trace(nodeId: string): Promise<void>;
 }
 
+export function repoDiffKey(path?: string, compare?: string, checkoutId?: string) {
+  return `${checkoutId ?? "main"}:${path ?? ""}:${compare ?? "working"}`;
+}
+
+const CACHE_LIMIT = 20;
+function setLru<T>(map: Record<string, T>, key: string, value: T): Record<string, T> {
+  const next: Record<string, T> = {};
+  const keys = Object.keys(map).filter((k) => k !== key);
+  const start = Math.max(0, keys.length - (CACHE_LIMIT - 1));
+  for (let i = start; i < keys.length; i++) next[keys[i]] = map[keys[i]];
+  next[key] = value;
+  return next;
+}
+
 const emptyView = {
-  path: undefined,
-  file: undefined,
-  diff: undefined,
-  compare: "working" as const,
-  selection: undefined,
-  symbols: undefined,
-  impact: undefined,
-  error: undefined,
-  busy: false,
-  staged: false,
+  path: undefined, file: undefined, diff: undefined, compare: "working" as const,
+  selection: undefined, symbols: undefined, impact: undefined, error: undefined, busy: false, staged: false,
 };
 const initial = {
-  ...emptyView,
-  checkouts: [],
-  checkoutId: undefined,
-  preflight: undefined,
-  discardFiles: undefined,
-  changing: false,
-  mode: "files" as const,
-  files: [],
-  git: null,
+  ...emptyView, filesByPath: {} as Record<string, RepoFile>, diffsByKey: {} as Record<string, GitDiff>,
+  checkouts: [], checkoutId: undefined, preflight: undefined, discardFiles: undefined,
+  changing: false, mode: "files" as const, files: [], git: null,
 };
 
 // A subsequent background refresh must not erase the reason a merge was denied.
@@ -123,6 +125,8 @@ export const useRepoStore = create<RepoState>((set, get) => {
       tree++;
       set({
         ...emptyView,
+        filesByPath: {},
+        diffsByKey: {},
         checkoutId,
         preflight: undefined,
         files: [],
@@ -271,7 +275,13 @@ export const useRepoStore = create<RepoState>((set, get) => {
       try {
         const id = get().checkoutId;
         const file = await client.getRepoFile(path, id ? undefined : canvas, id);
-        if (visible()) set({ file, busy: false });
+        if (visible()) {
+          set((s) => ({
+            file,
+            filesByPath: setLru(s.filesByPath, path, file),
+            busy: false,
+          }));
+        }
       } catch (err) {
         fail(err);
       }
@@ -291,7 +301,14 @@ export const useRepoStore = create<RepoState>((set, get) => {
             : compare
               ? await client.getGitDiff(path, staged, id, compare)
               : await client.getGitDiff(path, staged, id);
-        if (visible()) set({ diff, busy: false });
+        if (visible()) {
+          const key = repoDiffKey(path, diff.compare ?? effCompare, id);
+          set((s) => ({
+            diff,
+            diffsByKey: setLru(s.diffsByKey, key, diff),
+            busy: false,
+          }));
+        }
       } catch (err) {
         fail(err);
       }

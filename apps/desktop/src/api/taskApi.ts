@@ -1,6 +1,6 @@
 import type {
   BotRequest, Get, Post, Confirmation, Message, Model, Resolution, CoordinationEventRecord,
-  CoordinationTaskRecord, ReviewOptions, ReviewPreview, ReviewEvent, DraftPlanItemInput,
+  ReviewOptions, ReviewPreview, ReviewEvent, DraftPlanItemInput,
   PendingDecisionItem, TaskDraftContextPreview, TaskDraftResponse, TaskSnapshot,
 } from "./types";
 import { type Transport } from "./transport";
@@ -20,11 +20,6 @@ export function taskApi(http: Transport) {
       method: "POST",
       body: JSON.stringify(body),
     });
-  }
-
-  function listTasks(canvasId?: string): Promise<CoordinationTaskRecord[]> {
-    const q = canvasId ? `?canvas_id=${encodeURIComponent(canvasId)}` : "";
-    return http.request(`/api/tasks${q}`);
   }
 
   function previewTaskDraftContext(
@@ -175,7 +170,7 @@ export function taskApi(http: Transport) {
   }
 
   return {
-    botHome, createTask, listTasks, previewTaskDraftContext, generateTaskDraft, editTaskDraft,
+    botHome, createTask, previewTaskDraftContext, generateTaskDraft, editTaskDraft,
     confirmTask, getTaskConfirmation, getTaskSnapshot, previewReview, reviewTask, listTaskMessages,
     postTaskMessage, resolveTaskDecision, getTaskInputs, getTaskEvidence, verifyTaskItem,
     retryTaskItem, controlTask,

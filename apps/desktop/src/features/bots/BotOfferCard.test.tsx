@@ -87,9 +87,9 @@ it("only hides validated fences and keeps neighboring Markdown", () => {
 });
 
 it("prefills a role and submits edited SOUL, boundaries and selected local skills", async () => {
-  const listComposerSkills = vi.fn().mockResolvedValue([{ name: "review", scope: "project" }]);
+  const getSkills = vi.fn().mockResolvedValue([{ name: "review", scope: "project" }]);
   store.setState({ client: {
-    listBotTemplates: vi.fn().mockResolvedValue([template]), listComposerSkills,
+    listBotTemplates: vi.fn().mockResolvedValue([template]), getSkills,
   } as unknown as MemCanvasApiClient });
   const request = vi.fn().mockResolvedValue({ bot_id: "new" });
   render(<DeskDialog sheet={{ kind: "create", bot }} zh sessions={[]} independent={[]}
@@ -103,7 +103,7 @@ it("prefills a role and submits edited SOUL, boundaries and selected local skill
   fireEvent.change(screen.getByLabelText("SOUL"), { target: { value: "只审查变更" } });
   fireEvent.click(screen.getByRole("checkbox", { name: "$review" }));
   fireEvent.click(button("保存"));
-  expect(listComposerSkills).toHaveBeenCalledWith("c");
+  expect(getSkills).toHaveBeenCalledWith("c");
   await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
     name: "代码审查", template_key: "reviewer", action: "create", role: template.role,
     soul_markdown: "只审查变更", safety_boundaries: template.safety_boundaries, default_skills: ["review"],

@@ -43,8 +43,8 @@ export async function getServerConnection(): Promise<ServerConnection> {
   let defaultUrl = "http://127.0.0.1:8765";
   if (typeof window !== "undefined") {
     const port = window.location.port;
-    // When served directly by FastAPI / Docker (not Vite dev server), use same origin.
-    if (port !== "1420" && port !== "5173" && window.location.origin.startsWith("http")) {
+    // When served directly by FastAPI / Docker (not Vite dev/preview server), use same origin.
+    if (port !== "1420" && port !== "5173" && port !== "4173" && window.location.origin.startsWith("http")) {
       defaultUrl = window.location.origin;
     }
   }
@@ -68,18 +68,6 @@ export async function pickWorkspaceFolder(
     return typeof selected === "string" ? selected : null;
   }
   return null;
-}
-
-export async function getSecret(key: string): Promise<string | null> {
-  if (!isTauriRuntime()) return null;
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<string | null>("get_secret", { key });
-}
-
-export async function setSecret(key: string, value: string): Promise<void> {
-  if (!isTauriRuntime()) return;
-  const { invoke } = await import("@tauri-apps/api/core");
-  await invoke("set_secret", { key, value });
 }
 
 export async function openExternalUrl(url: string): Promise<void> {

@@ -1,6 +1,7 @@
 import { memoryKind } from "../memory/MemoryActions";
 import { useModalStore } from "../../stores/useModalStore";
 import { Plus, ShieldCheck, Sparkles, X } from "lucide-react";
+import { SelectMenu } from "../../components/ui";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { type useTaskActions } from "./useTaskActions";
 
@@ -122,18 +123,24 @@ export function GoalEditor(model: NonNullable<ReturnType<typeof useTaskActions>>
 
           {snapshot && (
             <div className="coord-draft-tools">
-              <label className="coord-inline-field">
+              <div className="coord-inline-field">
                 <span>{t("协调 Agent", "Planner")}</span>
-                <select className="coord-select" value={draftAgent} disabled={!!busy}
-                  onChange={e => {
-                    setPlanner(e.target.value === "claude" ? "claude" : "codex");
+                <SelectMenu
+                  ariaLabel={t("协调 Agent", "Planner")}
+                  size="xs"
+                  disabled={!!busy}
+                  value={draftAgent}
+                  onSelect={(next) => {
+                    setPlanner(next === "claude" ? "claude" : "codex");
                     setDraftModel("");
                     setPreview(null);
-                  }}>
-                  <option value="codex">Codex</option>
-                  <option value="claude">Claude Code</option>
-                </select>
-              </label>
+                  }}
+                  options={[
+                    { value: "codex", label: "Codex" },
+                    { value: "claude", label: "Claude Code" },
+                  ]}
+                />
+              </div>
               <label className="coord-inline-field coord-model-field">
                 <span>{t("起草模型", "Draft model")}</span>
                 <input className="coord-input" disabled={!!busy} value={draftModel}

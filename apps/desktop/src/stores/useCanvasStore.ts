@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { canvasNavigation } from "./canvasNavigation";
 import { canvasNodes } from "./canvasNodes";
 import { canvasGraph } from "./canvasGraph";
-import { canvasEvents } from "./canvasEvents";
+import { canvasEvents, clearCanvasEventTimers } from "./canvasEvents";
 import { type CanvasState, type CanvasStoreApi } from "./canvasState";
 import { createCanvasHistory } from "./canvasHistory";
 
@@ -32,14 +32,13 @@ const createCanvasState = (
   highlightExtensionPoints: true,
   dimPlannedNodes: true,
   linkSourceNodeId: null,
-  lastEventSeq: 0,
   canUndo: false,
   canRedo: false,
   isApplyingHistory: false,
   undo: () => history.replay(true),
   redo: () => history.replay(false),
   reset: async () => {
-    set({ lastEventSeq: 0 });
+    clearCanvasEventTimers();
     await get().selectCanvas(null);
   },
 

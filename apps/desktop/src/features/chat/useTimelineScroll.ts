@@ -10,6 +10,7 @@ export function useTimelineScroll(area: RefObject<HTMLElement | null>, id: strin
   const spacer = useRef<HTMLDivElement>(null);
   const previous = useRef(snap);
   const jumping = useRef(false);
+  const jumpTimer = useRef<number | undefined>(undefined);
   const timer = useRef<number | undefined>(undefined);
   const [away, setAway] = useState(false);
   const setFollowing = useCallback((value: boolean) => {
@@ -23,10 +24,18 @@ export function useTimelineScroll(area: RefObject<HTMLElement | null>, id: strin
     }
   }, []);
 
-  const detach = useCallback(() => {
+  const clearJump = useCallback(() => {
     jumping.current = false;
+    if (jumpTimer.current !== undefined) {
+      clearTimeout(jumpTimer.current);
+      jumpTimer.current = undefined;
+    }
+  }, []);
+
+  const detach = useCallback(() => {
+    clearJump();
     setFollowing(false);
-  }, [setFollowing]);
+  }, [clearJump, setFollowing]);
 
   const release = useCallback(() => {
     const pane = area.current;
@@ -57,31 +66,32 @@ export function useTimelineScroll(area: RefObject<HTMLElement | null>, id: strin
     const pane = area.current!;
     setFollowing(true);
     anchor.current = null;
-    jumping.current = false;
+    clearJump();
     previous.current = snap;
     spacer.current!.style.height = "0px";
     const scroll = () => {
       if (!pane.clientHeight) return;
       const distance = pane.scrollHeight - pane.clientHeight - pane.scrollTop;
       if (jumping.current && distance > 40) return;
-      jumping.current = false;
+      clearJump();
       setFollowing(distance <= 40);
       if (distance > 40) {
         anchor.current = null;
         release();
       }
     };
-    const interrupt = () => { jumping.current = false; };
+    const interrupt = clearJump;
     const events = ["wheel", "touchstart", "pointerdown", "keydown", "scrollend"];
     events.forEach(name => pane.addEventListener(name, interrupt));
     pane.addEventListener("scroll", scroll);
     return () => {
       events.forEach(name => pane.removeEventListener(name, interrupt));
       pane.removeEventListener("scroll", scroll);
+      clearJump();
       clearTimeout(timer.current);
       timer.current = undefined;
     };
-  }, [id, area, setFollowing, release]);
+  }, [id, area, clearJump, setFollowing, release]);
 
   useLayoutEffect(() => {
     if (snap && previous.current !== snap) {
@@ -105,7 +115,13 @@ export function useTimelineScroll(area: RefObject<HTMLElement | null>, id: strin
     spacer.current!.style.height = "0px";
     const el = area.current!;
     if (el.scrollTo && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      jumping.current = el.scrollHeight - el.scrollTop - el.clientHeight > 40;
+      clearJump();
+      const needsJump = el.scrollHeight - el.scrollTop - el.clientHeight > 40;
+      jumping.current = needsJump;
+      if (needsJump) {
+        // Fallback for macOS WKWebView when scrollend is omitted or skipped.
+        jumpTimer.current = window.setTimeout(clearJump, 800);
+      }
       el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     }
     else el.scrollTop = el.scrollHeight;

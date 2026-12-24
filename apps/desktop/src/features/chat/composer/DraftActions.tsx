@@ -111,16 +111,3 @@ export function DraftActions({ sid, zh, editor, busy }: {
     </button>
   </div>;
 }
-
-export function QueuedBubbles({ sid, zh }: { sid: string; zh: boolean }) {
-  const queue = threads(s => s.queueBySession[sid]);
-  const editing = tools(s => s.edits[sid]);
-  return queue?.map(item => <div key={item.id} className="desk-user mc-queued-bubble">
-    <p>{item.prompt}</p>
-    <div>{zh ? "排队中" : "Queued"} {item.attachments?.map(a => a.name).join(", ")}
-      <button className="chat-secondary" disabled={!!editing} onClick={() => beginEdit(item)}>
-        {zh ? "编辑" : "Edit"}
-      </button>
-    </div>
-  </div>);
-}

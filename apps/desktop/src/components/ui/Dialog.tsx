@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "./cn";
 import { IconButton } from "./IconButton";
@@ -91,12 +91,15 @@ export function Dialog({
   const titleId = useId();
   const descId = useId();
   const pressedOutsideRef = useRef(false);
+  const openRef = useRef(open);
+  openRef.current = open;
   const [present, setPresent] = useState(open);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
     if (open) {
+      el.removeAttribute("data-closing");
       setPresent(true);
       if (!el.open) {
         if (typeof el.showModal === "function") {
@@ -132,7 +135,16 @@ export function Dialog({
 
     const handleClose = () => {
       el.returnValue = "";
-      if (open) onClose();
+      el.removeAttribute("data-closing");
+      if (open) {
+        onClose();
+        requestAnimationFrame(() => {
+          if (openRef.current && el.isConnected && !el.open) {
+            if (typeof el.showModal === "function") el.showModal();
+            else el.setAttribute("open", "");
+          }
+        });
+      }
     };
 
     const handleCancel = (event: Event) => {

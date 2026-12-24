@@ -5,12 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { NodeModel, PendingApprovalItem } from "../../api/types";
 import {
-  AnimatedNumber,
   applyThemeToDocument,
   computeTwoStateToggleNext,
   runCanvasViewTransition,
   THEME_STORAGE_KEY,
 } from "../../components/ui";
+import { AnimatedNumber } from "../../components/ui/AnimatedNumber";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useInspectorStore } from "../../stores/useInspectorStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";

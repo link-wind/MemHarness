@@ -314,7 +314,7 @@ describe("Code Mode Copilot", () => {
     const nextReport = { ...report, working_rev: 8, stale_items: [] };
     client.listAgentRuns.mockResolvedValue([historyRow(directSummary)]);
     client.syncDrift.mockResolvedValueOnce({ refreshed_attachment_count: 1 }).mockResolvedValueOnce(nextReport);
-    useInspectorStore.setState({ copilotMode: "code", permissionMode: "auto", allowDangerousAuto: true });
+    useInspectorStore.setState({ copilotMode: "code", allowDangerousAuto: true });
     render(<AgentRunTab />);
 
     const card = await screen.findByRole("region", { name: "Coding result" });
@@ -334,7 +334,7 @@ describe("Code Mode Copilot", () => {
     expect(screen.getByRole("tab", { name: "Architect" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("textbox")).toHaveValue(report.suggested_sync_prompt);
     expect(useInspectorStore.getState()).toMatchObject({
-      copilotMode: "architect", permissionMode: "ask", draftMode: true, allowDangerousAuto: false,
+      copilotMode: "architect", draftMode: true, allowDangerousAuto: false,
     });
   });
 

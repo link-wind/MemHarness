@@ -124,7 +124,7 @@ export function PackCapsuleModal() {
       size="lg"
       footer={
         <>
-          <Button variant="secondary" size="md" onClick={close} disabled={submitting}>
+          <Button variant="ghost" size="md" onClick={close} disabled={submitting}>
             {t.cancel}
           </Button>
           <Button

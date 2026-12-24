@@ -43,7 +43,7 @@ export function DeskDialog({
   request: (data: Omit<BotRequest, "workspace_dir">) => Promise<BotView | undefined>;
   change: (kind: Sheet) => void;
   watch: (pair: Pair) => void;
-  actions: { label: string; run: () => void }[];
+  actions: { name?: string; label: string; run: () => void }[];
   startPlan: (ids: string[]) => void;
   openSession: (id: string) => void;
 }) {
@@ -227,18 +227,20 @@ export function DeskDialog({
           </Button>
         )}
         {kind === "commands" &&
-          actions.map((a) => (
-            <button
-              key={a.label}
-              className="block w-full rounded-md p-2 text-left hover:bg-surface-muted"
-              onClick={() => {
-                close();
-                a.run();
-              }}
-            >
-              {a.label}
-            </button>
-          ))}
+          actions
+            .filter((a, idx, list) => a.name !== "new" && list.findIndex((x) => x.label === a.label) === idx)
+            .map((a) => (
+              <button
+                key={a.name ?? a.label}
+                className="block w-full rounded-md p-2 text-left hover:bg-surface-muted"
+                onClick={() => {
+                  close();
+                  a.run();
+                }}
+              >
+                {a.label}
+              </button>
+            ))}
         {kind === "link" && (
           <div>
             <Hint label={t("创建一条新的独立会话", "Start an independent session")}>

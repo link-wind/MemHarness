@@ -27,6 +27,7 @@ const index: [SettingsModalTab, string, string, string, string][] = [
   ["coding", "cli-codex", "Codex 路径", "Codex path", "CLI"],
   ["coding", "cli-claude", "Claude Code 路径", "Claude Code path", "CLI"],
   ["coding", "cli-agy", "Antigravity 路径", "Antigravity path", "CLI agy"],
+  ["coding", "cli-gemini", "Gemini CLI 路径", "Gemini CLI path", "CLI gemini google"],
   ["coding", "cli-custom", "自定义命令路径", "Custom command path", "CLI"],
   ["coding", "cli-dsh", "DSH 路径", "DSH path", "CLI"],
   ["accounts", "accounts", "AI 账户", "AI accounts", "用量 额度 登录 订阅 供应商 usage subscription login"],
@@ -41,9 +42,10 @@ interface NavigationProps {
   zh: boolean;
   tab: SettingsModalTab;
   choose: (next: SettingsModalTab, target?: string) => void;
+  onRequestClose?: () => void;
 }
 
-export function SettingsNavigation({ zh, tab, choose }: NavigationProps) {
+export function SettingsNavigation({ zh, tab, choose, onRequestClose }: NavigationProps) {
   const [query, setQuery] = useState("");
   const [match, setMatch] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -53,6 +55,10 @@ export function SettingsNavigation({ zh, tab, choose }: NavigationProps) {
     const text = [...fields, pane.zh, pane.en].join(" ").toLowerCase();
     return q.split(/\s+/).every(term => text.includes(term));
   });
+  function requestClose() {
+    if (onRequestClose) onRequestClose();
+    else useModalStore.getState().closeSettingsModal();
+  }
   function clear() {
     setQuery("");
     setMatch(0);
@@ -76,7 +82,7 @@ export function SettingsNavigation({ zh, tab, choose }: NavigationProps) {
   }
   const label = zh ? "搜索设置" : "Search settings";
   return <aside className="prefs-navigation">
-    <button className="prefs-back" onClick={() => useModalStore.getState().closeSettingsModal()}>
+    <button className="prefs-back" onClick={requestClose}>
       <ArrowLeft size={16} />{zh ? "返回应用" : "Back to app"}
     </button>
     <div className="prefs-search">
@@ -92,7 +98,7 @@ export function SettingsNavigation({ zh, tab, choose }: NavigationProps) {
             e.preventDefault();
             e.stopPropagation();
             if (query) clear();
-            else useModalStore.getState().closeSettingsModal();
+            else requestClose();
             return;
           }
           if (!q || !matches.length) return;

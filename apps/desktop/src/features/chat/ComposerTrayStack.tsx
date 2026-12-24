@@ -2,12 +2,11 @@ import { beginEdit } from "./composer/DraftActions";
 import { useDraftTools } from "./composer/draftTools";
 import { GripVertical, Paperclip, CornerDownRight, Pencil, Send, Trash2 } from "lucide-react";
 import { useState } from "react";
-import type { AgentInboxItem, BotTask, QueuedTurnItem } from "../../api/types";
+import type { QueuedTurnItem } from "../../api/types";
 import { useEntityEntry, useEntityField } from "../../stores/keyed";
 import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { reportError } from "../agents/dispatch";
-import { ComposerDock } from "./ComposerDock";
 
 function QueueItemRow({
   item, highlight, move, onDrag, target,
@@ -122,16 +121,10 @@ export function ComposerTrayStack({
   sessionId,
   held,
   zh,
-  tasks,
-  inbox,
-  peek,
 }: {
   sessionId?: string;
   held?: boolean;
   zh: boolean;
-  tasks?: BotTask[];
-  inbox?: [string, AgentInboxItem][];
-  peek?: (sessionId: string) => void;
 }) {
   const queue = useEntityEntry(useAgentThreadsStore, "queueBySession", sessionId);
   const runId = useEntityEntry(useAgentThreadsStore, "activeRunBySession", sessionId);
@@ -164,10 +157,7 @@ export function ComposerTrayStack({
   const hasQueue = !!queue?.length;
   const paused = hasQueue && queue.some((item) => item.state === "paused");
 
-  return (
-    <>
-      {tasks && inbox && peek && <ComposerDock tasks={tasks} inbox={inbox} peek={peek} zh={zh} />}
-      {hasQueue && (
+  return hasQueue ? (
         <section
           className="chat-column mc-tray-stack"
           aria-label={zh ? "排队消息" : "Queued follow-ups"}
@@ -219,7 +209,5 @@ export function ComposerTrayStack({
             </div>
           </div>
         </section>
-      )}
-    </>
-  );
+  ) : null;
 }

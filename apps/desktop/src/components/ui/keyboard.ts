@@ -27,6 +27,8 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 export function hasOpenModalOrMenu(): boolean {
   if (typeof document === "undefined") return false;
   return Boolean(
-    document.querySelector(".prefs-layout, dialog[open], .mc-popover-menu, [role='menu'][data-open], [role='listbox'][data-open]")
+    document.querySelector(
+      ".prefs-layout, dialog[open], [role='dialog'][aria-modal='true'], [data-mc-modal='true'], .mc-popover-menu, [role='menu'][data-open], [role='listbox'][data-open], [data-slot='popover'][data-open]"
+    )
   );
 }

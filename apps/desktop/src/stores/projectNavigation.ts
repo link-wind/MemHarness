@@ -22,8 +22,13 @@ export async function enterProject(target: Pick<Project, "id"> | { root_path: st
     next.getWorkspace(), next.listCanvases(), next.listCapsules(), next.listArtifacts().catch(() => []), loadPreferences(next),
   ]);
   if (version !== revision || useWorkspaceStore.getState().client !== client) return;
-  if (info.workspace_dir !== workspace.workspace_dir || info.project_id !== project.id ||
-      !canvases.some(c => c.id === project.default_canvas_id)) throw Error("Project changed");
+  if (
+    info.workspace_dir !== workspace.workspace_dir ||
+    info.project_id !== project.id ||
+    (project.default_canvas_id !== null && !canvases.some((c) => c.id === project.default_canvas_id))
+  ) {
+    throw Error("Project changed");
+  }
   const key = (id?: string) => JSON.stringify([info.workspace_dir, id]);
   drafts.set(key(workspace.project_id), useAgentThreadsStore.getState().draftsBySession);
   useWorkspaceStore.setState({
@@ -36,7 +41,6 @@ export async function enterProject(target: Pick<Project, "id"> | { root_path: st
   });
   useAgentThreadsStore.setState({ draftsBySession: drafts.get(key(project.id)) ?? {} });
   const canvas = useCanvasStore.getState();
-  canvas.resetEventSeq();
   void useWorkspaceStore.getState().refreshCodingAgents();
   await canvas.selectCanvas(project.default_canvas_id);
 }

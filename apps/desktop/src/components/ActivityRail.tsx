@@ -48,7 +48,7 @@ export function ActivityRail() {
               <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-danger-bg px-1 text-danger-ink">
                 {alert}
                 <span className="sr-only">
-                  {key === "agents" ? (zh ? " 待处理" : " pending") : zh ? " 漂移" : " drift"}
+                  {key === "agents" || key === "bots" ? (zh ? " 待处理" : " pending") : zh ? " 漂移" : " drift"}
                 </span>
               </span>
             )}

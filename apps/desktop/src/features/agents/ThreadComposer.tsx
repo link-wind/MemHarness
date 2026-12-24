@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow";
 import { ContextPreview, usePreviousTurn } from "../chat/HandoffRow";
 import { useAgentCatalogEntry } from "../../stores/useCatalogStore";
 import { rememberedModel, resolveModel } from "../modelCatalog";
@@ -39,7 +40,13 @@ export function ThreadComposer({
   onStartPlanWithRefs?: (ids: string[], goal: string) => void;
 }) {
   const { client, locale, codingAgents, repoStatus, preferredCodingAgent, discoveringCodingAgents,
-    lastUsedAgent, lastUsedModels, lastUsedEfforts } = useWorkspaceStore();
+    lastUsedAgent, lastUsedModels, lastUsedEfforts } = useWorkspaceStore(
+    useShallow((s) => ({
+      client: s.client, locale: s.locale, codingAgents: s.codingAgents, repoStatus: s.repoStatus,
+      preferredCodingAgent: s.preferredCodingAgent, discoveringCodingAgents: s.discoveringCodingAgents,
+      lastUsedAgent: s.lastUsedAgent, lastUsedModels: s.lastUsedModels, lastUsedEfforts: s.lastUsedEfforts,
+    })),
+  );
   const session = useEntityEntry(useAgentThreadsStore, "sessionsById", initial.id) ?? initial;
   const zh = locale === "zh";
   const prompt = useAgentThreadsStore((s) => s.draftsBySession[session.id] ?? "");
@@ -182,12 +189,21 @@ export function ThreadComposer({
     if (consumeDraft) {
       useComposerMediaStore.getState().pushHistory(session.id, prompt);
       const media = useComposerMediaStore.getState();
-      if (replyTarget && media.replyBySession[session.id] === replyTarget) media.setReplyTarget(session.id);
+      const curReply = media.replyBySession[session.id];
+      if (
+        replyTarget &&
+        curReply &&
+        curReply.messageId === replyTarget.messageId &&
+        curReply.sourceRunId === replyTarget.sourceRunId
+      ) {
+        media.setReplyTarget(session.id);
+      }
       if (composingDraft(session.id)) return;
-      if ((media.attachmentsBySession[session.id] ?? EMPTY_ATTACHMENTS) === attachments &&
-          (media.memoryRefsBySession[session.id] ?? EMPTY_MEMORY_REFS) === memoryRefs) {
-        media.clearAttachments(session.id);
-        media.clearMemoryRefs(session.id);
+      for (const item of attachments) {
+        media.removeAttachment(session.id, item.id);
+      }
+      for (const ref of memoryRefs) {
+        media.removeMemoryRef(session.id, ref.nodeId);
       }
       if (useAgentThreadsStore.getState().draftsBySession[session.id] === prompt) {
         threads.setDraft(session.id, "");
@@ -242,12 +258,19 @@ export function ThreadComposer({
     const needsCallback = reset || !!replyTarget || sent.length > 0 || attachments.length > 0 || memoryRefs.length > 0;
     try {
       await deliver(body, async () => {
+        const nextProviderInstance = instance !== executor ? instance : undefined;
         if (
           session.executor !== executor ||
+          (session.provider_instance_id ?? undefined) !== nextProviderInstance ||
           session.model !== model ||
           (session.reasoning_effort ?? null) !== reasoning_effort
         ) {
-          await threads.updateSession(session.id, { executor, model, reasoning_effort });
+          await threads.updateSession(session.id, {
+            executor,
+            ...(nextProviderInstance ? { provider_instance_id: nextProviderInstance } : { provider_instance_id: null }),
+            model,
+            reasoning_effort,
+          });
         }
         if (
           useCanvasStore.getState().activeCanvasId !== originCanvas ||

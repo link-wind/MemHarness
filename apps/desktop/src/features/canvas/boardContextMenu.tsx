@@ -1,3 +1,5 @@
+import { useCanvasStore } from "../../stores/useCanvasStore";
+import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { createThread } from "../agents/dispatch";
 
 import {
@@ -120,9 +122,23 @@ export function boardContextMenu(model: NonNullable<ReturnType<typeof useBoardPr
           disabled: isReplay,
           onSelect: () => {
             void (async () => {
-              for (const nid of multiSelectedIds) await archiveNode(nid);
+              let count = 0;
+              for (const nid of multiSelectedIds) {
+                if (await archiveNode(nid, { silent: true, skipRefresh: true })) count += 1;
+              }
               clearMultiSelection();
-              pushToast(zh ? "已归档所选节点（⌘Z 可撤销）" : "Archived selected nodes (⌘Z to undo)", "info");
+              if (count > 0) {
+                void Promise.all([
+                  useWorkspaceStore.getState().refreshWorkspaceLists(),
+                  useCanvasStore.getState().refreshLint(),
+                ]);
+                pushToast(
+                  zh
+                    ? `已归档 ${count} 个节点（⌘Z 可撤销）`
+                    : `Archived ${count} node${count > 1 ? "s" : ""} (⌘Z to undo)`,
+                  "info",
+                );
+              }
             })();
           },
         },
@@ -186,9 +202,7 @@ export function boardContextMenu(model: NonNullable<ReturnType<typeof useBoardPr
         dividerBefore: true,
         disabled: isReplay,
         onSelect: () => {
-          void archiveNode(targetNode.id).then((ok) => {
-            if (ok) pushToast(zh ? "已归档节点（⌘Z 可撤销）" : "Node archived (⌘Z to undo)", "info");
-          });
+          void archiveNode(targetNode.id);
         },
       },
     ];

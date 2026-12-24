@@ -46,7 +46,15 @@ function ApprovalInbox() {
   );
 }
 
-const SessionRow = memo(function SessionRow({ session, selected }: { session: AgentSession; selected: boolean }) {
+const SessionRow = memo(function SessionRow({
+  session,
+  selected,
+  onArchived,
+}: {
+  session: AgentSession;
+  selected: boolean;
+  onArchived: (sessionId: string) => void;
+}) {
   const running = useAgentThreadsStore((s) => !!s.activeRunBySession[session.id]);
   const update = useAgentThreadsStore((s) => s.updateSession);
   const open = useWorkspaceStore((s) => s.openAgentsSession);
@@ -108,7 +116,11 @@ const SessionRow = memo(function SessionRow({ session, selected }: { session: Ag
             size="xs"
             disabled={running}
             aria-label={zh ? "归档" : "Archive"}
-            onClick={() => void update(session.id, { archived: true }).catch(reportError)}
+            onClick={() =>
+              void update(session.id, { archived: true })
+                .then(() => onArchived(session.id))
+                .catch(reportError)
+            }
           >
             <Archive size={13} />
           </IconButton>
@@ -124,7 +136,13 @@ export function AgentsPage() {
   const canvasId = useCanvasStore((s) => s.activeCanvasId);
   const sessions = useCanvasSessions(canvasId);
   const rows = Object.values(sessions).filter((s) => s.canvas_id === canvasId && !s.archived);
-  const current = sessionId ? rows.find(s => s.id === sessionId) : rows[0];
+  const current = sessionId
+    ? rows.find((s) => s.id === sessionId) ?? (sessions[sessionId]?.archived ? rows[0] : undefined)
+    : rows[0];
+  const handleArchived = (archivedId: string) => {
+    const nextId = rows.find((s) => s.id !== archivedId)?.id ?? null;
+    useWorkspaceStore.setState((s) => (s.activeSessionId === archivedId ? { activeSessionId: nextId } : s));
+  };
   useEffect(() => {
     if (current)
       void useAgentThreadsStore.getState().loadHistory(current.canvas_id, current.id).catch(reportError);
@@ -142,7 +160,7 @@ export function AgentsPage() {
         </div>
         <div className="space-y-1">
           {rows.map((s) => (
-            <SessionRow session={s} key={s.id} selected={current === s} />
+            <SessionRow session={s} key={s.id} selected={current === s} onArchived={handleArchived} />
           ))}
         </div>
       </aside>

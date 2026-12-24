@@ -1,5 +1,6 @@
 import { formatErrorCode } from "./planValidation";
 import { AlertTriangle, ChevronRight, Play, Plus, Trash2, XCircle } from "lucide-react";
+import { SelectMenu } from "../../components/ui";
 import { Dependencies, PlanItemSummary, PlanOverview, writePaths } from "./PlanReview";
 import { type useTaskActions } from "./useTaskActions";
 import { ListInput } from "./planInputs";
@@ -200,17 +201,23 @@ export function DraftEditor(model: NonNullable<ReturnType<typeof useTaskActions>
                       </label>
                     )}
                     {item.executor === "codex" && (
-                      <label className="coord-inline-field">
+                      <div className="coord-inline-field">
                         <span>{t("通信协议", "Transport")}</span>
-                        <select className="coord-select"
+                        <SelectMenu
+                          ariaLabel={t("通信协议", "Transport")}
+                          size="xs"
                           value={item.transport === "stream-json" ? "stream-json" : "app-server"}
-                          onChange={(e) => updateItem(idx, {
-                            transport: e.target.value === "stream-json" ? "stream-json" : "app-server",
-                          })}>
-                          <option value="app-server">App Server</option>
-                          <option value="stream-json">{t("exec（非交互）", "exec (non-interactive)")}</option>
-                        </select>
-                      </label>
+                          onSelect={(next) =>
+                            updateItem(idx, {
+                              transport: next === "stream-json" ? "stream-json" : "app-server",
+                            })
+                          }
+                          options={[
+                            { value: "app-server", label: "App Server" },
+                            { value: "stream-json", label: t("exec（非交互）", "exec (non-interactive)") },
+                          ]}
+                        />
+                      </div>
                     )}
                   </div>
                   <textarea

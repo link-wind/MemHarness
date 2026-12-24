@@ -179,8 +179,10 @@ export const inspectorRuns: InspectorActions<
           working_budget: DEFAULT_WORKING_BUDGET,
         }, onEvent);
       } else {
+        const existingSessionId = draft.sessionByCanvas[activeCanvasId] || undefined;
         await useAgentThreadsStore.getState().launch(activeCanvasId, "coding", {
           prompt,
+          ...(existingSessionId ? { session_id: existingSessionId } : {}),
           coding_agent: draft.selectedCodingAgent,
           transport: codingOptions.transport,
           working_budget: DEFAULT_WORKING_BUDGET,

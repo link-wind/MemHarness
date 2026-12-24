@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow";
 import { PatrolButton, SuggestionsCard } from "./SuggestionsCard";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import {
@@ -21,7 +22,9 @@ import { WORK_STATES, workStateLabel } from "./workItems";
 export function ResourcePanel({ desk }: { desk: DeskNavigation }) {
   const { showDeskTool, sessionsById, zh, t, bot, cid, homeLabel, show, archived } = desk;
   const { pending, waiting, tasks, workState, count } = desk.model;
-  const { repoStatus, openRepoDiff } = useWorkspaceStore();
+  const { repoStatus, openRepoDiff } = useWorkspaceStore(
+    useShallow((s) => ({ repoStatus: s.repoStatus, openRepoDiff: s.openRepoDiff })),
+  );
   const { showInspector, right, setRight, resource, setResource, search, match } = desk.layout;
   const {
     taskSnapshot,

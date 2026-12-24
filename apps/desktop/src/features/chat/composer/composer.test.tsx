@@ -11,7 +11,7 @@ import { useWorkspaceStore } from "../../../stores/useWorkspaceStore";
 import { ThreadComposer } from "../../agents/ThreadComposer";
 import { ComposerCommands } from "./ComposerAutocompleteMenu";
 import { sendState } from "./sendState";
-import { useCatalogStore } from "./useCatalogCache";
+import { useCatalogStore } from "../../../stores/useCatalogStore";
 import { useComposerMediaStore } from "./useComposerMediaStore";
 
 function getEditor(el: HTMLElement) {

@@ -176,7 +176,7 @@
 .mc-catalog-status code { display: block; color: var(--chat-ink-prose); }
 .mc-skeleton i { display: block; margin: 17px 9px; width: 45%; height: 9px; border-radius: 4px; background: var(--chat-fill); }
 .mc-skeleton i:nth-child(2) { width: 62%; }
-.mc-completions [role=listbox] { max-height: 24vh; overflow-y: auto; overscroll-behavior: contain; }
+.mc-completions [role=listbox] { overflow-y: auto; overscroll-behavior: contain; }
 .mc-models > button, .mc-permissions button, .mc-completions button {
   display: flex; align-items: center; text-align: start; gap: 8px; width: 100%;
   padding: 7px 9px; border-radius: 7px; overflow-wrap: anywhere;
@@ -190,7 +190,6 @@
 }
 .mc-completions { width: var(--anchor-width); padding: 6px; }
 .mc-completions small, .mc-completions p { padding: 4px 9px; }
-.mc-completions [role=listbox] { max-height: 30vh; }
 .mc-attach-action {
   border-bottom: 1px solid var(--menu-separator); border-radius: 7px 7px 0 0;
   color: var(--chat-ink-strong); font-size: 12px;
@@ -398,3 +397,12 @@
 .mc-edit-banner strong { margin-right: auto; font-weight: 500; }
 .mc-edit-banner button:last-child { color: var(--color-accent-link); }
 .mc-secret { color: var(--color-warning-ink); padding: 6px; border: var(--chat-line); border-radius: 8px; }
+@media (prefers-reduced-transparency: reduce) {
+  .mc-float,
+  .mc-jump-latest,
+  .mc-drop-overlay {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--color-surface);
+  }
+}

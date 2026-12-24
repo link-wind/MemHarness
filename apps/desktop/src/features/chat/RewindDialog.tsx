@@ -51,7 +51,7 @@ export function RewindDialog({ sid, runId, prompt, zh, close }: Props) {
   return (
     <Dialog.Root open onOpenChange={open => { if (!open && !busy) close(); }}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-[100] bg-ink-primary/25 backdrop-blur-[2px]" />
+        <Dialog.Backdrop className="fixed inset-0 z-[100] bg-ink-primary/25 backdrop-blur-[2px] [@media(prefers-reduced-transparency:reduce)]:bg-ink-primary/40 [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none" />
         <Dialog.Popup className="fixed left-1/2 top-1/2 z-[101] max-h-[90dvh] w-[min(440px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border-subtle bg-surface p-5 text-ink-primary shadow-xl outline-none">
           <div className="flex items-center gap-2">
             <RotateCcw size={17} />

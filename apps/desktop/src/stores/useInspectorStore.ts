@@ -10,7 +10,7 @@ export type { LiveStep } from "./useAgentThreadsStore";
 export type { RightPanelMode, AgentPermissionMode } from "./inspectorContext";
 export { codingRunOptions } from "./inspectorRuns";
 
-const requests = { history: 0, run: 0 };
+const requests = { history: 0, run: 0, compile: 0, l3Review: 0 };
 
 export const useInspectorStore = create<InspectorState>((set, get) => ({
   rightPanelMode: "auto",
@@ -21,7 +21,6 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
   activeRunPrompt: "",
   agentRunning: false,
   runScope: null,
-  permissionMode: "ask",
   copilotMode: "architect",
   selectedCodingAgent: "codex",
   codingTransport: "auto",
@@ -94,7 +93,6 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
       rightPanelMode: "agent",
       copilotMode: "architect",
       draftMode: true,
-      permissionMode: "ask",
       allowDangerousAuto: false,
       focusedCodingNodeId: null,
       agentPrompt,
@@ -120,7 +118,6 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
   },
 
   setAgentPrompt: (agentPrompt) => set({ agentPrompt }),
-  setPermissionMode: (permissionMode) => set({ permissionMode }),
   setCodingPermissionMode: (codingPermissionMode) => set({
     codingPermissionMode,
     allowDangerousAuto: false,
@@ -150,6 +147,8 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
   clearCanvasSession: () => {
     if (get().agentRunning) return;
     requests.history += 1;
+    requests.compile += 1;
+    requests.l3Review += 1;
     set({
       resolvedSource: null,
       focusedCodingNodeId: null,

@@ -218,7 +218,6 @@
 .prefs-sample span:nth-child(2) i:last-child { height: 29%; margin-top: auto; opacity: .14; }
 .prefs-sample span:last-child i:last-child { width: 74%; }
 @media (prefers-reduced-motion: no-preference) {
-  .prefs-row [role=switch]::before { transition: transform 150ms ease-out; }
   .prefs-content [data-located] { animation: locate-setting 1.4s ease-out; }
 }
 @keyframes locate-setting {

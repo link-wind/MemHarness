@@ -40,7 +40,6 @@ export interface InspectorState {
   activeRunPrompt: string;
   agentRunning: boolean;
   runScope: RunScope | null;
-  permissionMode: AgentPermissionMode;
   copilotMode: CopilotMode;
   selectedCodingAgent: CodingAgentId;
   codingTransport: CodingTransport;
@@ -77,13 +76,11 @@ export interface InspectorState {
   setCompileBudget: (budget: number) => void;
   runContextCompile: (opts?: { useCache?: boolean }) => Promise<void>;
   runSemanticCompositionReview: () => Promise<void>;
-  clearContextCompile: () => void;
   askAgentAboutNode: (nodeTitle: string, nodeId: string) => void;
   sendNodeToCodeAgent: (nodeTitle: string, nodeId: string) => void;
   prepareAgentSyncPrompt: (prompt: string) => void;
   startNewAgentDraft: () => void;
   setAgentPrompt: (prompt: string) => void;
-  setPermissionMode: (mode: AgentPermissionMode) => void;
   setCodingPermissionMode: (mode: CodingPermissionMode) => void;
   setCopilotMode: (mode: CopilotMode) => void;
   setSelectedCodingAgent: (agent: CodingAgentId) => void;
@@ -120,11 +117,11 @@ export interface InspectorState {
 export type InspectorActions<K extends keyof InspectorState> = (
   set: StoreApi<InspectorState>["setState"],
   get: StoreApi<InspectorState>["getState"],
-  requests: { history: number; run: number },
+  requests: { history: number; run: number; compile: number; l3Review: number },
 ) => Pick<InspectorState, K>;
 
 export const inspectorContext: InspectorActions<
-  "setRightPanelMode" | "setCompileQuery" | "setCompileBudget" | "clearContextCompile" |
+  "setRightPanelMode" | "setCompileQuery" | "setCompileBudget" |
   "runContextCompile" | "runSemanticCompositionReview" | "resolveSourceRef" |
   "uploadWorkspaceArtifact" | "loadCanvasRuns"
 > = (set, get, requests) => ({
@@ -139,21 +136,11 @@ export const inspectorContext: InspectorActions<
   setCompileBudget: (compileBudget) =>
     set({ compileBudget: Math.max(200, Math.min(32000, Math.round(compileBudget))) }),
 
-  clearContextCompile: () => {
-    useCanvasStore.getState().clearActiveCompileHighlight();
-    set({
-      compileResult: null,
-      compileCanvasId: null,
-      compileWorkingRev: null,
-      compileError: null,
-      l3Findings: [],
-    });
-  },
-
   runContextCompile: async (opts) => {
     const { client } = useWorkspaceStore.getState();
     const { activeCanvasId, detail, setActiveCompileHighlight } = useCanvasStore.getState();
     if (!client || !activeCanvasId || !detail) return;
+    const seq = ++requests.compile;
     const query = get().compileQuery;
     const tokenBudget = get().compileBudget;
     set({ compileLoading: true, compileError: null });
@@ -166,6 +153,11 @@ export const inspectorContext: InspectorActions<
         enable_semantic: true,
         use_cache: opts?.useCache ?? true,
       });
+      if (
+        seq !== requests.compile ||
+        useWorkspaceStore.getState().client !== client ||
+        useCanvasStore.getState().activeCanvasId !== activeCanvasId
+      ) return;
       const includedIds = res.included_refs
         .map((ref) => ref.split(":")[1])
         .filter((id): id is string => Boolean(id));
@@ -189,6 +181,11 @@ export const inspectorContext: InspectorActions<
         hintCapsuleNodeIds,
       });
     } catch (err) {
+      if (
+        seq !== requests.compile ||
+        useWorkspaceStore.getState().client !== client ||
+        useCanvasStore.getState().activeCanvasId !== activeCanvasId
+      ) return;
       set({
         compileLoading: false,
         compileError: err instanceof Error ? err.message : String(err),
@@ -205,12 +202,18 @@ export const inspectorContext: InspectorActions<
       pushToast(locale === "zh" ? "请先选择 Codex 或 Claude Code 复核" : "Select Codex or Claude Code for this review", "error");
       return;
     }
+    const seq = ++requests.l3Review;
     set({ l3ReviewLoading: true });
     try {
       const res = await client.validateCanvasComposition(activeCanvasId, {
         enable_semantic_review: true,
         coding_agent: agent,
       });
+      if (
+        seq !== requests.l3Review ||
+        useWorkspaceStore.getState().client !== client ||
+        useCanvasStore.getState().activeCanvasId !== activeCanvasId
+      ) return;
       const l3Only = res.findings.filter((f) => f.tier === "L3");
       set({ l3ReviewLoading: false, l3Findings: l3Only });
       pushToast(
@@ -224,6 +227,11 @@ export const inspectorContext: InspectorActions<
         l3Only.length > 0 ? "info" : "success"
       );
     } catch (err) {
+      if (
+        seq !== requests.l3Review ||
+        useWorkspaceStore.getState().client !== client ||
+        useCanvasStore.getState().activeCanvasId !== activeCanvasId
+      ) return;
       set({ l3ReviewLoading: false });
       pushToast(err instanceof Error ? err.message : String(err), "error");
     }

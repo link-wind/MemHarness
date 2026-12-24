@@ -18,12 +18,13 @@ export function usePromptHistory(sessionId: string) {
     currentValue: string,
     selectionStart: number,
     selectionEnd: number,
+    bounds?: { atStart: boolean; atEnd: boolean },
   ): string | null {
     if (!history.length || selectionStart !== selectionEnd) return null;
 
     if (key === "ArrowUp") {
       const browsing = indexRef.current >= 0;
-      const atStart = selectionStart === 0 && !currentValue.includes("\n");
+      const atStart = (bounds ? bounds.atStart : selectionStart === 0) && !currentValue.includes("\n");
       if (!browsing && currentValue.length > 0 && !atStart) return null;
       if (!browsing) {
         stashRef.current = currentValue;
@@ -37,7 +38,7 @@ export function usePromptHistory(sessionId: string) {
     }
 
     if (indexRef.current < 0) return null;
-    const atEnd = selectionStart === currentValue.length;
+    const atEnd = bounds ? bounds.atEnd : selectionStart === currentValue.length;
     if (!atEnd && currentValue.includes("\n")) return null;
     if (indexRef.current < history.length - 1) {
       indexRef.current += 1;

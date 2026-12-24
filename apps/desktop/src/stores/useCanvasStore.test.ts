@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MemCanvasApiClient } from "../api/client";
@@ -90,7 +91,6 @@ describe("useCanvasStore & local impact", () => {
       detail: structuredClone(mockDetail),
       selectedNodeId: null,
       impactResult: null,
-      lastEventSeq: 0,
     });
   });
 
@@ -122,7 +122,6 @@ describe("useCanvasStore & local impact", () => {
     });
 
     const state = useCanvasStore.getState();
-    expect(state.lastEventSeq).toBe(12);
     expect(state.detail?.canvas.working_rev).toBe(4);
     expect(state.detail?.nodes.some((n) => n.id === "ev_new")).toBe(true);
   });

@@ -20,8 +20,9 @@ export function activePane(node: HTMLElement, event: KeyboardEvent) {
 
 export function printable(event: KeyboardEvent) {
   return !event.metaKey && !event.ctrlKey && !event.altKey && event.key.length === 1 &&
+    !["[", "]", "?"].includes(event.key) &&
     (!(event.target instanceof Element) || (!isField(event.target) &&
-      !(event.key === " " && event.target.closest("button,a,[role=button]"))));
+      !(event.key === " " && event.target.closest("button,a,[role=button],summary"))));
 }
 
 export function mountedView(editor: Editor | null) {

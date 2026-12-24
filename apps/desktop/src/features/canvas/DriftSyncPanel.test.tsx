@@ -119,7 +119,6 @@ describe("DriftSyncPanel", () => {
     useCanvasStore.setState({ ...useCanvasStore.getInitialState(), activeCanvasId: canvasId, detail });
     useInspectorStore.setState({
       ...useInspectorStore.getInitialState(),
-      permissionMode: "auto",
       rightPanelMode: "auto",
       draftMode: false,
     });
@@ -242,7 +241,6 @@ describe("DriftSyncPanel", () => {
     expect(useInspectorStore.getState()).toMatchObject({
       agentPrompt: report.suggested_sync_prompt,
       rightPanelMode: "agent",
-      permissionMode: "ask",
       draftMode: true,
       agentRunning: false,
     });

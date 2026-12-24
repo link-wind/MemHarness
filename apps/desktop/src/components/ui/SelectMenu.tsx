@@ -36,6 +36,7 @@ export interface SelectMenuProps<T extends string = string> {
   variant?: "subtle" | "ghost" | "outline";
   showCheckmark?: boolean;
   showChevron?: boolean;
+  disabled?: boolean;
   className?: string;
   menuClassName?: string;
 }
@@ -59,6 +60,7 @@ export function SelectMenu<T extends string = string>({
   variant = "outline",
   showCheckmark = true,
   showChevron = true,
+  disabled = false,
   className,
   menuClassName,
 }: SelectMenuProps<T>) {
@@ -184,15 +186,19 @@ export function SelectMenu<T extends string = string>({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((v) => !v)}
+        disabled={disabled}
+        onClick={() => {
+          if (!disabled) setOpen((v) => !v);
+        }}
         onKeyDown={(e) => {
+          if (disabled) return;
           if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !open) {
             e.preventDefault();
             setOpen(true);
           }
         }}
         className={cn(
-          "inline-flex items-center justify-between gap-1.5 rounded-sm font-medium transition-colors select-none cursor-pointer",
+          "inline-flex items-center justify-between gap-1.5 rounded-sm font-medium transition-colors select-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
           size === "xs" ? "h-7 min-h-7 px-2.5 text-xs" : "h-8 min-h-8 px-3 text-[13px]",
           variant === "outline" &&
             "border border-border-default bg-surface text-ink-primary hover:border-border-strong hover:bg-surface-subtle",

@@ -193,7 +193,6 @@ export interface CanvasState {
   highlightExtensionPoints: boolean;
   dimPlannedNodes: boolean;
   linkSourceNodeId: string | null;
-  lastEventSeq: number;
   canUndo: boolean;
   canRedo: boolean;
   isApplyingHistory: boolean;
@@ -253,7 +252,7 @@ export interface CanvasState {
   }) => Promise<NodeModel | null>;
   loadNodeForEdit: (target: NodeEditTarget) => Promise<NodeEditVersion>;
   saveNodeFields: (target: NodeEditTarget, base: NodeEditVersion, dirty: Partial<NodeDraftFields>) => Promise<NodeEditVersion>;
-  archiveNode: (nodeId: string) => Promise<boolean>;
+  archiveNode: (nodeId: string, opts?: { silent?: boolean; skipRefresh?: boolean }) => Promise<boolean>;
   attachNodeArtifact: (
     nodeId: string,
     attachment: Omit<AttachmentModel, "id"> & { id?: string }
@@ -285,12 +284,18 @@ export interface CanvasState {
   importCapsule: (capsuleId: string, targetNodeId?: string) => Promise<boolean>;
   expandCapsule: (capsuleId: string, query?: string) => Promise<void>;
   runTraceImpact: (source?: string | DriftImpactSummary) => Promise<void>;
-  resetEventSeq: () => void;
 
   handleServerEvent: (ev: ServerEvent) => void;
-  resyncMissedEvents: () => Promise<void>;
 }
 
 export type CanvasStoreApi = StoreApi<CanvasState>;
 
-export const requests = { selectCanvasRequestSeq: 0, refreshCanvasRequestSeq: 0, refreshLintRequestSeq: 0 };
+export const requests = {
+  selectCanvasRequestSeq: 0,
+  refreshCanvasRequestSeq: 0,
+  refreshLintRequestSeq: 0,
+  loadSnapshotsRequestSeq: 0,
+  replayRequestSeq: 0,
+  expandRequestSeq: 0,
+  impactRequestSeq: 0,
+};

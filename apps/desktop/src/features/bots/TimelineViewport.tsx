@@ -12,6 +12,13 @@ export interface Reading {
   expanded: string[];
 }
 
+function nextDetailKey(detail: Element, counts: Map<string, number>): string {
+  const scope = detail.closest<HTMLElement>("[data-run]")?.dataset.run ?? "tasks";
+  const index = counts.get(scope) ?? 0;
+  counts.set(scope, index + 1);
+  return `${scope}:${index}`;
+}
+
 export function TimelineViewport({
   botId,
   reading,
@@ -48,17 +55,19 @@ export function TimelineViewport({
     const saved = reading.get(botId);
     if (saved) {
       setFollowing(saved.following);
+      const counts = new Map<string, number>();
       el.querySelectorAll("details").forEach((detail) => {
-        detail.open = saved.expanded.includes(
-          detail.closest<HTMLElement>("[data-run]")?.dataset.run ?? "tasks",
-        );
+        detail.open = saved.expanded.includes(nextDetailKey(detail, counts));
       });
       el.scrollTop = saved.top;
     }
     return () => {
-      const expanded = Array.from(el.querySelectorAll("details[open]")).map(
-        (detail) => detail.closest<HTMLElement>("[data-run]")?.dataset.run ?? "tasks",
-      );
+      const counts = new Map<string, number>();
+      const expanded: string[] = [];
+      el.querySelectorAll("details").forEach((detail) => {
+        const key = nextDetailKey(detail, counts);
+        if (detail.open) expanded.push(key);
+      });
       reading.set(botId, { top: el.scrollTop, following: follow.current, expanded });
     };
   }, [botId, reading]);

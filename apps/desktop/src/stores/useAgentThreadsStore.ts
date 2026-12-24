@@ -63,9 +63,18 @@ export const useAgentThreadsStore = create<Threads>((set, get) => {
         if (!current() || local?.status !== "running" || snapshot.run.session_id !== local.sessionId) return;
         if (snapshot.run.status !== "running") {
           bind({ ...withOutput(local), record: snapshot.run, status: snapshot.run.status });
-        } else if (snapshot.streaming_text != null && snapshot.event_seq === cursor(local)) {
-          const restored = { ...withOutput(local), ...outputSnapshot(snapshot),
-            streamingText: snapshot.streaming_text.slice(-128_000), codexTurn: snapshot.codex_turn ?? undefined };
+        } else if (
+          snapshot.streaming_text != null &&
+          (snapshot.event_seq ?? 0) >= cursor(local)
+        ) {
+          const restored = {
+            ...withOutput(local),
+            ...outputSnapshot(snapshot),
+            lastSeq: Math.max(cursor(local), snapshot.event_seq ?? 0),
+            gap: false,
+            streamingText: snapshot.streaming_text.slice(-128_000),
+            codexTurn: snapshot.codex_turn ?? undefined,
+          };
           syncSnapshot(restored);
           bind(restored);
         }

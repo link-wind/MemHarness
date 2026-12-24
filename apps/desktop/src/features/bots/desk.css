@@ -1,5 +1,4 @@
 .desk {
-  --rail: var(--shell-frame);
   --search-bg: var(--shell-search-bg);
   --bot-selected-bg: var(--shell-bot-selected-bg);
   --bot-selected-border: var(--shell-bot-selected-border);
@@ -460,9 +459,6 @@
   flex-wrap: wrap;
   padding: 3px;
 }
-.desk-jump {
-  background: var(--reference-bg);
-}
 .desk-meta {
   gap: 6px;
   margin-top: 6px;
@@ -473,6 +469,7 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 6px 12px;
+  background: var(--reference-bg);
   border: var(--rule);
 }
 .desk-question > .desk-link {
@@ -817,12 +814,12 @@
 .desk-map-utilities > div > button[aria-expanded=true] { background: var(--color-surface-muted); }
 .desk-map-utilities [role=dialog] { color: var(--fg); }
 .desk-map-utilities > div > button > span[aria-hidden] { width: 13px; min-width: 13px; height: 13px; padding: 0; }
-.desk-map-utilities > div > div[role=dialog] { top: 32px; z-index: 50; }
+.desk-map-utilities > div > :is(div, section)[role=dialog] { top: 32px; z-index: 50; }
 .desk-context .desk-link { flex-shrink: 0; }
 .desk-context:has(.desk-map-title) { gap: 5px; }
 @media (max-width: 1180px) {
   .desk-map-utilities { gap: 1px; }
-  .desk-map-utilities > div > div[role=dialog] { right: -48px; }
+  .desk-map-utilities > div > :is(div, section)[role=dialog] { right: -48px; }
   .desk-context:has(.desk-map-title) { gap: 3px; }
 }
 .desk-context .desk-icon svg, .desk-context .desk-link svg { width: 14px; height: 14px; }

@@ -1,7 +1,7 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
-import { Tooltip } from "@base-ui/react/tooltip";
 import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { isImeComposing } from "./keyboard";
+import { Tooltip } from "./Tooltip";
 
 // Adapted from shadcn/ui base-mira context-menu & tooltip (MIT).
 // Keep portals in the native modal's top layer. See DESIGN_SYSTEM.md.
@@ -60,17 +60,14 @@ export function ActionMenu({ trigger, items }: { trigger: ReactElement; items: A
 }
 
 export function Hint({ label, children }: { label: ReactNode; children: ReactElement }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger ref={setAnchor} render={children} delay={400} />
-      <Tooltip.Portal container={anchor?.closest<HTMLElement>("dialog, [data-overlay-root]") ?? undefined}>
-        <Tooltip.Positioner className="z-[151]" sideOffset={6}>
-          <Tooltip.Popup className="rounded-md bg-ink-primary px-2 py-1 text-xs text-surface shadow-md">
-            {label}
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+    <Tooltip
+      content={label}
+      delay={400}
+      positionerClassName="z-[151]"
+      popupClassName="rounded-md bg-ink-primary px-2 py-1 text-xs text-surface shadow-md"
+    >
+      {children}
+    </Tooltip>
   );
 }

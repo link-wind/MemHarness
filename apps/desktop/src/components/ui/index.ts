@@ -1,8 +1,6 @@
-export { AnimatedNumber, type AnimatedNumberProps } from "./AnimatedNumber";
 export { Badge, badgeVariants, type BadgeProps, type BadgeTone } from "./Badge";
 export { Button, buttonVariants, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { cn } from "./cn";
-export { Collapsible, type CollapsibleProps } from "./Collapsible";
 export { hasOpenModalOrMenu, isEditableTarget, isImeComposing } from "./keyboard";
 export { Dialog, type DialogProps } from "./Dialog";
 export { Disclosure, type DisclosureProps } from "./Disclosure";

@@ -2,7 +2,7 @@ import { ChevronRight, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import type { ForgottenMemory, MemoryCategory, MemoryItem, MemoryItems } from "../../api/types";
-import { isImeComposing } from "../../components/ui";
+import { isImeComposing, SelectMenu } from "../../components/ui";
 import { scope } from "../../runtime/runRegistry";
 import { runtimeSync } from "../../runtime/runtimeSync";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
@@ -122,10 +122,15 @@ export function ProjectMemoryListView({ canvasId, zh }: { canvasId: string; zh: 
 
   function picker(value: MemoryCategory, change: (category: MemoryCategory) => void) {
     return (
-      <select aria-label={t("记忆分类", "Memory category")} value={value} disabled={busy}
-        onChange={e => change(e.target.value as MemoryCategory)}>
-        {kinds.map(k => <option key={k} value={k}>{categoryName(k, zh)}</option>)}
-      </select>
+      <SelectMenu
+        ariaLabel={t("记忆分类", "Memory category")}
+        size="xs"
+        variant="subtle"
+        disabled={busy}
+        value={value}
+        onSelect={change}
+        options={kinds.map((k) => ({ value: k, label: categoryName(k, zh) }))}
+      />
     );
   }
 

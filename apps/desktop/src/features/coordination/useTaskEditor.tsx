@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow";
 import { runtimeSync } from "../../runtime/runtimeSync";
 import { useSessionDraft } from "../../stores/useSessionDraft";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -42,7 +43,12 @@ export function useTaskEditor({
   onWatchPair?: (pair: [string, string]) => void;
 }) {
   const t = (cn: string, en: string) => (zh ? cn : en);
-  const { client, preferredCodingAgent, codingAgents, pushToast } = useWorkspaceStore();
+  const { client, preferredCodingAgent, codingAgents, pushToast } = useWorkspaceStore(
+    useShallow((s) => ({
+      client: s.client, preferredCodingAgent: s.preferredCodingAgent,
+      codingAgents: s.codingAgents, pushToast: s.pushToast,
+    })),
+  );
   const activePage = useWorkspaceStore((s) => s.activePage);
   const inbox = useAgentThreadsStore((s) => s.inboxById);
   const replies = useAgentThreadsStore((s) => s.replies);

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { Node } from "@xyflow/react";
 import { afterEach, expect, it, vi } from "vitest";
 

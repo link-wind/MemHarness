@@ -1,8 +1,10 @@
+import { useEffect, useRef } from "react";
 import { ImageAnnotator } from "./ImageAnnotator";
+import { useAuthenticatedAttachmentUrl } from "./useAuthenticatedAttachmentUrl";
 import type { useComposerUploads } from "./useComposerUploads";
 import { FileText, Paperclip, Sparkles, X } from "lucide-react";
 import { createPortal } from "react-dom";
-import { Button } from "../../../components/ui";
+import { Button, isImeComposing } from "../../../components/ui";
 import { useAgentThreadsStore } from "../../../stores/useAgentThreadsStore";
 import { useCanvasStore } from "../../../stores/useCanvasStore";
 import { useWorkspaceStore } from "../../../stores/useWorkspaceStore";
@@ -14,6 +16,12 @@ import {
   useComposerMediaStore,
   type ComposerAttachmentItem,
 } from "./useComposerMediaStore";
+
+function AttachmentThumb({ canvasId, item }: { canvasId: string; item: ComposerAttachmentItem }) {
+  const src = useAuthenticatedAttachmentUrl(canvasId, item);
+  if (!src) return <span className="mc-att-thumb inline-block bg-surface-muted" aria-hidden="true" />;
+  return <img src={src} alt={item.name} className="mc-att-thumb" />;
+}
 
 function formatBytes(size: number): string {
   if (size < 1024) return `${size} B`;
@@ -53,6 +61,31 @@ export function ComposerPillBar({
     (s) => s.memoryRefsBySession[sessionId] ?? EMPTY_MEMORY_REFS,
   );
   const detail = useCanvasStore((s) => (s.detail?.canvas.id === canvasId ? s.detail : undefined));
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (preview) {
+      wasOpenRef.current = true;
+      closeBtnRef.current?.focus({ preventScroll: true });
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape" && !isImeComposing(e)) {
+          e.preventDefault();
+          e.stopPropagation();
+          setPreview(null);
+        }
+      };
+      window.addEventListener("keydown", onKey, true);
+      return () => window.removeEventListener("keydown", onKey, true);
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      const trigger = triggerRef.current;
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+      triggerRef.current = null;
+    }
+  }, [preview, setPreview]);
 
 
   // Also detect any legacy inline @[Title](canvas@HEAD:id) tokens already inside draft text.
@@ -96,11 +129,6 @@ export function ComposerPillBar({
       <div className="mc-pill-bar" data-slot="composer-pill-bar">
         {chips.map((item) => {
           const isImage = ready(item) && item.kind === "image";
-          const imgSrc =
-            item.localPreviewUrl ||
-            (isImage && client?.composerAttachmentUrl
-              ? client.composerAttachmentUrl(canvasId, item.id)
-              : undefined);
           return (
             <div
               key={item.id}
@@ -113,11 +141,14 @@ export function ComposerPillBar({
                 className="mc-att-open"
                 disabled={!ready(item)}
                 title={item.error || item.name}
-                onClick={() => setPreview(item)}
+                onClick={(e) => {
+                  triggerRef.current = e.currentTarget;
+                  setPreview(item);
+                }}
               >
                 {isImage ? (
                   <span className="relative shrink-0">
-                    <img src={imgSrc ?? item.url} alt={item.name} className="mc-att-thumb" />
+                    <AttachmentThumb canvasId={canvasId} item={item} />
                     <b className="mc-att-number">#{++number}</b>
                   </span>
                 ) : item.kind === "text" ? (
@@ -204,6 +235,8 @@ export function ComposerPillBar({
         <div
           className="mc-att-preview-backdrop"
           role="dialog"
+          aria-modal="true"
+          data-mc-modal="true"
           aria-label={preview.name}
           onClick={() => setPreview(null)}
         >
@@ -211,6 +244,7 @@ export function ComposerPillBar({
             <header className="flex items-center justify-between gap-2 pb-2">
               <strong className="truncate text-xs">{preview.name} · {formatBytes(preview.size_bytes)}{preview.line_count ? " · " + preview.line_count + (zh ? " 行" : " lines") : ""}</strong>
               <button
+                ref={closeBtnRef}
                 type="button"
                 className="chat-secondary"
                 aria-label={zh ? "关闭预览" : "Close preview"}

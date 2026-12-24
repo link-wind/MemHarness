@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Badge,
   Button,
-  Collapsible,
   IconButton,
   ResizablePaneShell,
   SettingsGroup,
@@ -59,19 +58,6 @@ describe("UI foundation primitives", () => {
     expect(toggle).toHaveAttribute("aria-checked", "false");
     fireEvent.click(toggle);
     expect(onCheckedChange).toHaveBeenCalledWith(true, expect.anything());
-  });
-
-  it("expands and collapses Base UI Collapsible content", () => {
-    render(
-      <Collapsible title="Advanced">
-        <div>Hidden detail</div>
-      </Collapsible>,
-    );
-    const trigger = screen.getByRole("button", { name: "Advanced" });
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(trigger);
-    expect(trigger).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Hidden detail")).toBeVisible();
   });
 
   it("renders SettingsGroup card and SettingsRow semantics", () => {

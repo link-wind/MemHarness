@@ -5,7 +5,7 @@ import { useEntityEntry, useEntityField } from "../../../stores/keyed";
 import { useAgentThreadsStore as store } from "../../../stores/useAgentThreadsStore";
 import { useWorkspaceStore } from "../../../stores/useWorkspaceStore";
 import { rememberedModel, resolveModel } from "../../modelCatalog";
-import { useAgentCatalogEntry } from "./useCatalogCache";
+import { useAgentCatalogEntry } from "../../../stores/useCatalogStore";
 import type { Picker } from "./usePickerFocusReturn";
 
 const CRITICAL_PERCENT = 90;
@@ -29,12 +29,14 @@ function stripModelSuffix(id: string) {
 export function ContextUsagePopover({
   sessionId,
   executor,
+  provider_instance_id,
   model,
   zh,
   picker,
 }: {
   sessionId: string;
   executor: CodingAgentId;
+  provider_instance_id?: string;
   model: string;
   zh: boolean;
   picker: Picker;
@@ -43,7 +45,7 @@ export function ContextUsagePopover({
   const last = useEntityEntry(store, "runsById", lastId);
   const active = useEntityEntry(store, "activeRunBySession", sessionId);
   const live = useEntityField(store, "runsById", active, "context");
-  const catalogEntry = useAgentCatalogEntry(executor);
+  const catalogEntry = useAgentCatalogEntry(executor, provider_instance_id);
   const remembered = useWorkspaceStore((s) => s.lastUsedModels[executor]);
   const summary =
     last?.result?.coding_summary ?? last?.result?.cost?.coding_summary ?? last?.record?.cost?.coding_summary;

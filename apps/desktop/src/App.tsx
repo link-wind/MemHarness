@@ -18,19 +18,20 @@ import {
   isImeComposing,
   THEME_STORAGE_KEY,
 } from "./components/ui";
-import { CapsuleDiffModal } from "./features/modals/CapsuleDiffModal";
-import { CommandPalette } from "./features/modals/CommandPalette";
-import { CreateCanvasModal } from "./features/modals/CreateCanvasModal";
-import { KeyboardShortcutsModal } from "./features/modals/KeyboardShortcutsModal";
-import { PackCapsuleModal } from "./features/modals/PackCapsuleModal";
-import { QuickAddNodeModal } from "./features/modals/QuickAddNodeModal";
-import { SettingsPage } from "./features/settings/SettingsPage";
-import { WorkspaceModal } from "./features/modals/WorkspaceModal";
-import { WorkspaceTreeModal } from "./features/modals/WorkspaceTreeModal";
 import { TRANSLATIONS } from "./i18n/translations";
 import { isCanvasReadOnly, useCanvasStore } from "./stores/useCanvasStore";
 import { useModalStore } from "./stores/useModalStore";
 import { isCanvasVisible, useWorkspaceStore } from "./stores/useWorkspaceStore";
+
+const CapsuleDiffModal = lazy(() => import("./features/modals/CapsuleDiffModal").then(m => ({ default: m.CapsuleDiffModal })));
+const CommandPalette = lazy(() => import("./features/modals/CommandPalette").then(m => ({ default: m.CommandPalette })));
+const CreateCanvasModal = lazy(() => import("./features/modals/CreateCanvasModal").then(m => ({ default: m.CreateCanvasModal })));
+const KeyboardShortcutsModal = lazy(() => import("./features/modals/KeyboardShortcutsModal").then(m => ({ default: m.KeyboardShortcutsModal })));
+const PackCapsuleModal = lazy(() => import("./features/modals/PackCapsuleModal").then(m => ({ default: m.PackCapsuleModal })));
+const QuickAddNodeModal = lazy(() => import("./features/modals/QuickAddNodeModal").then(m => ({ default: m.QuickAddNodeModal })));
+const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then(m => ({ default: m.SettingsPage })));
+const WorkspaceModal = lazy(() => import("./features/modals/WorkspaceModal").then(m => ({ default: m.WorkspaceModal })));
+const WorkspaceTreeModal = lazy(() => import("./features/modals/WorkspaceTreeModal").then(m => ({ default: m.WorkspaceTreeModal })));
 
 
 const AgentsPage = lazy(() => import("./features/agents/AgentsPage").then(m => ({ default: m.AgentsPage })));
@@ -58,6 +59,14 @@ function StartupStatus({ zh }: { zh: boolean }) {
 
 export function App() {
   const settings = useModalStore(s => s.settingsModalOpen);
+  const packModalOpen = useModalStore(s => s.packModalOpen);
+  const createCanvasModalOpen = useModalStore(s => s.createCanvasModalOpen);
+  const quickAddNodeModalOpen = useModalStore(s => s.quickAddNodeModalOpen);
+  const workspaceModalOpen = useModalStore(s => s.workspaceModalOpen);
+  const workspaceTreeModalOpen = useModalStore(s => s.workspaceTreeModalOpen);
+  const diffCapsulePairOpen = useModalStore(s => Boolean(s.diffCapsulePair));
+  const commandPaletteOpen = useModalStore(s => s.commandPaletteOpen);
+  const shortcutsModalOpen = useModalStore(s => s.shortcutsModalOpen);
   const returnFocus = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => useModalStore.subscribe((next, prev) => {
     if (next.settingsModalOpen && !prev.settingsModalOpen) {
@@ -362,18 +371,20 @@ export function App() {
 
       </CanvasSurface>
 
-      {/* Native <dialog> Modals */}
-      <PackCapsuleModal />
-      <CreateCanvasModal />
-      <QuickAddNodeModal />
-      <WorkspaceModal />
-      <WorkspaceTreeModal />
-      <CapsuleDiffModal />
-      <CommandPalette />
-      <KeyboardShortcutsModal />
+      {/* Lazy-loaded native <dialog> Modals */}
+      <Suspense fallback={null}>
+        {packModalOpen && <PackCapsuleModal />}
+        {createCanvasModalOpen && <CreateCanvasModal />}
+        {quickAddNodeModalOpen && <QuickAddNodeModal />}
+        {workspaceModalOpen && <WorkspaceModal />}
+        {workspaceTreeModalOpen && <WorkspaceTreeModal />}
+        {diffCapsulePairOpen && <CapsuleDiffModal />}
+        {commandPaletteOpen && <CommandPalette />}
+        {shortcutsModalOpen && <KeyboardShortcutsModal />}
+      </Suspense>
 
     </div>
-    {settings && <SettingsPage />}
+    {settings && <Suspense fallback={null}><SettingsPage /></Suspense>}
     <SwitchGuard />
     <ToastStack />
     </>

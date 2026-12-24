@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import type { CoordinationEventRecord as Event, DraftPlanItemInput as Item, TaskSnapshot } from "../../api/types";
 import { conversation, deliveryLabel, mergeEvents, readActivity } from "./taskActivity";

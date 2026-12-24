@@ -1,31 +1,24 @@
-import { QueuedBubbles } from "../chat/composer/DraftActions";
-import { TimelineSystemDivider } from "../chat/HandoffRow";
 import { SuggestionsCard } from "./SuggestionsCard";
-import { RideAlongBadge } from "../chat/RideAlongBadge";
-import { BotOfferCard, stripBotOffer } from "../bots/BotOfferCard";
+import { stripBotOffer } from "../bots/BotOfferCard";
 import { PendingMessage } from "../chat/PendingMessage";
-import { MemoryUpdatedRow } from "../chat/MemoryUpdatedRow";
 import { useRef } from "react";
 import type { BotEvent } from "../../api/types";
 import { replaceRecordEntries, useEntityEntry } from "../../stores/keyed";
 import { useSessions, useSessionRuns } from "../../stores/threadSelectors";
-import { MemoryReceiptRow } from "../chat/MemoryReceiptRow";
-import { InlineTurnDiff } from "../chat/InlineTurnDiff";
 import { ArrowUpRight, ChevronRight, ListChecks } from "lucide-react";
 import { EventRow } from "../chat/EventRow";
-import { TurnWorkingStatus } from "../chat/TurnWorkingStatus";
 import { CalmCard } from "../chat/CalmCard";
 import { TimelineViewport, type Reading } from "./TimelineViewport";
-import { Message, followUps } from "../chat/Message";
+import { Message } from "../chat/Message";
 import { TaskEvents } from "./TaskEvents";
 import { Status, statusName } from "./Status";
 import { timelineRows } from "./timelineRows";
 import type { AgentInboxItem, AgentSession, BotTask, BotView, WorkbenchBot } from "../../api/types";
 import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { StreamingMarkdown, StreamGap } from "../chat/StreamingMarkdown";
 import { InboxPrompt } from "../agents/AgentsStage";
 import { reportError } from "../agents/dispatch";
+import { TranscriptTurnBody, TranscriptTurnFooter } from "../chat/TranscriptTurns";
 
 export function Timeline({
   bot,
@@ -185,52 +178,52 @@ export function Timeline({
                 </button>
               </EventRow>
             ) : (
-              <>
-                <TimelineSystemDivider run={run} saved={r} zh={zh} />
-                {r.prompt && (
-                  <Message attachments={run?.selection?.attachments ?? run?.record?.config?.attachments}
-                    message={{ id: r.id, text: r.prompt }}
-                    runId={!activeHomeRunId && r.status !== "running" && !r.follow_up_of_attempt_id ? r.id : undefined}
-                    time={r.created_at}
-                    sessionId={sessionId}
-                    zh={zh}
-                  />
-                )}
-                {followUps(run).map((input) => (
-                  <Message key={input.id} message={input} sessionId={sessionId} zh={zh} />
-                ))}
-                {!!r.ride_along?.length && <RideAlongBadge entries={r.ride_along} zh={zh} />}
-                <MemoryReceiptRow rowId={r.id} hits={r.memory_hits} zh={zh} />
-                <TurnWorkingStatus
-                  runId={r.id}
-                  run={run}
-                  saved={r}
-                  running={r.status === "running"}
-                  status={r.status}
-                  startedAt={r.created_at}
-                  finishedAt={r.finished_at}
-                  zh={zh}
-                />
-                <StreamingMarkdown id={r.id} text={answer} streaming={r.status === "running"}
-                  canvasId={bot.canvas_id} sessionId={sessionId} latest={r === latest}
-                  time={r.finished_at ?? undefined} zh={zh} />
-                <MemoryUpdatedRow canvasId={bot.canvas_id} runId={r.id} updates={r.memory_updates} zh={zh} />
-                {r.status !== "running" && (!r.summary || r.status !== "completed") && (
-                  <small role="status" className="desk-meta">
-                    <Status status={r.status} zh={zh} />
-                    {run?.error || statusName(r.status, zh)}
-                  </small>
-                )}
-              </>
+              <TranscriptTurnBody
+                runId={r.id}
+                run={run}
+                saved={r}
+                status={r.status}
+                text={answer}
+                canvasId={bot.canvas_id}
+                sessionId={sessionId}
+                latest={r === latest}
+                zh={zh}
+                startedAt={r.created_at}
+                finishedAt={r.finished_at ?? undefined}
+                promptNode={
+                  r.prompt ? (
+                    <Message
+                      attachments={run?.selection?.attachments ?? run?.record?.config?.attachments}
+                      message={{ id: r.id, text: r.prompt }}
+                      runId={!activeHomeRunId && r.status !== "running" && !r.follow_up_of_attempt_id ? r.id : undefined}
+                      time={r.created_at}
+                      sessionId={sessionId}
+                      zh={zh}
+                    />
+                  ) : null
+                }
+                rideAlong={r.ride_along}
+                memoryHits={r.memory_hits}
+                memoryUpdates={r.memory_updates}
+                showStatusIcon
+                statusClassName="desk-meta"
+                renderStatusAs="small"
+                showStatusWhen="non_ok_or_empty"
+              />
             )}
-            {r.bot_offer && <BotOfferCard offer={r.bot_offer} canvasId={bot.canvas_id} runId={r.id} zh={zh} />}
-            <InlineTurnDiff files={r.changed_file_stats} runId={r.id} sessionId={sessionId} zh={zh} />
-            <StreamGap running={r.status === "running"} id={r.id} gap={run?.gap} zh={zh} />
-            {run?.disconnected && (
-              <button className="desk-link" onClick={() => void reconnect(r.id).catch(reportError)}>
-                {zh ? "重新连接" : "Reconnect"}
-              </button>
-            )}
+            <TranscriptTurnFooter
+              runId={r.id}
+              run={run}
+              status={r.status}
+              canvasId={bot.canvas_id}
+              sessionId={sessionId}
+              zh={zh}
+              offer={r.bot_offer}
+              changedFiles={r.changed_file_stats}
+              reconnectVariant="link"
+              reconnect={reconnect}
+              onReconnectError={reportError}
+            />
           </article>
         );
       })}
@@ -252,7 +245,6 @@ export function Timeline({
           <InboxPrompt item={item} inline />
         </CalmCard>
       ))}
-      {sessionId && <QueuedBubbles sid={bot.home_session_id} zh={zh} />}
     </TimelineViewport>
   );
 }

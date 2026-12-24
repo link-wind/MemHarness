@@ -91,7 +91,7 @@ export function InboxPrompt({ item, inline = false }: { item: AgentInboxItem; in
     <div data-inbox={item.run_id} tabIndex={-1}>
       {item.kind === "approval" ? (
         <ApprovalReviewCard
-          page="agents"
+          page={useWorkspaceStore.getState().activePage === "bots" ? "bots" : "agents"}
           pending={item}
           nodes={nodes}
           locale={locale}

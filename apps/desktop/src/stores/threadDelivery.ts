@@ -1,6 +1,7 @@
 import type { ComposerAttachment, CodingRunRequest, AgentRunDetail } from "../api/types";
 import { ApiError } from "../api/transport";
-import { scope } from "../runtime/runRegistry";
+import { scope, streams as controllers } from "../runtime/runRegistry";
+import { useStreamingTextStore } from "./useStreamingTextStore";
 import { useAgentThreadsStore as threads } from "./useAgentThreadsStore";
 import { useWorkspaceStore } from "./useWorkspaceStore";
 import { useComposerMediaStore } from "../features/chat/composer/useComposerMediaStore";
@@ -78,6 +79,14 @@ export async function forkTurn(sid: string, runId: string) {
 }
 
 export function hideRewound(sid: string, ids: string[]) {
+  for (const id of ids) {
+    const controller = controllers.get(id);
+    if (controller) {
+      controllers.delete(id);
+      controller.abort();
+    }
+    useStreamingTextStore.getState().clearRun(id);
+  }
   threads.setState(s => {
     const runsById = { ...s.runsById };
     const rewound = new Set(s.rewoundBySession[sid]);

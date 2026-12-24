@@ -19,7 +19,7 @@ import { ComposerToolbar, type ToolbarOptions } from "./ComposerToolbar";
 import { sendState, type Action } from "./sendState";
 import { useComposerUploads } from "./useComposerUploads";
 import { resolveModel } from "../../modelCatalog";
-import { useAgentCatalogEntry } from "./useCatalogCache";
+import { useAgentCatalogEntry } from "../../../stores/useCatalogStore";
 import { usePickerFocusReturn } from "./usePickerFocusReturn";
 import { usePromptHistory } from "./usePromptHistory";
 import "../chat-tokens.css";
@@ -245,7 +245,11 @@ function ComposerBody({
               }
               if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey && !mod && !e.altKey) {
                 const { from, to } = editor.state.selection;
-                const recalled = history.handleArrow(e.key, prompt, from - 1, to - 1);
+                const docEnd = Math.max(1, editor.state.doc.content.size - 1);
+                const recalled = history.handleArrow(e.key, prompt, from - 1, to - 1, {
+                  atStart: from <= 1,
+                  atEnd: to >= docEnd,
+                });
                 if (recalled !== null) {
                   e.preventDefault();
                   change(recalled);

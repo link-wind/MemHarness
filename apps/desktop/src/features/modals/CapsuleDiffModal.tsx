@@ -48,7 +48,7 @@ export function CapsuleDiffModal() {
       description={leftCap && rightCap ? `v${leftCap.source_version} → v${rightCap.source_version}` : undefined}
       size="md"
       footer={
-        <Button variant="primary" size="md" onClick={close}>
+        <Button variant="ghost" size="md" onClick={close}>
           {t.dismiss}
         </Button>
       }

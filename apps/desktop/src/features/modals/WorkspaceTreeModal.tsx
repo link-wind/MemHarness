@@ -132,7 +132,7 @@ export function WorkspaceTreeModal() {
           : "Full hierarchy across root canvases, sub-system Capsules, and internal nodes. Click any item to jump."
       }
       footer={
-        <Button variant="secondary" size="md" onClick={close}>
+        <Button variant="ghost" size="md" onClick={close}>
           {locale === "zh" ? "关闭" : "Close"}
         </Button>
       }

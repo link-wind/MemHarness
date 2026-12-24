@@ -123,14 +123,15 @@ export const canvasNodes = (
     return { node: result.node, revision: result.working_rev };
   }),
 
-  archiveNode: async (nodeId) => {
-    const { client, pushToast, refreshWorkspaceLists, locale } = useWorkspaceStore.getState();
-    const detail = get().detail;
-    if (!client || !detail || isCanvasReadOnly(get())) return false;
+  archiveNode: (nodeId, opts) => history.write(async () => {
+    const { client, workspace, pushToast, refreshWorkspaceLists, locale } = useWorkspaceStore.getState();
+    const detail = history.currentDetail();
+    if (!client || !detail || get().isApplyingHistory || isCanvasReadOnly(get())) return false;
+    const scope = requests.selectCanvasRequestSeq;
     const target = detail.nodes.find((n) => n.id === nodeId);
-    if (!target) return false;
+    if (!target || target.status === "archived") return false;
     try {
-      await client.upsertNode(detail.canvas.id, {
+      const result = await client.upsertNode(detail.canvas.id, {
         expected_rev: detail.canvas.working_rev,
         node_id: target.id,
         kind: target.kind,
@@ -139,20 +140,45 @@ export const canvasNodes = (
         source_ref: target.source_ref,
         status: "archived",
       });
+      const current = useWorkspaceStore.getState();
+      if (
+        current.client !== client ||
+        (current.workspace?.workspace_dir ?? null) !== (workspace?.workspace_dir ?? null) ||
+        history.currentDetail()?.canvas.id !== detail.canvas.id
+      ) {
+        return false;
+      }
+      if (result?.node && typeof result.working_rev === "number") {
+        if (history.applyNode(scope, result.node, result.working_rev)) {
+          const before = nodeFields(target);
+          const after = nodeFields(result.node);
+          if (!sameValue(before, after)) {
+            history.record({ type: "node_update", id: result.node.id, before, after });
+          }
+        }
+      } else if (!opts?.skipRefresh) {
+        await get().refreshActiveCanvas();
+      }
       set((state) => ({
         selectedNodeId: state.selectedNodeId === nodeId ? null : state.selectedNodeId,
       }));
-      await Promise.all([refreshWorkspaceLists(), get().refreshActiveCanvas()]);
-      pushToast(
-        locale === "zh" ? `已归档节点「${target.title}」` : `Archived "${target.title}"`,
-        "info"
-      );
+      if (!opts?.skipRefresh) {
+        void Promise.all([refreshWorkspaceLists(), get().refreshLint()]);
+      }
+      if (!opts?.silent) {
+        pushToast(
+          locale === "zh"
+            ? `已归档「${target.title}」（⌘Z 可撤销）`
+            : `Archived "${target.title}" (⌘Z to undo)`,
+          "info",
+        );
+      }
       return true;
     } catch (err) {
       pushToast(err instanceof Error ? err.message : String(err), "error");
       return false;
     }
-  },
+  }),
 
   attachNodeArtifact: async (nodeId, attachment) => {
     const { client, workspace, pushToast, refreshWorkspaceLists } = useWorkspaceStore.getState();

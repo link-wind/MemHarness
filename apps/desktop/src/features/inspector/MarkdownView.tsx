@@ -224,7 +224,9 @@ const MarkdownBody = memo(function MarkdownBody({
       );
     },
     img: ({ src, alt }) => {
-      const safeInline = Boolean(src && (src.startsWith("data:image/") || src.startsWith("/")));
+      const safeInline = Boolean(
+        src && (src.startsWith("data:image/") || (src.startsWith("/") && !src.startsWith("//"))),
+      );
       if (safeInline) {
         return (
           <img

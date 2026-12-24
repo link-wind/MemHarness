@@ -2,7 +2,8 @@ import { motion } from "motion/react";
 import { Zap } from "lucide-react";
 
 import type { TraceImpactResult } from "../../api/types";
-import { AnimatedNumber, Button, FAST_TRANSITION, SPRING_SNAPPY } from "../../components/ui";
+import { Button, FAST_TRANSITION, SPRING_SNAPPY } from "../../components/ui";
+import { AnimatedNumber } from "../../components/ui/AnimatedNumber";
 import { TRANSLATIONS, type Locale } from "../../i18n/translations";
 
 interface ImpactRippleBannerProps {

@@ -1,6 +1,7 @@
 import { createThread } from "../agents/dispatch";
 import { AlertTriangle, ArrowLeft, Bot, Check, Trash2 } from "lucide-react";
 import { Badge, Dialog } from "../../components/ui";
+import { ArtifactImage } from "./ArtifactImage";
 import { SafeHtmlFrame } from "./SafeHtmlFrame";
 import { EDGE_TONE } from "./nodeTones";
 import { useNodeInspector } from "./useNodeInspector";
@@ -197,8 +198,8 @@ export function NodeInspectorTab(props: Parameters<typeof useNodeInspector>[0]) 
         {lightboxAtt && client && (
           <div className="p-4">
             {lightboxAtt.type === "image" ? (
-              <img
-                src={client.artifactRawUrl(lightboxAtt.uri)}
+              <ArtifactImage
+                uri={lightboxAtt.uri}
                 alt={lightboxAtt.title}
                 className="max-h-[70vh] w-full rounded-sm border border-border-subtle bg-surface-subtle object-contain"
               />

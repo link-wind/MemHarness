@@ -1,4 +1,5 @@
 import { useWorkspaceStore } from "./useWorkspaceStore";
+import { clearCanvasEventTimers } from "./canvasEvents";
 import { requests,
   isCanvasReplayReadOnly, isCanvasReadOnly, unfoldableCapsuleIds, canvasBreadcrumbs, nodeFields,
   sameValue, type CanvasState, type CanvasStoreApi,
@@ -20,9 +21,14 @@ export const canvasNavigation = (
 > => ({
   selectCanvas: async (canvasId, opts) => {
     const { client, workspace, canvases, pushToast, refreshRepoStatus } = useWorkspaceStore.getState();
+    clearCanvasEventTimers();
     const reqSeq = ++requests.selectCanvasRequestSeq;
     requests.refreshCanvasRequestSeq += 1;
     requests.refreshLintRequestSeq += 1;
+    requests.loadSnapshotsRequestSeq += 1;
+    requests.replayRequestSeq += 1;
+    requests.expandRequestSeq += 1;
+    requests.impactRequestSeq += 1;
     history.clearHistory();
     if (!canvasId) {
       set({
@@ -66,16 +72,14 @@ export const canvasNavigation = (
       linkSourceNodeId: null,
     }));
     try {
-      const [det, events, lint, snapshots] = await Promise.all([
+      const [det, lint, snapshots] = await Promise.all([
         client.getCanvasDetail(canvasId),
-        client.listCanvasEvents(canvasId, 0).catch(() => []),
         client.lintCanvas(canvasId).catch(() => null),
         client.listSnapshots ? client.listSnapshots(canvasId).catch(() => []) : Promise.resolve([]),
       ]);
       if (reqSeq !== requests.selectCanvasRequestSeq || get().activeCanvasId !== canvasId ||
           useWorkspaceStore.getState().client !== client) return;
-      const maxSeq = events.reduce((acc, ev) => Math.max(acc, ev.seq ?? 0), get().lastEventSeq);
-      set({ detail: det, lintResult: lint, snapshots, loadingCanvas: false, lastEventSeq: maxSeq });
+      set({ detail: det, lintResult: lint, snapshots, loadingCanvas: false });
       void refreshRepoStatus(canvasId);
     } catch (err) {
       if (reqSeq !== requests.selectCanvasRequestSeq || useWorkspaceStore.getState().client !== client) return;
@@ -148,14 +152,23 @@ export const canvasNavigation = (
     const { client } = useWorkspaceStore.getState();
     const targetId = canvasId ?? get().activeCanvasId;
     if (!client || !targetId || !client.listSnapshots) return;
+    const reqSeq = ++requests.loadSnapshotsRequestSeq;
+    const scope = requests.selectCanvasRequestSeq;
     const snapshots = await client.listSnapshots(targetId).catch(() => null);
-    if (snapshots && get().activeCanvasId === targetId) {
+    if (
+      snapshots &&
+      reqSeq === requests.loadSnapshotsRequestSeq &&
+      scope === requests.selectCanvasRequestSeq &&
+      get().activeCanvasId === targetId &&
+      useWorkspaceStore.getState().client === client
+    ) {
       set({ snapshots });
     }
   },
 
   enterSnapshotReplay: async (version) => {
     get().foldAllCapsules();
+    const reqSeq = ++requests.replayRequestSeq;
     if (version === null) {
       set({ replaySnapshot: null, loadingReplay: false });
       return;
@@ -167,7 +180,13 @@ export const canvasNavigation = (
     set({ loadingReplay: true, linkSourceNodeId: null, impactResult: null });
     try {
       const snap = await client.getSnapshotDetail(canvasId, version);
-      if (scope !== requests.selectCanvasRequestSeq || get().activeCanvasId !== canvasId || !get().loadingReplay) return;
+      if (
+        reqSeq !== requests.replayRequestSeq ||
+        scope !== requests.selectCanvasRequestSeq ||
+        get().activeCanvasId !== canvasId ||
+        useWorkspaceStore.getState().client !== client ||
+        !get().loadingReplay
+      ) return;
       const activeSnapIds = new Set(
         snap.nodes.filter((n) => n.status !== "archived").map((n) => n.id)
       );
@@ -180,7 +199,11 @@ export const canvasNavigation = (
             : null,
       }));
     } catch (err) {
-      if (scope !== requests.selectCanvasRequestSeq) return;
+      if (
+        reqSeq !== requests.replayRequestSeq ||
+        scope !== requests.selectCanvasRequestSeq ||
+        useWorkspaceStore.getState().client !== client
+      ) return;
       set({ loadingReplay: false });
       pushToast(err instanceof Error ? err.message : String(err), "error");
     }
@@ -314,8 +337,14 @@ export const canvasNavigation = (
     set({ selectedNodeId: nodeId, nodeFocusRequest: { nodeId },
       ...(node?.kind === "evidence" || node?.kind === "reference" ? { cleanArchitectureMode: false } : {}) });
   },
-  clearExpandedResult: () => set({ expandedResult: null }),
-  clearImpact: () => set({ impactResult: null }),
+  clearExpandedResult: () => {
+    requests.expandRequestSeq += 1;
+    set({ expandedResult: null });
+  },
+  clearImpact: () => {
+    requests.impactRequestSeq += 1;
+    set({ impactResult: null });
+  },
   setActiveCompileHighlight: (activeCompileHighlight) => set({ activeCompileHighlight }),
   clearActiveCompileHighlight: () => set({ activeCompileHighlight: null }),
   startLinkMode: (linkSourceNodeId) => {

@@ -244,6 +244,8 @@ export const canvasGraph = (
     const { client, pushToast } = useWorkspaceStore.getState();
     const activeCanvasId = get().activeCanvasId;
     if (!client || !activeCanvasId) return;
+    const reqSeq = ++requests.expandRequestSeq;
+    const scope = requests.selectCanvasRequestSeq;
     try {
       const res = await client.expandCapsule(capsuleId, {
         query: query || "",
@@ -251,8 +253,19 @@ export const canvasGraph = (
         token_budget: 1200,
         max_depth: 2,
       });
+      if (
+        reqSeq !== requests.expandRequestSeq ||
+        scope !== requests.selectCanvasRequestSeq ||
+        get().activeCanvasId !== activeCanvasId ||
+        useWorkspaceStore.getState().client !== client
+      ) return;
       set({ expandedResult: res, impactResult: null });
     } catch (err) {
+      if (
+        reqSeq !== requests.expandRequestSeq ||
+        scope !== requests.selectCanvasRequestSeq ||
+        useWorkspaceStore.getState().client !== client
+      ) return;
       pushToast(err instanceof Error ? err.message : String(err), "error");
     }
   },
@@ -261,6 +274,7 @@ export const canvasGraph = (
     const { client, pushToast } = useWorkspaceStore.getState();
     const detail = get().detail;
     if (!detail) return;
+    const reqSeq = ++requests.impactRequestSeq;
     if (typeof source === "object") {
       const sourceNodeId = source.source_node_ids[0] ?? null;
       if (!sourceNodeId && !source.affected_node_ids.length) return;
@@ -289,13 +303,30 @@ export const canvasGraph = (
       set({ impactResult: computeLocalImpact(detail, targetNodeId) });
       return;
     }
+    const scope = requests.selectCanvasRequestSeq;
+    const canvasId = detail.canvas.id;
     try {
-      const res = await client.traceImpact(detail.canvas.id, targetNodeId);
+      const res = await client.traceImpact(canvasId, targetNodeId);
+      if (
+        reqSeq !== requests.impactRequestSeq ||
+        scope !== requests.selectCanvasRequestSeq ||
+        get().activeCanvasId !== canvasId ||
+        useWorkspaceStore.getState().client !== client
+      ) return;
       set({ impactResult: res });
     } catch {
+      if (
+        reqSeq !== requests.impactRequestSeq ||
+        scope !== requests.selectCanvasRequestSeq ||
+        get().activeCanvasId !== canvasId ||
+        useWorkspaceStore.getState().client !== client
+      ) return;
       // Graceful local fallback if server is running an older build without /trace-impact.
       try {
-        set({ impactResult: computeLocalImpact(detail, targetNodeId) });
+        const latestDetail = get().detail;
+        if (latestDetail && latestDetail.canvas.id === canvasId) {
+          set({ impactResult: computeLocalImpact(latestDetail, targetNodeId) });
+        }
       } catch (err) {
         pushToast(err instanceof Error ? err.message : String(err), "error");
       }

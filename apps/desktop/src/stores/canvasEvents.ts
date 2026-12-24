@@ -3,27 +3,26 @@ import { rootCanvasId, useWorkspaceStore } from "./useWorkspaceStore";
 import { unfoldableCapsuleIds, type CanvasState, type CanvasStoreApi } from "./canvasState";
 
 let wsRefreshDebounceTimer: number | null = null;
+
+export function clearCanvasEventTimers() {
+  if (wsRefreshDebounceTimer !== null) {
+    window.clearTimeout(wsRefreshDebounceTimer);
+    wsRefreshDebounceTimer = null;
+  }
+}
+
 export const canvasEvents = (
   set: CanvasStoreApi["setState"],
   get: CanvasStoreApi["getState"],
-): Pick<CanvasState,
-    "resetEventSeq" | "handleServerEvent" | "resyncMissedEvents"
-> => ({
-  resetEventSeq: () => set({ lastEventSeq: 0 }),
-
+): Pick<CanvasState, "handleServerEvent"> => ({
   handleServerEvent: (ev) => {
-    if (typeof ev.seq === "number" && ev.seq > get().lastEventSeq) {
-      set({ lastEventSeq: ev.seq });
-    }
     const { refreshWorkspaceLists } = useWorkspaceStore.getState();
     const currentDetail = get().detail;
     const isCurrentCanvas =
       Boolean(currentDetail) && Boolean(ev.canvas_id) && ev.canvas_id === currentDetail?.canvas.id;
 
     const scheduleDebouncedRefresh = () => {
-      if (wsRefreshDebounceTimer !== null) {
-        window.clearTimeout(wsRefreshDebounceTimer);
-      }
+      clearCanvasEventTimers();
       wsRefreshDebounceTimer = window.setTimeout(() => {
         wsRefreshDebounceTimer = null;
         void get().refreshActiveCanvas();
@@ -31,6 +30,7 @@ export const canvasEvents = (
     };
 
     if (ev.event_type === "workspace.switched") {
+      clearCanvasEventTimers();
       void get().reset();
       const workspaceDir = ev.payload?.workspace_dir;
       void refreshWorkspaceLists().then((canvases) => {
@@ -129,24 +129,6 @@ export const canvasEvents = (
           }
         }
       });
-    }
-  },
-
-  resyncMissedEvents: async () => {
-    const { client, refreshWorkspaceLists } = useWorkspaceStore.getState();
-    const { activeCanvasId, lastEventSeq } = get();
-    if (!client) return;
-    try {
-      await refreshWorkspaceLists();
-      if (!activeCanvasId) return;
-      const missed = await client.listCanvasEvents(activeCanvasId, lastEventSeq);
-      if (missed.length > 0) {
-        const maxSeq = missed.reduce((acc, ev) => Math.max(acc, ev.seq ?? 0), lastEventSeq);
-        set({ lastEventSeq: maxSeq });
-        await get().refreshActiveCanvas();
-      }
-    } catch {
-      // ignore resync error
     }
   },
 });

@@ -88,12 +88,7 @@ export function sessionApi(http: Transport) {
     const decoder = new TextDecoder();
     let buffer = "";
 
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
+    const emitLines = (lines: string[]) => {
       for (const rawLine of lines) {
         const line = rawLine.trim();
         if (!line.startsWith("data:")) continue;
@@ -105,6 +100,21 @@ export function sessionApi(http: Transport) {
           // ignore malformed SSE frame
         }
       }
+    };
+
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        emitLines(lines);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) emitLines(buffer.split("\n"));
+    } finally {
+      reader.releaseLock();
     }
   }
 
@@ -241,6 +251,7 @@ export function sessionApi(http: Transport) {
     let backoffMs = 1000;
     let reconnectTimer: number | null = null;
     let pingTimer: number | null = null;
+    let awaitingPong = false;
 
     const buildWsUrl = (reconnect: boolean): string => {
       const params: string[] = [];
@@ -249,12 +260,14 @@ export function sessionApi(http: Transport) {
         params.push(`token=${encodeURIComponent(http.conn.token)}`);
       }
       if (reconnect) {
-        params.push(`since_rev=${sinceRev()}`);
+        const rev = sinceRev();
+        if (rev > 0) params.push(`since_rev=${rev}`);
       }
       return `${wsBase}/ws/events${params.length ? `?${params.join("&")}` : ""}`;
     };
 
     const clearTimers = () => {
+      awaitingPong = false;
       if (reconnectTimer !== null) {
         window.clearTimeout(reconnectTimer);
         reconnectTimer = null;
@@ -273,16 +286,22 @@ export function sessionApi(http: Transport) {
         if (disposed) return;
         hasConnectedOnce = true;
         backoffMs = 1000;
+        awaitingPong = false;
         onStatus(true);
         pingTimer = window.setInterval(() => {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send("ping");
+          if (!ws || ws.readyState !== WebSocket.OPEN) return;
+          if (awaitingPong) {
+            ws.close();
+            return;
           }
+          awaitingPong = true;
+          ws.send("ping");
         }, 25000);
       };
 
       ws.onmessage = (evt) => {
         if (disposed) return;
+        awaitingPong = false;
         try {
           const parsed = JSON.parse(String(evt.data)) as RuntimeEvent;
           if (parsed.event_type !== "pong") {
@@ -320,7 +339,7 @@ export function sessionApi(http: Transport) {
   return {
     forkSession, previewRewind, rewindSession, getSkills, listSessions, createSession, updateSession, launchRun, getAgentRun, getAgentInbox, streamRunEvents,
     streamCodingAgent, listAgentRuns, uploadComposerAttachment, deleteComposerAttachment,
-    composerAttachmentUrl, fetchComposerAttachmentBlobUrl, steerTurn, steerCodex: steerTurn,
+    composerAttachmentUrl, fetchComposerAttachmentBlobUrl, steerTurn,
     cancelAgentRun, approveAgentTool,
     listQueuedTurns, reorderQueuedTurns, enqueueTurn, editQueuedTurn, deleteQueuedTurn, sendQueuedTurnNow,
     answerAgentQuestion, connectEvents,

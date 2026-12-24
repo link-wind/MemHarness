@@ -1,5 +1,6 @@
 import { FileCode2, Folder, GitBranch, RefreshCw } from "lucide-react";
 import { useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import type { RepoEntry } from "../../api/types";
 import { Button, Disclosure, IconButton, SegmentedControl, cn } from "../../components/ui";
 import { useRepoStore } from "../../stores/useRepoStore";
@@ -74,9 +75,14 @@ function FileTree({ dir, prefix = "" }: { dir: Directory; prefix?: string }) {
 }
 
 export function RepoSidebar() {
-  const { files, git, mode, path, refresh, openDiff, openFile } = useRepoStore();
+  const { files, git, mode, path, refresh, openDiff, openFile, checkouts, checkoutId, selectCheckout } = useRepoStore(
+    useShallow((s) => ({
+      files: s.files, git: s.git, mode: s.mode, path: s.path,
+      refresh: s.refresh, openDiff: s.openDiff, openFile: s.openFile,
+      checkouts: s.checkouts, checkoutId: s.checkoutId, selectCheckout: s.selectCheckout,
+    })),
+  );
   const zh = useWorkspaceStore((s) => s.locale === "zh");
-  const { checkouts, checkoutId, selectCheckout } = useRepoStore();
   const tree = useMemo(() => buildTree(files), [files]);
   const tabs = [
     { value: "files", label: zh ? "文件" : "Files" },
@@ -114,7 +120,7 @@ export function RepoSidebar() {
       <div className="min-h-0 flex-1 overflow-auto p-2">
         {git?.is_git_repo && (!!checkouts.length || checkoutId) && (
           <section className="mb-2 space-y-1 border-b border-border-subtle pb-2">
-            <h2 className="px-2 py-1 text-xs font-medium text-ink-muted">Worktrees</h2>
+            <h2 className="px-2 py-1 text-xs font-medium text-ink-muted">{zh ? "工作树" : "Worktrees"}</h2>
             <Button
               size="xs"
               variant="ghost"

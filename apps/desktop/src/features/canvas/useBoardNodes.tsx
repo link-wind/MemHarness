@@ -17,6 +17,8 @@ export function useBoardNodes(model: NonNullable<ReturnType<typeof useBoardViewp
     hiddenCountsByNodeId, approvalTargetIds, setBaseNodes, capsuleDimensions, multiSelectedIds,
     autoPosCacheRef, lastAutoLaidOutSigRef, topologySig, handleDropFileOnNode,
   } = model;
+  const highlightExtensionPoints = useCanvasStore((s) => s.highlightExtensionPoints);
+  const dimPlannedNodes = useCanvasStore((s) => s.dimPlannedNodes);
   useEffect(() => {
     if (!detail) {
       setBaseNodes([]);
@@ -177,12 +179,12 @@ export function useBoardNodes(model: NonNullable<ReturnType<typeof useBoardViewp
             isPinnedToContext: Boolean(vs?.pinned_to_context),
             replayMode: isReplay,
             replayDiffStatus,
-            highlightExtensionPoints: true,
-            dimPlannedNodes: true,
+            highlightExtensionPoints,
+            dimPlannedNodes,
             hiddenEvidenceCount: hiddenCounts?.evidence ?? 0,
             hiddenCaveatCount: hiddenCounts?.caveat ?? 0,
             locale,
-            resolveArtifactUrl: client ? (uri) => client.artifactRawUrl(uri) : undefined,
+            resolveArtifactUrl: client ? (uri) => uri : undefined,
             onExpandCapsule: projecting ? undefined : (cid) => void expandCapsule(cid),
             onOpenSourceRef: (ref) => void resolveSourceRef(ref),
             onInspectNode: (nid) => {
@@ -200,14 +202,7 @@ export function useBoardNodes(model: NonNullable<ReturnType<typeof useBoardViewp
             onArchiveNode: readOnly
               ? undefined
               : (nid) => {
-                  void archiveNode(nid).then((ok) => {
-                    if (ok) {
-                      pushToast(
-                        locale === "zh" ? "已归档节点（⌘Z 可撤销）" : "Node archived (⌘Z to undo)",
-                        "info"
-                      );
-                    }
-                  });
+                  void archiveNode(nid);
                 },
             onDropFileOnNode: readOnly ? undefined : (nid, file) => void handleDropFileOnNode(nid, file),
           },
@@ -269,6 +264,8 @@ export function useBoardNodes(model: NonNullable<ReturnType<typeof useBoardViewp
     setRightSidebarOpen,
     handleDropFileOnNode,
     saveViewStates,
+    highlightExtensionPoints,
+    dimPlannedNodes,
   ]);
 
   return model;

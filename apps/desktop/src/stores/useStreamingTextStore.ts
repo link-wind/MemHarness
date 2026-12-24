@@ -29,16 +29,23 @@ export const useStreamingTextStore = create<Streaming>((set, get) => ({
   ...empty(),
   appendDelta(id, content, reasoning) {
     const s = get();
-    const text = (s.textByRun[id] ?? "") + content;
-    const thought = s.reasoningByRun[id] ?? "";
+    const prevText = s.textByRun[id] ?? "";
+    const prevThought = s.reasoningByRun[id] ?? "";
+    const nextThought = reasoning && prevThought.length < 32768 ? (prevThought + reasoning).slice(0, 32768) : prevThought;
+    const thoughtChanged = nextThought !== prevThought;
+    const phaseChanged = Boolean((content || reasoning) && id in s.phaseByRun);
+    const hasTimingStart = Boolean(reasoning && !prevThought);
+    const hasTimingEnd = Boolean(content && s.timingByRun[id]?.start != null);
+    if (!content && !thoughtChanged && !phaseChanged && !hasTimingStart && !hasTimingEnd) return;
+    const text = prevText + content;
     let timing = s.timingByRun[id];
-    if (reasoning && !thought) timing = { start: Date.now() };
-    if (content && timing?.start != null) timing = { duration: Date.now() - timing.start };
+    if (hasTimingStart) timing = { start: Date.now() };
+    if (hasTimingEnd && timing?.start != null) timing = { duration: Date.now() - timing.start };
     set({
       textByRun: content ? { ...s.textByRun, [id]: text.slice(-128_000) } : s.textByRun,
-      reasoningByRun: reasoning ? { ...s.reasoningByRun, [id]: (thought + reasoning).slice(0, 32768) } : s.reasoningByRun,
+      reasoningByRun: thoughtChanged ? { ...s.reasoningByRun, [id]: nextThought } : s.reasoningByRun,
       timingByRun: timing && timing !== s.timingByRun[id] ? { ...s.timingByRun, [id]: timing } : s.timingByRun,
-      phaseByRun: content || reasoning ? omit(s.phaseByRun, id) : s.phaseByRun,
+      phaseByRun: phaseChanged ? omit(s.phaseByRun, id) : s.phaseByRun,
       gapByRun: text.length > 128_000 ? { ...s.gapByRun, [id]: true } : s.gapByRun,
     });
   },
@@ -48,6 +55,7 @@ export const useStreamingTextStore = create<Streaming>((set, get) => ({
       reasoningByRun: { ...s.reasoningByRun, [id]: reasoning.slice(0, 32768) },
       timingByRun: { ...s.timingByRun, [id]: timing },
       phaseByRun: omit(s.phaseByRun, id),
+      gapByRun: omit(s.gapByRun, id),
     }));
   },
   setPhase(id, phase) {

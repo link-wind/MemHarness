@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "../../../components/ui";
-import { useWorkspaceStore } from "../../../stores/useWorkspaceStore";
 import { reportError } from "../../agents/dispatch";
+import { useAuthenticatedAttachmentUrl } from "./useAuthenticatedAttachmentUrl";
 import type { ComposerAttachmentItem } from "./useComposerMediaStore";
 
 type Point = { x: number; y: number };
@@ -48,24 +48,13 @@ function point(e: PointerEvent<HTMLCanvasElement>) {
 export function ImageAnnotator({ item, canvasId, zh, save }: {
   item: ComposerAttachmentItem; canvasId: string; zh: boolean; save: (file: File) => void;
 }) {
-  const client = useWorkspaceStore(s => s.client);
-  const [url, setUrl] = useState(item.localPreviewUrl);
+  const url = useAuthenticatedAttachmentUrl(canvasId, item, true, reportError);
   const [annotate, toggle] = useState(false);
   const [marks, setMarks] = useState<Mark[]>([]);
   const [drag, setDrag] = useState<Mark>();
   const [busy, setBusy] = useState(false);
   const image = useRef<HTMLImageElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    if (item.localPreviewUrl || !client?.fetchComposerAttachmentBlobUrl) return;
-    let disposed = false;
-    let blob: string;
-    void client.fetchComposerAttachmentBlobUrl(canvasId, item.id).then(src => {
-      if (disposed) URL.revokeObjectURL(src);
-      else setUrl(blob = src);
-    }).catch(reportError);
-    return () => { disposed = true; if (blob) URL.revokeObjectURL(blob); };
-  }, [canvasId, client, item]);
   useEffect(() => {
     if (annotate && canvas.current && image.current)
       draw(canvas.current, image.current, drag ? [...marks, drag] : marks);
@@ -98,7 +87,7 @@ export function ImageAnnotator({ item, canvasId, zh, save }: {
         </Button>
       </>}
     </div>
-    <img ref={image} hidden={annotate} src={url || client?.composerAttachmentUrl?.(canvasId, item.id)}
+    <img ref={image} hidden={annotate} src={url}
       alt={item.name} className="max-h-[60vh] max-w-full rounded-md object-contain"
       onLoad={() => { if (canvas.current && image.current) draw(canvas.current, image.current, marks); }} />
     {annotate && <canvas ref={canvas} aria-label={zh ? "点击编号，拖动画框" : "Click to number, drag to box"}

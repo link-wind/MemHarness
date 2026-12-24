@@ -7,6 +7,7 @@ import { openExternalUrl, openProjectPdf } from "../../platform/bridge";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useInspectorStore } from "../../stores/useInspectorStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import { ArtifactImage } from "./ArtifactImage";
 import { SafeHtmlFrame } from "./SafeHtmlFrame";
 
 type AssetPreview = { title: string; text: string } | { title: string; uri: string; type: "image" | "html" };
@@ -235,7 +236,7 @@ export function CorpusProvenanceTab() {
         {preview && client && ("text" in preview ? (
           <pre className="m-0 overflow-auto whitespace-pre-wrap break-words p-4 text-xs text-ink-primary">{preview.text}</pre>
         ) : preview.type === "image" ? (
-          <img src={client.artifactRawUrl(preview.uri)} alt={preview.title} className="max-h-[65vh] w-full object-contain" />
+          <ArtifactImage uri={preview.uri} alt={preview.title} className="max-h-[65vh] w-full object-contain" />
         ) : (
           <SafeHtmlFrame client={client} uri={preview.uri} title={preview.title} className="h-[60vh] w-full" />
         ))}

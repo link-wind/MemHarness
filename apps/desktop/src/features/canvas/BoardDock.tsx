@@ -1,4 +1,6 @@
 import type { NodeProgress } from "../../api/types";
+import { useCanvasStore } from "../../stores/useCanvasStore";
+import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { CanvasBatchToolbar } from "./CanvasBatchToolbar";
 import { CanvasBottomDock } from "./CanvasBottomDock";
 import { ExpandCapsuleDrawer } from "./ExpandCapsuleDrawer";
@@ -75,14 +77,23 @@ export function BoardDock(model: NonNullable<ReturnType<typeof boardContextMenu>
             pushToast(locale === "zh" ? "已更新所选节点进度" : "Updated progress for selected nodes", "success");
           }}
           onBatchArchive={async () => {
+            let count = 0;
             for (const nid of multiSelectedIds) {
-              await archiveNode(nid);
+              if (await archiveNode(nid, { silent: true, skipRefresh: true })) count += 1;
             }
             clearMultiSelection();
-            pushToast(
-              locale === "zh" ? "已归档所选节点（⌘Z 可撤销）" : "Archived selected nodes (⌘Z to undo)",
-              "info"
-            );
+            if (count > 0) {
+              void Promise.all([
+                useWorkspaceStore.getState().refreshWorkspaceLists(),
+                useCanvasStore.getState().refreshLint(),
+              ]);
+              pushToast(
+                locale === "zh"
+                  ? `已归档 ${count} 个节点（⌘Z 可撤销）`
+                  : `Archived ${count} node${count > 1 ? "s" : ""} (⌘Z to undo)`,
+                "info"
+              );
+            }
           }}
           onClearSelection={() => {
             clearMultiSelection();

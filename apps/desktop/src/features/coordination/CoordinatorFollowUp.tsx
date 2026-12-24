@@ -2,6 +2,7 @@ import { suggestion } from "./suggestion";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ChevronDown } from "lucide-react";
 import { ApiError } from "../../api/client";
+import { SelectMenu } from "../../components/ui";
 import type {
   CoordinatorBrief, FollowUpItem, ReviewPreview,
 } from "../../api/types";
@@ -88,10 +89,21 @@ function ReviewControls({ taskId, brief, zh, defaultAgent, onRefresh }: Props) {
   return <details className="coord-review-controls" ref={disclosure}>
     <summary><ChevronDown size={13} aria-hidden />{t("Agent 复盘", "Agent review")}</summary>
     <div className="coord-row-actions">
-      <select className="coord-select" aria-label={t("复盘工具", "Review agent")} value={agent} disabled={!!busy}
-        onChange={e => { selectAgent(e.target.value as keyof typeof agents); setPreview(undefined); setError(""); }}>
-        <option value="codex">Codex</option><option value="claude">Claude Code</option>
-      </select>
+      <SelectMenu
+        ariaLabel={t("复盘工具", "Review agent")}
+        size="xs"
+        disabled={!!busy}
+        value={agent}
+        onSelect={(next) => {
+          selectAgent(next);
+          setPreview(undefined);
+          setError("");
+        }}
+        options={[
+          { value: "codex" as const, label: "Codex" },
+          { value: "claude" as const, label: "Claude Code" },
+        ]}
+      />
       {prior ? <span>{t("当前进度已有复盘。", "This progress has been reviewed.")}</span> :
         !ready && <button className="coord-btn" type="button" disabled={!!busy} onClick={() => void run(false)}>
           {busy === "preview" ? t("正在准备…", "Preparing…") : t("预览复盘资料", "Preview review data")}

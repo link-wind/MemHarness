@@ -44,6 +44,11 @@ export function useWorkspaceRuntime() {
         hydrateCatalog(client);
         void useWorkspaceStore.getState().refreshWorkspaceLists().catch(() => {});
         void refreshActiveCanvas().catch(() => {});
+        const { activePage, deskTool } = useWorkspaceStore.getState();
+        const repoState = useRepoStore.getState();
+        if ((deskTool ?? activePage) === "files" || repoState.git !== null || repoState.files.length > 0) {
+          void repoState.refresh();
+        }
         if (id) void threads.loadHistory(id).catch(() => {});
         for (const sid of Object.keys(threads.queueBySession))
           void threads.refreshQueue(sid).catch(() => {});

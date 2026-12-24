@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { NodeModel, PendingApprovalItem } from "../../api/types";
 import { TRANSLATIONS, type Locale } from "../../i18n/translations";
+import { hasOpenModalOrMenu, isImeComposing } from "../../components/ui";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useInspectorStore } from "../../stores/useInspectorStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
@@ -10,7 +11,7 @@ import {
 } from "../canvas/approvalPreview";
 
 interface ApprovalReviewCardProps {
-  page?: "canvas" | "agents";
+  page?: "canvas" | "agents" | "bots";
   pending: PendingApprovalItem;
   nodes: NodeModel[];
   locale: Locale;
@@ -113,7 +114,10 @@ export function useApprovalReview({
   useEffect(() => {
     if (driverApproval) return;
     const onKey = (e: KeyboardEvent) => {
-      if (useWorkspaceStore.getState().activePage !== page) return;
+      const activePage = useWorkspaceStore.getState().activePage;
+      const matchesPage = page === "canvas" ? activePage === "canvas" : activePage === "agents" || activePage === "bots";
+      if (!matchesPage) return;
+      if (isImeComposing(e) || hasOpenModalOrMenu()) return;
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !rejectOpen && !submitting) {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (e.defaultPrevented || (e.target as HTMLElement)?.closest?.("[contenteditable=true]") || tag === "TEXTAREA" || tag === "INPUT") return;

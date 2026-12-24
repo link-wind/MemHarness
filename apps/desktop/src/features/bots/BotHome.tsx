@@ -9,6 +9,7 @@ import { isMacTauri } from "../../platform/bridge";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useAttentionSync } from "../../stores/useAttentionStore";
 import { useModalStore } from "../../stores/useModalStore";
+import { useShallow } from "zustand/react/shallow";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { CanvasOverlayHost } from "./CanvasOverlayHost";
 import { CanvasDetails } from "./CanvasPanels";
@@ -24,7 +25,9 @@ import { useDeskNavigation } from "./useDeskNavigation";
 import { WorkspaceRail } from "./WorkspaceRail";
 
 export function BotHome({ conversationCanvas }: { conversationCanvas?: string | null }) {
-  const { workspace, locale, setActivePage } = useWorkspaceStore();
+  const { workspace, locale, setActivePage } = useWorkspaceStore(
+    useShallow((s) => ({ workspace: s.workspace, locale: s.locale, setActivePage: s.setActivePage })),
+  );
   const cid = useCanvasStore((s) => conversationCanvas ?? s.activeCanvasId);
   const zh = locale === "zh";
   if (workspace && cid) return <Workspace cid={cid} dir={workspace.workspace_dir} />;
@@ -52,7 +55,9 @@ export function BotHome({ conversationCanvas }: { conversationCanvas?: string | 
 type Request = ReturnType<typeof useBotHome>["request"];
 function Workspace({ cid, dir }: { cid: string; dir: string }) {
   const { view, request, error } = useBotHome(cid, dir);
-  const { locale, setActivePage } = useWorkspaceStore();
+  const { locale, setActivePage } = useWorkspaceStore(
+    useShallow((s) => ({ locale: s.locale, setActivePage: s.setActivePage })),
+  );
   if (!view)
     return (
       <div className="desk desk-empty" data-tauri-drag-region="">

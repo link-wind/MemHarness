@@ -7,9 +7,11 @@ export interface ResizeHandleProps {
   value: number;
   min: number;
   max: number;
-  /** Direction in which increasing clientX grows the panel (+1 for left sidebar, -1 for right panel). */
+  /** Direction in which increasing clientX (or clientY when vertical) grows the panel. */
   direction: 1 | -1;
-  onResize: (nextWidth: number) => void;
+  /** "horizontal" (default) splits side-by-side panes along X; "vertical" splits stacked panes along Y. */
+  orientation?: "horizontal" | "vertical";
+  onResize: (nextSize: number) => void;
   onReset: () => void;
 }
 
@@ -19,18 +21,20 @@ export function ResizeHandle({
   min,
   max,
   direction,
+  orientation = "horizontal",
   onResize,
   onReset,
 }: ResizeHandleProps) {
+  const vertical = orientation === "vertical";
   const [dragging, setDragging] = useState(false);
-  const dragOrigin = useRef<{ startX: number; startWidth: number } | null>(null);
+  const dragOrigin = useRef<{ startPos: number; startSize: number } | null>(null);
 
   const clamp = (w: number) => Math.max(min, Math.min(max, Math.round(w)));
 
   return (
     <div
       role="separator"
-      aria-orientation="vertical"
+      aria-orientation={vertical ? "horizontal" : "vertical"}
       aria-label={ariaLabel}
       aria-valuenow={value}
       aria-valuemin={min}
@@ -45,13 +49,14 @@ export function ResizeHandle({
         if (e.button !== 0) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        dragOrigin.current = { startX: e.clientX, startWidth: value };
+        dragOrigin.current = { startPos: vertical ? e.clientY : e.clientX, startSize: value };
         setDragging(true);
       }}
       onPointerMove={(e) => {
         if (!dragOrigin.current) return;
-        const delta = (e.clientX - dragOrigin.current.startX) * direction;
-        onResize(clamp(dragOrigin.current.startWidth + delta));
+        const pos = vertical ? e.clientY : e.clientX;
+        const delta = (pos - dragOrigin.current.startPos) * direction;
+        onResize(clamp(dragOrigin.current.startSize + delta));
       }}
       onPointerUp={(e) => {
         if (!dragOrigin.current) return;
@@ -65,10 +70,12 @@ export function ResizeHandle({
       }}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 48 : 16;
-        if (e.key === "ArrowRight") {
+        const incKey = vertical ? "ArrowDown" : "ArrowRight";
+        const decKey = vertical ? "ArrowUp" : "ArrowLeft";
+        if (e.key === incKey) {
           e.preventDefault();
           onResize(clamp(value + step * direction));
-        } else if (e.key === "ArrowLeft") {
+        } else if (e.key === decKey) {
           e.preventDefault();
           onResize(clamp(value - step * direction));
         } else if (e.key === "Home") {
@@ -83,11 +90,16 @@ export function ResizeHandle({
         }
       }}
       className={cn(
-        "group relative z-20 -mx-1 w-2 shrink-0 cursor-col-resize select-none focus-visible:outline-none",
-        "after:pointer-events-none after:absolute after:inset-y-0 after:left-1/2 after:-translate-x-1/2 after:transition-[width,background-color] after:duration-150",
+        vertical
+          ? "group relative z-20 -my-1 h-2 shrink-0 cursor-row-resize select-none focus-visible:outline-none after:pointer-events-none after:absolute after:inset-x-0 after:top-1/2 after:-translate-y-1/2 after:transition-[height,background-color] after:duration-150"
+          : "group relative z-20 -mx-1 w-2 shrink-0 cursor-col-resize select-none focus-visible:outline-none after:pointer-events-none after:absolute after:inset-y-0 after:left-1/2 after:-translate-x-1/2 after:transition-[width,background-color] after:duration-150",
         dragging
-          ? "after:w-[2.5px] after:bg-accent-link"
-          : "after:w-px after:bg-transparent hover:after:w-[2px] hover:after:bg-accent-link/70 focus-visible:after:w-[2.5px] focus-visible:after:bg-accent-link"
+          ? vertical
+            ? "after:h-[2.5px] after:bg-accent-link"
+            : "after:w-[2.5px] after:bg-accent-link"
+          : vertical
+            ? "after:h-px after:bg-transparent hover:after:h-[2px] hover:after:bg-accent-link/70 focus-visible:after:h-[2.5px] focus-visible:after:bg-accent-link"
+            : "after:w-px after:bg-transparent hover:after:w-[2px] hover:after:bg-accent-link/70 focus-visible:after:w-[2.5px] focus-visible:after:bg-accent-link"
       )}
     />
   );

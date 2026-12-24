@@ -5,7 +5,7 @@ import type { AgentSession, CodingAgentInfo, RepoStatusResponse } from "../../ap
 import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { useModalStore } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { useCatalogStore } from "../chat/composer/useCatalogCache";
+import { useCatalogStore } from "../../stores/useCatalogStore";
 import { useComposerMediaStore } from "../chat/composer/useComposerMediaStore";
 import { ThreadComposer } from "./ThreadComposer";
 

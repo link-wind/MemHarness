@@ -4,6 +4,7 @@ import type { ImportRepoRequest, InitFromRepoResponse } from "../../api/types";
 import { buildCanvasHierarchyTree } from "../../components/canvasHierarchy";
 import { Button, Dialog, Disclosure, Input, SelectMenu } from "../../components/ui";
 import { enterProject } from "../../stores/projectNavigation";
+import { SwitchCancelledError } from "../../runtime/switchGuard";
 import { findLocalWorkspace, isTauriRuntime, pickWorkspaceFolder } from "../../platform/bridge";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useInspectorStore } from "../../stores/useInspectorStore";
@@ -38,17 +39,23 @@ function ProjectForm({ advancedOpen, close, zh }: {
   const [writeGuides, setWriteGuides] = useState(false);
   const [prepareAnalysis, setPrepareAnalysis] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const blocked = !client || submitting;
   const t = (cn: string, en: string) => zh ? cn : en;
 
   const run = async (operation: () => Promise<void>) => {
     if (blocked) return;
+    setStatus("");
     setError("");
     setSubmitting(true);
     try {
       await operation();
     } catch (err) {
+      if (err instanceof SwitchCancelledError) {
+        setStatus(err.message);
+        return;
+      }
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setSubmitting(false);
@@ -179,7 +186,7 @@ function ProjectForm({ advancedOpen, close, zh }: {
       </Disclosure>
 
       <Disclosure
-        open={advancedOpen || undefined}
+        defaultOpen={advancedOpen}
         className="border-t border-border-subtle pt-3"
         summary={t("高级", "Advanced")}
         summaryClassName="rounded-sm text-xs font-medium text-ink-secondary"
@@ -230,6 +237,7 @@ function ProjectForm({ advancedOpen, close, zh }: {
         </fieldset>
       </Disclosure>
       {submitting && <p role="status" className="m-0 text-xs text-ink-secondary">{t("正在处理…", "Working…")}</p>}
+      {!submitting && status && <p role="status" className="m-0 text-xs text-ink-secondary">{status}</p>}
       {error && <p role="alert" className="m-0 break-words text-xs text-danger-ink">{error}</p>}
     </div>
   );

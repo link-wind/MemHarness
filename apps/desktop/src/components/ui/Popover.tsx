@@ -1,5 +1,5 @@
 import { Popover as BasePopover } from "@base-ui/react/popover";
-import type { ReactElement, ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { cn } from "./cn";
 
 export interface PopoverProps {
@@ -35,10 +35,13 @@ export function Popover({
   positionerClassName,
   className,
 }: PopoverProps) {
+  const [triggerEl, setTriggerEl] = useState<HTMLElement | null>(null);
+  const anchorEl = triggerEl ?? (typeof Element !== "undefined" && anchor instanceof Element ? anchor : null);
+  const portalContainer = anchorEl?.closest<HTMLElement>("dialog, [data-overlay-root]") ?? undefined;
   return (
     <BasePopover.Root open={open} onOpenChange={onOpenChange}>
-      {trigger && <BasePopover.Trigger render={trigger} />}
-      <BasePopover.Portal>
+      {trigger && <BasePopover.Trigger ref={setTriggerEl} render={trigger} />}
+      <BasePopover.Portal container={portalContainer}>
         <BasePopover.Positioner
           anchor={anchor}
           collisionPadding={collisionPadding}

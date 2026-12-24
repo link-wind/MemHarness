@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { FileStack, ListTree, Maximize2, Network, PanelRight, Search, X } from "lucide-react";
 import { CanvasUtilities } from "../../components/TopBar";
 import { LeftSidebar } from "../../components/LeftSidebar";
@@ -14,7 +15,13 @@ type Props = { zh: boolean };
 
 export function CanvasTools({ zh }: Props) {
   const { canvasDirectoryOpen, canvasInspectorOpen, toggleLeftSidebar, toggleRightSidebar,
-    memoryPanelOpen, setMemoryPanelOpen, setActivePage } = useWorkspaceStore();
+    memoryPanelOpen, setMemoryPanelOpen, setActivePage } = useWorkspaceStore(
+    useShallow((s) => ({
+      canvasDirectoryOpen: s.canvasDirectoryOpen, canvasInspectorOpen: s.canvasInspectorOpen,
+      toggleLeftSidebar: s.toggleLeftSidebar, toggleRightSidebar: s.toggleRightSidebar,
+      memoryPanelOpen: s.memoryPanelOpen, setMemoryPanelOpen: s.setMemoryPanelOpen, setActivePage: s.setActivePage,
+    })),
+  );
   const title = useCanvasStore(s => s.detail?.canvas.title);
   const full = zh ? "完整编辑器" : "Full editor";
   return <>
@@ -43,7 +50,12 @@ export function CanvasTools({ zh }: Props) {
 
 function Outline({ zh }: Props) {
   const [query, setQuery] = useState("");
-  const { detail, selectedNodeId, focusCanvasNode, replaySnapshot } = useCanvasStore();
+  const { detail, selectedNodeId, focusCanvasNode, replaySnapshot } = useCanvasStore(
+    useShallow((s) => ({
+      detail: s.detail, selectedNodeId: s.selectedNodeId,
+      focusCanvasNode: s.focusCanvasNode, replaySnapshot: s.replaySnapshot,
+    })),
+  );
   const nodes = detail?.nodes.filter(n => n.status === "active") ?? [];
   if (!nodes.length || replaySnapshot) return null;
   const matches = nodes.filter(n => (n.title + " " + memoryKind(n.kind, zh)).toLowerCase().includes(query.trim().toLowerCase()));
@@ -82,7 +94,9 @@ export function CanvasDirectory({ zh, children }: Props & { children: ReactNode 
 export function CanvasDetails({ zh }: Props) {
   const close = useWorkspaceStore(s => s.setRightSidebarOpen);
   const selected = useCanvasStore(s => s.selectedNodeId);
-  const { rightPanelMode, setRightPanelMode } = useInspectorStore();
+  const { rightPanelMode, setRightPanelMode } = useInspectorStore(
+    useShallow((s) => ({ rightPanelMode: s.rightPanelMode, setRightPanelMode: s.setRightPanelMode })),
+  );
   const modes = [["auto", zh ? "节点" : "Node"], ["agent", "Agent"], ["context", zh ? "上下文" : "Context"]] as const;
   return <div className="desk-resources desk-map-details">
     <div className="desk-bar">

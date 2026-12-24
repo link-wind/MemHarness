@@ -235,7 +235,8 @@ describe("TaskPlanWorkbench & TaskQuestionnaire", () => {
     expect(screen.getByLabelText<HTMLInputElement>("执行模型").value).toBe("");
     expect(screen.queryByLabelText("执行提供商")).toBeNull();
     expect((screen.getByRole("button", { name: /核对授权与模型范围/ }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("协调 Agent"), { target: { value: "claude" } });
+    fireEvent.click(screen.getByRole("button", { name: "协调 Agent" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Claude Code" }));
     expect(model.value).toBe("");
     expect(client.listModels).not.toHaveBeenCalled();
     expect(useWorkspaceStore.getState().preferredCodingAgent).toBe("codex");

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { Position } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
 

@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow";
 import { ProjectPicker } from "./ProjectPicker";
 import { useEntityEntry } from "../../stores/keyed";
 import { useAttentionStore } from "../../stores/useAttentionStore";
@@ -57,7 +58,12 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
     busy,
   } = desk;
   const { byBot, related, forBot, mine, count, ordered, matchesState } = desk.model;
-  const { setActivePage, wsConnected, repoStatus, toggleThemeQuick } = useWorkspaceStore();
+  const { setActivePage, wsConnected, repoStatus, toggleThemeQuick } = useWorkspaceStore(
+    useShallow((s) => ({
+      setActivePage: s.setActivePage, wsConnected: s.wsConnected,
+      repoStatus: s.repoStatus, toggleThemeQuick: s.toggleThemeQuick,
+    })),
+  );
   const { openWorkspaceModal, openSettingsModal } = useModalStore.getState();
   const [filter, setFilter] = useState(false);
   const [taskState, setTaskState] = useState("");

@@ -82,7 +82,6 @@ export class MemCanvasApiClient {
     return this.http.request<SalvageDismissal>(this.memoryPath(cid) + "/salvage/" + encodeURIComponent(hash) + "/dismiss", { method: "POST" });
   }
   listBotTemplates() { return this.http.request<BotTemplate[]>("/api/bot-templates"); }
-  listComposerSkills(canvasId: string) { return this.getSkills(canvasId); }
   get projectId() { return this.http.projectId; }
   private readonly http: Transport;
   constructor(private readonly connection: ServerConnection, projectId?: string) {

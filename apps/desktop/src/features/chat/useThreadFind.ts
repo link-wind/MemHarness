@@ -1,4 +1,4 @@
-import { createContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createContext, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 export const FindActive = createContext(false);
 
@@ -40,13 +40,24 @@ function scan(pane: HTMLElement, query: string) {
   return { hits, index: local ? hits.indexOf(local) : 0 };
 }
 
-function paint(name: string, hits: Range[]) {
+const findGroups = new Map<string, Range[]>();
+const currentGroups = new Map<string, Range[]>();
+
+function syncRegistry(name: string, groups: Map<string, Range[]>) {
   const registry = globalThis.CSS?.highlights;
   if (!registry || typeof Highlight === "undefined") return;
-  if (!hits.length) return registry.delete(name);
+  const all = [...groups.values()].flat();
+  if (!all.length) return registry.delete(name);
   const group = new Highlight();
-  for (const hit of hits) group.add(hit);
+  for (const hit of all) group.add(hit);
   registry.set(name, group);
+}
+
+function paint(name: string, scopeId: string, hits: Range[]) {
+  const groups = name === "thread-find-current" ? currentGroups : findGroups;
+  if (hits.length) groups.set(scopeId, hits);
+  else groups.delete(scopeId);
+  syncRegistry(name, groups);
 }
 
 function reveal(hit: Range, pane: HTMLElement) {
@@ -71,6 +82,7 @@ function reveal(hit: Range, pane: HTMLElement) {
 }
 
 export function useThreadFind(area: RefObject<HTMLElement | null>, id: string, follow: (value: boolean) => void) {
+  const scopeId = useId();
   const input = useRef<HTMLInputElement>(null);
   const prior = useRef<HTMLElement | null>(null);
   const [open, show] = useState(false);
@@ -114,7 +126,7 @@ export function useThreadFind(area: RefObject<HTMLElement | null>, id: string, f
     }
     const refresh = (initial: boolean) => {
       const results = scan(pane, query);
-      paint("thread-find", results.hits);
+      paint("thread-find", scopeId, results.hits);
       select(prev => {
         const old = prev.hits[prev.index];
         if (!initial && old) {
@@ -137,17 +149,17 @@ export function useThreadFind(area: RefObject<HTMLElement | null>, id: string, f
     return () => {
       observer.disconnect();
       clearTimeout(timer);
-      paint("thread-find", []);
+      paint("thread-find", scopeId, []);
     };
-  }, [area, query, open]);
+  }, [area, query, open, scopeId]);
 
   useLayoutEffect(() => {
     if (!current || !area.current || !open) return;
     follow(false);
-    paint("thread-find-current", [current]);
+    paint("thread-find-current", scopeId, [current]);
     const cancel = reveal(current, area.current);
-    return () => { cancel(); paint("thread-find-current", []); };
-  }, [current, area, open, follow]);
+    return () => { cancel(); paint("thread-find-current", scopeId, []); };
+  }, [current, area, open, follow, scopeId]);
 
   function step(delta: number) {
     select(prev => prev.hits.length ? {

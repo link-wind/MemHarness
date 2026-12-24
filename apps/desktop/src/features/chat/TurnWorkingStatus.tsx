@@ -105,21 +105,30 @@ export function TurnWorkingStatus({ runId, running, status, startedAt, finishedA
   const tools = allCalls.length > 0 && <ToolRunRow calls={allCalls} runId={runId}
     started={running && Number.isFinite(start) ? start : undefined}
     elapsed={running ? elapsed : null} status={running ? "running" : finalStatus} zh={zh} />;
-  if (tools && (running || finalStatus !== "completed")) return <>{thought}{tools}</>;
-  if (running && (thinking || run?.reasoningStart != null && !writing)) return thought;
+  if (tools && !running && finalStatus !== "completed") return <>{thought}{tools}</>;
+  if (running && (thinking || (run?.reasoningStart != null && !writing)) && !run?.disconnected) {
+    return <>{thought}{tools}</>;
+  }
   if (running) {
     const action = run?.disconnected
       ? zh ? "连接中断" : "Disconnected"
       : writing || run?.streamingText ? (zh ? "正在回复" : "Writing")
       : phases[phase ?? ""]?.[zh ? 0 : 1] ?? (zh ? "处理中" : "Working");
+    const showStatus = !tools || run?.disconnected || writing || !!run?.streamingText;
     return (
-      <>{thought}<div ref={pauseOffscreen} className="chat-line mc-working-status" role="status" data-status="running">
-        <i className="chat-dot motion-safe:animate-pulse" />
-        <span className={run?.disconnected ? undefined : "mc-shimmer"}>
-          {action}
-          {elapsed !== null && <> <span className="mc-elapsed" ref={elapsedRef(start)} /></>}
-        </span>
-      </div></>
+      <>
+        {thought}
+        {tools}
+        {showStatus && (
+          <div ref={pauseOffscreen} className="chat-line mc-working-status" role="status" data-status="running">
+            <i className="chat-dot motion-safe:animate-pulse" />
+            <span className={run?.disconnected ? undefined : "mc-shimmer"}>
+              {action}
+              {elapsed !== null && <> <span className="mc-elapsed" ref={elapsedRef(start)} /></>}
+            </span>
+          </div>
+        )}
+      </>
     );
   }
 

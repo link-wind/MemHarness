@@ -50,9 +50,9 @@ export function BotPersonaFields({ canvasId, zh, value, onChange, suggestName }:
   const client = useWorkspaceStore(s => s.client);
   const [skills, setSkills] = useState<ComposerSkill[]>([]);
   useEffect(() => {
-    if (!client?.listComposerSkills) return;
+    if (!client?.getSkills) return;
     let current = true;
-    void client.listComposerSkills(canvasId).then(rows => { if (current) setSkills(rows); })
+    void client.getSkills(canvasId).then(rows => { if (current) setSkills(rows); })
       .catch(() => { if (current) setSkills([]); });
     return () => { current = false; };
   }, [client, canvasId]);

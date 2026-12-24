@@ -2,7 +2,7 @@ import { useStreamingTextStore } from "../../stores/useStreamingTextStore";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, CheckCheck, CircleAlert, GitBranch, ListChecks, MessageSquare, Play, RotateCcw } from "lucide-react";
 import type { CoordinationEventRecord as Event, CoordinationPlanItem as Item, TaskSnapshot } from "../../api/types";
-import { isImeComposing } from "../../components/ui";
+import { isImeComposing, SelectMenu } from "../../components/ui";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { useSessionDraft } from "../../stores/useSessionDraft";
 import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
@@ -14,7 +14,9 @@ function TaskEvent({ event, snapshot, zh, open }: {
 }) {
   const kind = event.message_type;
   if (kind === "coordinator.review") {
-    const notes = event.payload.observations as {key: string; note: string}[];
+    const notes = Array.isArray(event.payload?.observations)
+      ? (event.payload.observations as { key: string; note: string }[])
+      : [];
     return <details className="coord-event coord-summary" data-event={event.event_id}>
       <summary>{zh ? "历史复盘" : "Previous review"} · {event.payload.coding_agent === "claude" ? "Claude Code" : "Codex"} · v{event.plan_revision} · {new Date(event.created_at).toLocaleString()}</summary>
       <p>{event.content}</p>
@@ -142,12 +144,23 @@ export function FeedbackComposer({ snapshot, zh, targetId, select, sent }: {
   }
   return <div className="coord-composer">
     <div className="coord-recipient">
-      <select aria-label={t("选择收件尝试", "Recipient attempt")} disabled={sending} value={targetId}
-        onChange={e => select(e.target.value)}>
-        <option value="">{t("选择反馈对象", "Choose recipient")}</option>
-        {targetId && !target && <option disabled value={targetId}>{t("该尝试已结束", "Attempt ended")}</option>}
-        {recipients.map(i => <option key={i.attempt_id} value={i.attempt_id}>{i.title || i.item_key} · #{i.attempt}</option>)}
-      </select>
+      <SelectMenu
+        ariaLabel={t("选择收件尝试", "Recipient attempt")}
+        size="xs"
+        disabled={sending}
+        value={targetId}
+        onSelect={select}
+        options={[
+          { value: "", label: t("选择反馈对象", "Choose recipient") },
+          ...(targetId && !target
+            ? [{ value: targetId, label: t("该尝试已结束", "Attempt ended"), disabled: true }]
+            : []),
+          ...recipients.map((i) => ({
+            value: i.attempt_id!,
+            label: `${i.title || i.item_key} · #${i.attempt}`,
+          })),
+        ]}
+      />
       {target?.checkout_id && <span title={target.checkout_id}><GitBranch size={12}/>{target.checkout_id.slice(0, 11)}</span>}
       <small role="status">{status?.attempt_id === targetId && !note ? deliveryLabel(status.delivery_status, zh) :
         item?.status === "running" ? t("仅记录，不会插入运行", "Saved only, no live input") :

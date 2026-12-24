@@ -88,7 +88,13 @@ function catalogSummary(entry: AgentModelCatalogEntry | undefined, t: Translate)
 
 export function AgentAccounts({ api, t, configure }: Props) {
   const [query, setQuery] = useState("");
-  const [auto, setAuto] = useState(() => localStorage.getItem(refreshKey) === "true");
+  const [auto, setAuto] = useState(() => {
+    try {
+      return localStorage.getItem(refreshKey) === "true";
+    } catch {
+      return false;
+    }
+  });
   const [refresh, setRefresh] = useState(0);
   const [providerIds, setProviderIds] = useState<AccountAgent[]>(fallbackProviders);
   const [accounts, setAccounts] = useState<Record<string, AgentAccount>>({});
@@ -184,7 +190,11 @@ export function AgentAccounts({ api, t, configure }: Props) {
           checked={auto}
           aria-label={t("自动刷新用量", "Refresh usage automatically")}
           onCheckedChange={(checked) => {
-            localStorage.setItem(refreshKey, String(checked));
+            try {
+              localStorage.setItem(refreshKey, String(checked));
+            } catch {
+              /* ignore storage errors */
+            }
             setAuto(checked);
           }}
         />

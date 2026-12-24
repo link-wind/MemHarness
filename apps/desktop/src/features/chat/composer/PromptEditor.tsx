@@ -2,7 +2,11 @@ import { closeHistory, history } from "@tiptap/pm/history";
 import { lastTypedAt, cachedEditors, rememberEditor } from "./draftTools";
 import { mountedView, suspiciousPaste, useEditorKeys } from "./editorKeys";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
+import Document from "@tiptap/extension-document";
+import HardBreak from "@tiptap/extension-hard-break";
+import Paragraph from "@tiptap/extension-paragraph";
+import Text from "@tiptap/extension-text";
+import { UndoRedo } from "@tiptap/extensions";
 import Placeholder from "@tiptap/extension-placeholder";
 import { CloudOff } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -65,6 +69,8 @@ export function PromptEditor(props: Props) {
     if (value && !editing && promptText(value.doc) === (saved?.text ?? prompt)) return value;
   });
   const [writer] = useState(() => draftWriter(slot, setFailed));
+  const lastEmittedRef = useRef<string | null>(null);
+  const selectionTimerRef = useRef<number | null>(null);
   const attachments = media(s => s.attachmentsBySession[sid] ?? EMPTY_ATTACHMENTS);
   const replyTarget = media(s => s.replyBySession[sid]);
   const refs = media(s => s.memoryRefsBySession[sid] ?? EMPTY_MEMORY_REFS);
@@ -78,6 +84,15 @@ export function PromptEditor(props: Props) {
       replyTarget: state.replyBySession[sid],
       attachments: state.attachmentsBySession[sid]?.filter(ready) ?? [], memoryRefs: state.memoryRefsBySession[sid] ?? [],
     });
+  }
+
+  function scheduleSelectionPersist(editor: Editor) {
+    if (editing || composing.current) return;
+    if (selectionTimerRef.current !== null) window.clearTimeout(selectionTimerRef.current);
+    selectionTimerRef.current = window.setTimeout(() => {
+      selectionTimerRef.current = null;
+      if (!editor.isDestroyed) persist(editor);
+    }, 250);
   }
 
   async function activate(pill: Pill) {
@@ -106,12 +121,11 @@ export function PromptEditor(props: Props) {
     enableInputRules: false,
     enablePasteRules: false,
     extensions: [
-      StarterKit.configure({
-        blockquote: false, bold: false, bulletList: false, code: false, codeBlock: false,
-        heading: false, horizontalRule: false, italic: false, listItem: false, orderedList: false,
-        strike: false, link: false, underline: false, listKeymap: false, trailingNode: false,
-        gapcursor: false, dropcursor: false,
-      }),
+      Document,
+      Paragraph,
+      Text,
+      HardBreak,
+      UndoRedo,
       Placeholder.configure({ placeholder: () => latest.current.placeholder }),
       ...editorPills(activate), composerMarkdown(() => composing.current),
     ],
@@ -172,11 +186,13 @@ export function PromptEditor(props: Props) {
     onUpdate({ editor, transaction }) {
       if (composing.current) return;
       if (!transaction.getMeta("mediaSync")) mediaChanged(sid, transaction.before, editor.state.doc);
-      threads.getState().setDraft(sid, promptText(editor.state.doc));
+      const nextText = promptText(editor.state.doc);
+      lastEmittedRef.current = nextText;
+      threads.getState().setDraft(sid, nextText);
       if (!transaction.getMeta("mediaSync")) { typed(); latest.current.onInput(editor); }
       persist(editor);
     },
-    onSelectionUpdate: ({ editor }) => persist(editor),
+    onSelectionUpdate: ({ editor }) => scheduleSelectionPersist(editor),
   }, [sid]);
   useEditorKeys(editor);
 
@@ -219,14 +235,31 @@ export function PromptEditor(props: Props) {
         rememberEditor(slot, editor.state.reconfigure({ plugins: [history()] }));
       field.current = null;
       setComposing(sid, false);
+      if (selectionTimerRef.current !== null) {
+        window.clearTimeout(selectionTimerRef.current);
+        selectionTimerRef.current = null;
+      }
       window.removeEventListener("pagehide", writer.flush);
       writer.flush();
     };
   }, [editor, field, saved, sid, writer]);
 
+  const mediaKeyRef = useRef({ attachments, refs, replyTarget, revision });
   useLayoutEffect(() => {
     if (!editor || composing.current) return;
+    const prevMedia = mediaKeyRef.current;
+    const mediaSame =
+      prevMedia.attachments === attachments &&
+      prevMedia.refs === refs &&
+      prevMedia.replyTarget === replyTarget &&
+      prevMedia.revision === revision;
+    mediaKeyRef.current = { attachments, refs, replyTarget, revision };
     const text = threads.getState().draftsBySession[sid] ?? "";
+    if (mediaSame && lastEmittedRef.current === text) {
+      lastEmittedRef.current = null;
+      return;
+    }
+    lastEmittedRef.current = null;
     const current = promptText(editor.state.doc);
     if (text !== current) {
       // External commands (history, quote, clear) must never parse HTML.

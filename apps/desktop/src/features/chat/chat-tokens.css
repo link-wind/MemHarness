@@ -276,9 +276,3 @@ button.chat-line:is(:hover,:focus-visible) { color: var(--chat-ink-strong); }
 .chat-secondary.mc-fold { display: block; margin: 4px 0 0 auto; }
 .mc-user-media { max-width: 80%; margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .mc-user-media img { max-height: 9rem; outline: 1px solid var(--chat-ink-chrome); outline-offset: -1px; }
-.desk-user.mc-queued-bubble {
-  margin-block: 10px; border: 1px dashed var(--chat-ink-chrome); background: transparent;
-}
-.mc-queued-bubble p { max-height: 4lh; overflow: auto; }
-.mc-queued-bubble > div { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--chat-ink-faint); }
-.mc-queued-bubble .chat-secondary { margin: 0 0 0 auto; }

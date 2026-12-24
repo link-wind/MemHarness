@@ -44,7 +44,7 @@
 .coord-body {
   flex: 1;
   overflow: auto;
-  padding: 16px var(--gutter) 24px;
+  padding: 16px var(--gutter, 24px) 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -295,7 +295,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 18px;
-  padding-inline: var(--gutter);
+  padding-inline: var(--gutter, 24px);
   border-bottom: var(--rule);
 }
 .coord-nav button {
@@ -365,7 +365,7 @@
 .coord-memory [data-candidate] :is(input,textarea,select) { min-width: 0; }
 
 /* The plan and the conversation use the same reading column as the main chat. */
-.coord-workbench .coord-head { padding: 9px var(--gutter); background: var(--color-surface); }
+.coord-workbench .coord-head { padding: 9px var(--gutter, 24px); background: var(--color-surface); }
 .coord-head h3 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .coord-head .coord-meta-row { gap: 3px 6px; }
 .coord-head .coord-btn { border-color: transparent; }
@@ -416,7 +416,7 @@
   gap: 3px 7px;
   min-height: 23px;
 }
-.coord-event-line button { background: var(--reference-bg); border-radius: 6px; color: var(--secondary); padding: 2px 6px; }
+.coord-event-line button { background: var(--reference-bg, var(--color-surface-subtle)); border-radius: 6px; color: var(--secondary); padding: 2px 6px; }
 .coord-event-line button:hover { color: var(--fg); text-decoration: underline; }
 .coord-event-line time { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; }
 .coord-event p, .coord-feedback p, .coord-progress p, .coord-result {
@@ -448,14 +448,14 @@
 .coord-trace-item .desk-question { padding: 0; margin-block: 6px 2px; }
 .coord-trace-actions { gap: 4px 6px; }
 .coord-files { display: flex; gap: 6px; flex-wrap: wrap; }
-.coord-files code { font-size: 12px; background: var(--reference-bg); padding: 2px 6px; border-radius: 4px; }
+.coord-files code { font-size: 12px; background: var(--reference-bg, var(--color-surface-subtle)); padding: 2px 6px; border-radius: 4px; }
 .coord-composer-host { flex: none; }
 .coord-composer {
-  margin: 2px var(--gutter) 14px;
+  margin: 2px var(--gutter, 24px) 14px;
 }
 .coord-recipient { flex-wrap: wrap; font-size: 12px; color: var(--muted); }
 .coord-recipient select {
-  max-width: min(70%, 245px); color: var(--fg); background: var(--reference-bg);
+  max-width: min(70%, 245px); color: var(--fg); background: var(--reference-bg, var(--color-surface-subtle));
   font: inherit; border: 0; border-radius: 6px; padding: 3px;
 }
 .coord-recipient small { margin-left: auto; font-size: 11px; }
@@ -521,7 +521,7 @@
   color: var(--fg);
   text-align: start;
   font-weight: 500;
-  background: var(--reference-bg);
+  background: var(--reference-bg, var(--color-surface-subtle));
   overflow-wrap: anywhere;
 }
 .coord-jump svg { display: inline; vertical-align: middle; margin-inline-start: 2px; }

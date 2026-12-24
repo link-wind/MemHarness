@@ -8,7 +8,7 @@ import {
   X,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { CanvasSnapshotDetail, CanvasSnapshotSummary } from "../../api/types";
 import {
@@ -37,6 +37,7 @@ interface CanvasTimelineBarProps {
     foldAll: () => void;
     unfoldAll: () => void;
   };
+  rightAction?: ReactNode;
   onSelectVersion: (version: number | null) => void;
   onCreateMilestone: (commitMsg: string) => Promise<boolean>;
   onToggleCleanMode: () => void;
@@ -51,6 +52,7 @@ export function CanvasTimelineBar({
   canFilterArchitecture = false,
   hasNodes,
   capsuleView,
+  rightAction,
   onSelectVersion,
   onCreateMilestone,
   onToggleCleanMode,
@@ -282,41 +284,44 @@ export function CanvasTimelineBar({
           </div>
         )}
 
-        {capsuleView && (
-          <div className="pointer-events-auto ml-auto rounded-md border border-border-default bg-surface p-0.5 shadow-xs">
-            <SegmentedControl
-              ariaLabel={t.capsuleView}
-              mode="radio"
-              size="xs"
-              value={capsuleView.unfolded === capsuleView.total ? "panorama" : projecting ? "partial" : "layered"}
-              onChange={(value) => value === "panorama" ? capsuleView.unfoldAll() : capsuleView.foldAll()}
-              options={[
-                { value: "layered", label: t.layered },
-                { value: "panorama", label: t.panorama },
-              ]}
-            />
-          </div>
-        )}
-        {/* Top-right floating view scope filter (shown ONLY when auxiliary evidence/reference nodes exist) */}
-        {(canFilterArchitecture || cleanArchitectureMode) && (
-          <div className={cn("pointer-events-auto rounded-md border border-border-default bg-surface p-0.5 shadow-xs", !capsuleView && "ml-auto")}>
-            <SegmentedControl
-              ariaLabel={locale === "zh" ? "视图范围" : "View scope"}
-              mode="radio"
-              size="xs"
-              value={cleanArchitectureMode ? "core" : "all"}
-              onChange={(next) => {
-                if ((next === "core") !== cleanArchitectureMode) {
-                  onToggleCleanMode();
-                }
-              }}
-              options={[
-                { value: "all", label: locale === "zh" ? "全部" : "All" },
-                { value: "core", label: locale === "zh" ? "仅架构" : "Core" },
-              ]}
-            />
-          </div>
-        )}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {capsuleView && (
+            <div className="pointer-events-auto rounded-md border border-border-default bg-surface p-0.5 shadow-xs">
+              <SegmentedControl
+                ariaLabel={t.capsuleView}
+                mode="radio"
+                size="xs"
+                value={capsuleView.unfolded === capsuleView.total ? "panorama" : projecting ? "partial" : "layered"}
+                onChange={(value) => value === "panorama" ? capsuleView.unfoldAll() : capsuleView.foldAll()}
+                options={[
+                  { value: "layered", label: t.layered },
+                  { value: "panorama", label: t.panorama },
+                ]}
+              />
+            </div>
+          )}
+          {/* Top-right floating view scope filter (shown ONLY when auxiliary evidence/reference nodes exist) */}
+          {(canFilterArchitecture || cleanArchitectureMode) && (
+            <div className="pointer-events-auto rounded-md border border-border-default bg-surface p-0.5 shadow-xs">
+              <SegmentedControl
+                ariaLabel={locale === "zh" ? "视图范围" : "View scope"}
+                mode="radio"
+                size="xs"
+                value={cleanArchitectureMode ? "core" : "all"}
+                onChange={(next) => {
+                  if ((next === "core") !== cleanArchitectureMode) {
+                    onToggleCleanMode();
+                  }
+                }}
+                options={[
+                  { value: "all", label: locale === "zh" ? "全部" : "All" },
+                  { value: "core", label: locale === "zh" ? "仅架构" : "Core" },
+                ]}
+              />
+            </div>
+          )}
+          {rightAction && <div className="pointer-events-auto">{rightAction}</div>}
+        </div>
       </div>
 
       {projecting && capsuleView && (

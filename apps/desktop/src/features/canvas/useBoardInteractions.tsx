@@ -43,7 +43,8 @@ export function useBoardInteractions(model: NonNullable<ReturnType<typeof useBoa
         }
         if (change.dragging !== false) continue;
         const start = dragStartPositions.current.get(change.id) ?? previous;
-        if (start) baseline.push({ node_id: change.id, ...start, pinned_by_user: false });
+        const pinned = Boolean(detail?.view_states.find((v) => v.node_id === change.id)?.pinned_by_user);
+        if (start) baseline.push({ node_id: change.id, ...start, pinned_by_user: pinned });
         dragStartPositions.current.delete(change.id);
         items.push({
           node_id: change.id,
@@ -54,7 +55,7 @@ export function useBoardInteractions(model: NonNullable<ReturnType<typeof useBoa
       }
       if (items.length) void saveViewStates(items, { baseline });
     },
-    [flowNodes, saveViewStates, projecting]
+    [detail, flowNodes, saveViewStates, projecting]
   );
 
   const handleConnect = useCallback(
@@ -113,10 +114,14 @@ export function useBoardInteractions(model: NonNullable<ReturnType<typeof useBoa
         void (async () => {
           let archivedCount = 0;
           for (const nid of targets) {
-            if (await archiveNode(nid)) archivedCount += 1;
+            if (await archiveNode(nid, { silent: true, skipRefresh: true })) archivedCount += 1;
           }
           clearMultiSelection();
           if (archivedCount > 0) {
+            void Promise.all([
+              useWorkspaceStore.getState().refreshWorkspaceLists(),
+              useCanvasStore.getState().refreshLint(),
+            ]);
             pushToast(
               locale === "zh"
                 ? `已归档 ${archivedCount} 个节点（⌘Z 可撤销）`
@@ -186,7 +191,10 @@ export function useBoardInteractions(model: NonNullable<ReturnType<typeof useBoa
         pinned_by_user: false,
       })),
       { baseline: flowNodes.map((node) => ({
-        node_id: node.id, x: node.position.x, y: node.position.y, pinned_by_user: false,
+        node_id: node.id,
+        x: node.position.x,
+        y: node.position.y,
+        pinned_by_user: Boolean(detail.view_states.find((v) => v.node_id === node.id)?.pinned_by_user),
       })) }
     );
     window.requestAnimationFrame(() => {

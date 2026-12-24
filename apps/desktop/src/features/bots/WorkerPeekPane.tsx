@@ -3,6 +3,7 @@ import { useSessions } from "../../stores/threadSelectors";
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import type { BotTask } from "../../api/types";
+import { SelectMenu } from "../../components/ui";
 import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { AgentsStage } from "../agents/AgentsStage";
 import { reportError } from "../agents/dispatch";
@@ -54,17 +55,16 @@ export function WorkerPeekPane({
       }}
     >
       <header>
-        <select
-          aria-label={zh ? "选择工作者" : "Choose worker"}
+        <SelectMenu
+          ariaLabel={zh ? "选择工作者" : "Choose worker"}
+          size="xs"
           value={sessionId}
-          onChange={(e) => select(e.target.value)}
-        >
-          {[...new Set(tasks.flatMap((t) => t.session_ids))].map((id) => (
-            <option key={id} value={id}>
-              {sessions[id]?.title || id}
-            </option>
-          ))}
-        </select>
+          onSelect={select}
+          options={[...new Set(tasks.flatMap((t) => t.session_ids))].map((id) => ({
+            value: id,
+            label: sessions[id]?.title || id,
+          }))}
+        />
         <button
           ref={button}
           className="chat-secondary"

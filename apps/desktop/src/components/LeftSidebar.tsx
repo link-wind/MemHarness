@@ -351,7 +351,7 @@ export function LeftSidebar({ embedded = false, outline }: { embedded?: boolean;
         footer={
           <>
             <Button
-              variant="secondary"
+              variant="ghost"
               disabled={deleting}
               onClick={() => setDeleteTarget(null)}
             >

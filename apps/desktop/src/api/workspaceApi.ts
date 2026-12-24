@@ -17,7 +17,7 @@ export function workspaceApi(http: Transport) {
       const info = await getWorkspace(controller.signal);
       http.projectId = info.project_id;
       if (info.project_id && info.canvas_count === 0) {
-        await switchProject(info.project_id);
+        await switchProject(info.project_id, controller.signal);
         return getWorkspace(controller.signal);
       }
       return info;
@@ -30,8 +30,8 @@ export function workspaceApi(http: Transport) {
   function registerProject(root_path: string): Promise<Project> {
     return http.request("/api/projects", { method: "POST", body: JSON.stringify({ root_path }) });
   }
-  function switchProject(id: string): Promise<Project> {
-    return http.request("/api/projects/" + encodeURIComponent(id) + "/switch", { method: "POST" });
+  function switchProject(id: string, signal?: AbortSignal): Promise<Project> {
+    return http.request("/api/projects/" + encodeURIComponent(id) + "/switch", { method: "POST", signal });
   }
   async function replaceWorkspace<T extends WorkspaceInfo>(path: string, init: RequestInit) {
     const info = await http.request<T>(path, init);

@@ -1,5 +1,6 @@
 import { Workflow } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import type { AgentSession, CompiledContextResponse, NodeModel } from "../../api/types";
 import { Button } from "../../components/ui";
 import type { ThreadRun } from "../../stores/useAgentThreadsStore";
@@ -26,7 +27,11 @@ export function ThreadContextDrawer({
   run?: ThreadRun;
   nodes: NodeModel[];
 }) {
-  const { client, locale, openRepoDiff, repoStatus } = useWorkspaceStore();
+  const { client, locale, openRepoDiff, repoStatus } = useWorkspaceStore(
+    useShallow((s) => ({
+      client: s.client, locale: s.locale, openRepoDiff: s.openRepoDiff, repoStatus: s.repoStatus,
+    })),
+  );
   const zh = locale === "zh";
   const [preview, setPreview] = useState<CompiledContextResponse>();
   const summary =

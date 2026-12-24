@@ -1,5 +1,5 @@
-import { Check, ChevronRight, Terminal } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ChevronRight, Terminal } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 
 import { downloadBlob, type MemCanvasApiClient } from "../../api/client";
 import type { CanvasMarkdownExport, CodingAgentId, CodingPreferences } from "../../api/types";
@@ -9,17 +9,16 @@ import {
   SelectMenu,
   SettingsGroup,
   SettingsRow,
-  Switch,
   Textarea,
-  type ThemePreference,
 } from "../../components/ui";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useModalStore } from "../../stores/useModalStore";
-import { useWorkspaceStore, type DefaultEntryPage } from "../../stores/useWorkspaceStore";
+import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 
 import { cliIds, cliNames } from "./cliNames";
 import { HostMcpSettingsCard } from "./HostMcpSettingsCard";
 import { loginCommands } from "../modelCatalog";
+import { useRegisterSettingsDirty } from "./useSettingsDirty";
 
 export type Translate = (zh: string, en: string) => string;
 type TabProps = { api: MemCanvasApiClient; t: Translate };
@@ -27,6 +26,19 @@ type TabProps = { api: MemCanvasApiClient; t: Translate };
 const hint = "text-xs leading-relaxed text-ink-secondary";
 
 export { cliIds, cliNames } from "./cliNames";
+export { GeneralPane } from "./GeneralPane";
+
+function normalizeCodingPrefs(draft: CodingPreferences): string {
+  const overrides = Object.entries(draft.cli_overrides ?? {})
+    .map(([k, v]) => [k, (v ?? "").trim()] as const)
+    .filter(([, v]) => v.length > 0)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify({
+    preferred_coding_agent: draft.preferred_coding_agent,
+    auto_sync_drift_after_code_run: draft.auto_sync_drift_after_code_run,
+    cli_overrides: Object.fromEntries(overrides),
+  });
+}
 
 function Field({ label, children, target }: { label: string; children: ReactNode; target?: string }) {
   return (
@@ -62,18 +74,26 @@ export function Feedback({ error, message }: { error?: string; message?: string 
 
 export function MemoryTab({ api, t }: TabProps) {
   const [content, setContent] = useState<string | null>(null);
+  const [initialContent, setInitialContent] = useState<string | null>(null);
   const [savedBytes, setSavedBytes] = useState<number | null>(null);
   const { busy, error, run } = useTask();
   const [loadError, setLoadError] = useState("");
+
   useEffect(() => {
     let active = true;
     void api.getWorkspaceMemory().then((result) => {
-      if (active) setContent(result.content);
+      if (active) {
+        setContent(result.content);
+        setInitialContent(result.content);
+      }
     }).catch((err: unknown) => {
       if (active) setLoadError(err instanceof Error ? err.message : String(err));
     });
     return () => { active = false; };
   }, [api]);
+
+  const isDirty = content !== null && initialContent !== null && content !== initialContent;
+  useRegisterSettingsDirty("memory", isDirty);
 
   return (
     <SettingsGroup
@@ -85,6 +105,7 @@ export function MemoryTab({ api, t }: TabProps) {
         e.preventDefault();
         if (content !== null) void run(async () => {
           const result = await api.updateWorkspaceMemory(content);
+          setInitialContent(content);
           setSavedBytes(result.bytes);
         });
       }}>
@@ -110,18 +131,29 @@ export function CodingTab({ api, t }: TabProps) {
   const probing = useWorkspaceStore((s) => s.discoveringCodingAgents);
   const refreshCodingAgents = useWorkspaceStore((s) => s.refreshCodingAgents);
   const [draft, setDraft] = useState<CodingPreferences | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
   const { busy, error, run } = useTask();
+
   useEffect(() => {
     let active = true;
     void api.getCodingPreferences().then((result) => {
-      if (active) setDraft(result);
+      if (active) {
+        setDraft(result);
+        setSavedSnapshot(normalizeCodingPrefs(result));
+      }
     }).catch((err: unknown) => {
       if (active) setLoadError(err instanceof Error ? err.message : String(err));
     });
     return () => { active = false; };
   }, [api]);
+
+  const isDirty = useMemo(
+    () => draft !== null && savedSnapshot !== null && normalizeCodingPrefs(draft) !== savedSnapshot,
+    [draft, savedSnapshot]
+  );
+  useRegisterSettingsDirty("coding", isDirty);
 
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -140,6 +172,7 @@ export function CodingTab({ api, t }: TabProps) {
       };
       if (!isCurrentWorkspace()) return;
       setDraft(saved);
+      setSavedSnapshot(normalizeCodingPrefs(saved));
       await refreshCodingAgents(true);
       if (!isCurrentWorkspace()) return;
       useWorkspaceStore.setState(({ workspace }) => ({
@@ -332,79 +365,4 @@ export function BackupTab({ t }: { t: Translate }) {
       </SettingsGroup>
     </>
   );
-}
-
-export function GeneralPane({ t }: { t: Translate }) {
-  const { themePreference, setThemePreference, locale, toggleLocale, defaultEntryPage, setDefaultEntryPage,
-    inspectOnSelect, toggleInspectOnSelect, showMiniMap, toggleMiniMap } = useWorkspaceStore();
-  const themes: Array<[ThemePreference, string]> = [
-    ["system", t("跟随系统", "System")], ["light", t("浅色", "Light")], ["dark", t("深色", "Dark")],
-  ];
-  return <>
-    <SettingsGroup title={t("外观主题", "Appearance")} data-setting="theme">
-      <div className="prefs-appearance">
-        <div className="prefs-themes mt-0">
-          {themes.map(([value, label]) => <button key={value} aria-pressed={themePreference === value}
-            onClick={() => setThemePreference(value)}>
-            <span className="prefs-preview" data-mode={value} aria-hidden>
-              {(value === "system" ? ["light", "dark"] : [value]).map(mode =>
-                <span className="prefs-sample" key={mode} data-palette={mode}>
-                  <span><i /><i /><i /></span>
-                  <span><i /><i /><i /></span>
-                  <span><i /><i /><i /></span>
-                </span>)}
-            </span>
-            <span>{label}{themePreference === value && <Check size={14} />}</span>
-          </button>)}
-        </div>
-      </div>
-    </SettingsGroup>
-    <SettingsGroup title={t("偏好与启动", "Preferences & startup")}>
-      <SettingsRow
-        data-setting="language"
-        label={t("界面语言", "Language")}
-        control={
-          <SelectMenu ariaLabel={t("界面语言", "Language")} value={locale} align="end"
-            onSelect={v => { if (v !== locale) toggleLocale(); }}
-            options={[{ value: "zh", label: "简体中文" }, { value: "en", label: "English" }]} />
-        }
-      />
-      <SettingsRow
-        data-setting="startup"
-        label={t("默认启动入口", "Default landing page")}
-        description={t("用于新项目。已有项目优先恢复上次页面，直接链接优先。", "For new projects. Existing projects restore the last page. Direct links take priority.")}
-        control={
-          <SelectMenu<DefaultEntryPage> ariaLabel={t("默认启动入口", "Default landing page")} align="end"
-            value={defaultEntryPage} onSelect={setDefaultEntryPage}
-            options={[{ value: "bots", label: t("Bot 主页", "Bot home") }, { value: "canvas", label: t("独立画布", "Standalone canvas") }]} />
-        }
-      />
-    </SettingsGroup>
-    <SettingsGroup title={t("画布交互", "Canvas behavior")}>
-      <SettingsRow
-        data-setting="inspect"
-        label={t("单击显示节点详情", "Inspect nodes on click")}
-        description={t("在 Bot 画布内选中节点时展开右栏。关闭后仍可双击编辑。", "Open the inspector when selecting a node in Bot Home. Double-click always works.")}
-        control={
-          <Switch
-            checked={inspectOnSelect}
-            aria-label={t("单击显示节点详情", "Inspect nodes on click")}
-            onCheckedChange={toggleInspectOnSelect}
-          />
-        }
-      />
-      <SettingsRow
-        data-setting="minimap"
-        label={t("画布小地图", "Canvas minimap")}
-        description={t("中栏宽度不足时自动隐藏。", "Hides when the center pane is too narrow.")}
-        control={
-          <Switch
-            checked={showMiniMap}
-            aria-label={t("画布小地图", "Canvas minimap")}
-            onCheckedChange={toggleMiniMap}
-          />
-        }
-      />
-    </SettingsGroup>
-  </>;
 }

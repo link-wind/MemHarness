@@ -10,10 +10,8 @@ import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { SettingsPage } from "./SettingsPage";
 
 vi.mock("../../platform/bridge", () => ({
-  getSecret: vi.fn(),
   getServerConnection: vi.fn(),
   isTauriRuntime: vi.fn(),
-  setSecret: vi.fn(),
 }));
 
 const workspace: WorkspaceInfo = { workspace_dir: "/project", name: "Project", canvas_count: 1, capsule_count: 0 };

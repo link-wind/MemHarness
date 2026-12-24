@@ -5,7 +5,7 @@ import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 interface ShortcutGroup {
   titleZh: string;
   titleEn: string;
-  items: Array<{ keys: string[]; zh: string; en: string }>;
+  items: Array<{ keys: string[]; keysEn?: string[]; zh: string; en: string }>;
 }
 
 const SHORTCUT_GROUPS: ShortcutGroup[] = [
@@ -28,7 +28,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     items: [
       { keys: ["N"], zh: "快速新建语义节点", en: "Quick Add Semantic Node" },
       { keys: ["L"], zh: "从选中节点发起连线", en: "Start Link Mode from Selected Node" },
-      { keys: ["Shift", "拖拽"], zh: "框选多个节点（可一键折叠胶囊）", en: "Marquee Multi-Select (Batch Pack)" },
+      { keys: ["Shift", "拖拽"], keysEn: ["Shift", "Drag"], zh: "框选多个节点（可一键折叠胶囊）", en: "Marquee Multi-Select (Batch Pack)" },
       { keys: ["⌫"], zh: "归档删除所选节点", en: "Archive Selected Node(s)" },
       { keys: ["⌘", "Z"], zh: "撤销画布变更", en: "Undo Canvas Edit" },
       { keys: ["⌘", "⇧", "Z"], zh: "重做画布变更", en: "Redo Canvas Edit" },
@@ -81,7 +81,7 @@ export function ShortcutList({ zh }: { zh: boolean }) {
                 >
                   <span>{zh ? item.zh : item.en}</span>
                   <span className="inline-flex shrink-0 items-center gap-1">
-                    {item.keys.map((keyLabel) => (
+                    {(zh ? item.keys : (item.keysEn ?? item.keys)).map((keyLabel) => (
                       <kbd
                         key={keyLabel}
                         className="inline-flex min-w-6 items-center justify-center rounded-sm border border-border-default bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-primary shadow-[0_1px_0_var(--color-border-default)]"

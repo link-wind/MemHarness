@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type DragEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Columns2, Rows2, Square, X } from "lucide-react";
 import { Button, IconButton, ResizeHandle } from "../../components/ui";
 
@@ -69,19 +69,44 @@ export function useWorktreeLayout(workspaceDir: string, checkoutId?: string) {
     loadWorktreeLayout(workspaceDir, checkoutId),
   );
 
+  const pendingSaveRef = useRef<{ timer: number; dir: string; cid?: string; state: WorktreeSplitState } | null>(null);
+
+  const flushSave = useCallback(() => {
+    const pending = pendingSaveRef.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingSaveRef.current = null;
+    saveWorktreeLayout(pending.dir, pending.cid, pending.state);
+  }, []);
+
   useEffect(() => {
+    flushSave();
     setLayout(loadWorktreeLayout(workspaceDir, checkoutId));
-  }, [workspaceDir, checkoutId]);
+  }, [workspaceDir, checkoutId, flushSave]);
+
+  useEffect(() => flushSave, [flushSave]);
+
+  const scheduleSave = useCallback(
+    (next: WorktreeSplitState) => {
+      if (pendingSaveRef.current) window.clearTimeout(pendingSaveRef.current.timer);
+      const timer = window.setTimeout(() => {
+        pendingSaveRef.current = null;
+        saveWorktreeLayout(workspaceDir, checkoutId, next);
+      }, 150);
+      pendingSaveRef.current = { timer, dir: workspaceDir, cid: checkoutId, state: next };
+    },
+    [workspaceDir, checkoutId],
+  );
 
   const update = useCallback(
     (fn: (prev: WorktreeSplitState) => WorktreeSplitState) => {
       setLayout((prev) => {
         const next = fn(prev);
-        saveWorktreeLayout(workspaceDir, checkoutId, next);
+        scheduleSave(next);
         return next;
       });
     },
-    [workspaceDir, checkoutId],
+    [scheduleSave],
   );
 
   const openTab = useCallback(
@@ -146,8 +171,9 @@ export function useWorktreeLayout(workspaceDir: string, checkoutId?: string) {
   }, [update]);
 
   const resize = useCallback(
-    (deltaRatio: number) => {
-      update((prev) => ({ ...prev, ratio: Math.max(0.2, Math.min(0.8, prev.ratio + deltaRatio)) }));
+    (nextRatio: number) => {
+      if (!Number.isFinite(nextRatio)) return;
+      update((prev) => ({ ...prev, ratio: Math.max(0.2, Math.min(0.8, nextRatio)) }));
     },
     [update],
   );
@@ -171,10 +197,31 @@ export function WorktreeSplitContainer({
   onCloseTab: (tabId: string) => void;
   onSplit: (direction: "row" | "column", tabId?: string) => void;
   onMerge: () => void;
-  onResize: (deltaRatio: number) => void;
+  onResize: (nextRatio: number) => void;
   renderTab: (tab: WorktreeTab | undefined, pane: "primary" | "secondary") => ReactNode;
 }) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const splitRef = useRef<HTMLDivElement>(null);
+  const sizeRef = useRef(0);
+  const [paneSize, setPaneSize] = useState(0);
+  const isColumn = layout.splitDirection === "column";
+  const measureSplit = useCallback(() => {
+    const el = splitRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const next = isColumn ? rect.height : rect.width;
+    sizeRef.current = next;
+    setPaneSize(next);
+  }, [isColumn]);
+  useEffect(() => {
+    const el = splitRef.current;
+    if (!el || layout.splitDirection === "none") return;
+    measureSplit();
+    if (typeof ResizeObserver === "undefined") return;
+    const obs = new ResizeObserver(measureSplit);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [layout.splitDirection, measureSplit]);
   const primary = layout.tabs.find((t) => t.id === layout.activePrimaryId)
     ?? layout.tabs.find(t => t.id !== layout.activeSecondaryId);
   const secondary = layout.tabs.find((t) => t.id === layout.activeSecondaryId);
@@ -258,9 +305,11 @@ export function WorktreeSplitContainer({
       )}
 
       <div
+        ref={splitRef}
+        onPointerDownCapture={layout.splitDirection !== "none" ? measureSplit : undefined}
         className={
           "relative flex min-h-0 flex-1 " +
-          (layout.splitDirection === "column" ? "flex-col" : "flex-row")
+          (isColumn ? "flex-col" : "flex-row")
         }
       >
         <div
@@ -274,22 +323,39 @@ export function WorktreeSplitContainer({
           {renderTab(primary, "primary")}
         </div>
 
-        {layout.splitDirection !== "none" && (
-          <>
-            <ResizeHandle
-              ariaLabel={zh ? "调整工作树分栏" : "Resize worktree split"}
-              value={Math.round(layout.ratio * 100)}
-              min={20}
-              max={80}
-              direction={1}
-              onResize={(nextPct) => onResize(nextPct / 100 - layout.ratio)}
-              onReset={() => onResize(0.5 - layout.ratio)}
-            />
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col border-l border-border-subtle">
-              {renderTab(secondary, "secondary")}
-            </div>
-          </>
-        )}
+        {layout.splitDirection !== "none" && (() => {
+          const measured = sizeRef.current || paneSize;
+          const usePx = measured > 0;
+          const minVal = usePx ? Math.round(measured * 0.2) : 20;
+          const maxVal = usePx ? Math.round(measured * 0.8) : 80;
+          const curVal = usePx ? Math.round(measured * layout.ratio) : Math.round(layout.ratio * 100);
+          return (
+            <>
+              <ResizeHandle
+                ariaLabel={zh ? "调整工作树分栏" : "Resize worktree split"}
+                orientation={isColumn ? "vertical" : "horizontal"}
+                value={curVal}
+                min={minVal}
+                max={maxVal}
+                direction={1}
+                onResize={(next) => {
+                  const activeSize = sizeRef.current || paneSize;
+                  const nextRatio = activeSize > 0 ? next / activeSize : next / 100;
+                  onResize(nextRatio);
+                }}
+                onReset={() => onResize(0.5)}
+              />
+              <div
+                className={
+                  "flex min-h-0 min-w-0 flex-1 flex-col border-border-subtle " +
+                  (isColumn ? "border-t" : "border-l")
+                }
+              >
+                {renderTab(secondary, "secondary")}
+              </div>
+            </>
+          );
+        })()}
 
         {draggingId && (
           <div className="pointer-events-auto absolute inset-0 flex justify-end bg-black/5">

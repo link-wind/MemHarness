@@ -1,6 +1,7 @@
 import { Code2, ExternalLink, GitBranch, Globe, Image as ImageIcon, Maximize2, RefreshCw, Trash2 } from "lucide-react";
 import { Badge, Button, cn } from "../../components/ui";
 import { isTauriRuntime, openExternalUrl, openProjectPdf } from "../../platform/bridge";
+import { ArtifactImage } from "./ArtifactImage";
 import { SafeHtmlFrame } from "./SafeHtmlFrame";
 import { type useNodeInspector } from "./useNodeInspector";
 
@@ -61,15 +62,15 @@ export function AttachmentList(model: NonNullable<ReturnType<typeof useNodeInspe
                   </div>
                 </div>
 
-                {att.type === "image" && rawUrl && (
+                {att.type === "image" && client && (
                   <button
                     type="button"
                     onClick={() => setLightboxAtt(att)}
                     className="block w-full overflow-hidden rounded-sm border border-border-subtle bg-surface cursor-pointer"
                   >
                     <div className="aspect-[16/10] w-full">
-                      <img
-                        src={rawUrl}
+                      <ArtifactImage
+                        uri={att.uri}
                         alt={att.title}
                         loading="lazy"
                         className="h-full w-full object-contain bg-surface"

@@ -1,45 +1,29 @@
-import { InspectorAnswer, InspectorReasoning } from "./InspectorOutput";
-import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowUp,
-  Check,
-  CheckCircle2,
-  ChevronRight,
-  Copy,
-  Eye,
-  History,
-  Loader2,
-  Lock,
-  Plus,
-  Shield,
-  Sparkles,
-  Square,
-  XCircle,
-  Zap,
-} from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import type { NodeModel } from "../../api/types";
-import { Button, cn, Disclosure, IconButton, isImeComposing, SegmentedControl, SelectMenu } from "../../components/ui";
+import { Button, cn } from "../../components/ui";
 import { TRANSLATIONS } from "../../i18n/translations";
 import { isCanvasReadOnly, useCanvasStore } from "../../stores/useCanvasStore";
-import {
-  codingRunOptions,
-  type AgentPermissionMode,
-  useInspectorStore,
-} from "../../stores/useInspectorStore";
+import { codingRunOptions, useInspectorStore } from "../../stores/useInspectorStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import { AgentRunComposer, getStarterActions } from "./AgentRunComposer";
 import {
-  AgentProcessView,
+  AgentAnswerActions,
+  AgentRunEmptyStatus,
+  AgentRunHistoryHeader,
+  AgentRunStepsDisclosure,
+  PriorTurnsDisclosure,
+} from "./AgentRunHistoryHeader";
+import {
   describeToolCall,
   extractCanvasChanges,
   type TraceStepView,
 } from "./AgentTraceList";
 import { ApprovalReviewCard } from "./ApprovalReviewCard";
 import { CodeModeControls } from "./CodeModeControls";
-import { ExecutionLocationMenu } from "../agents/ExecutionLocationMenu";
 import { CodingSummaryCard } from "./CodingSummaryCard";
+import { InspectorAnswer, InspectorReasoning } from "./InspectorOutput";
 import { QuestionOptionCard } from "./QuestionOptionCard";
 
 export function AgentRunTab() {
@@ -71,11 +55,6 @@ export function AgentRunTab() {
   const setCodingPermissionMode = useInspectorStore((s) => s.setCodingPermissionMode);
   const location = useInspectorStore((s) => s.executionLocation);
   const codingTransport = useInspectorStore((s) => s.codingTransport);
-  const codingOptions = codingRunOptions(
-    codingAgents.find((agent) => agent.id === selectedCodingAgent),
-    codingTransport,
-    codingPermissionMode,
-  );
   const streamingText = useInspectorStore((s) => s.streamingText);
   const streamingReasoning = useInspectorStore((s) => s.streamingReasoning);
   const liveSteps = useInspectorStore((s) => s.liveSteps);
@@ -96,13 +75,16 @@ export function AgentRunTab() {
   const respondApproval = useInspectorStore((s) => s.respondApproval);
   const answerQuestion = useInspectorStore((s) => s.answerQuestion);
 
+  const codingOptions = codingRunOptions(
+    codingAgents.find((agent) => agent.id === selectedCodingAgent),
+    codingTransport,
+    codingPermissionMode,
+  );
   const t = TRANSLATIONS[locale];
+  const zh = locale === "zh";
   const [promptExpanded, setPromptExpanded] = useState(false);
   const [copiedAnswer, setCopiedAnswer] = useState(false);
-  const [remoteApproval, setRemoteApproval] = useState<{
-    approvalId: string;
-    nodes: NodeModel[];
-  } | null>(null);
+  const [remoteApproval, setRemoteApproval] = useState<{ approvalId: string; nodes: NodeModel[] } | null>(null);
 
   const approvalCanvasId = runScope?.canvasId;
   const detailCanvasId = detail?.canvas.id;
@@ -122,120 +104,66 @@ export function AgentRunTab() {
     }
   }, [activeCanvasId, loadCanvasRuns]);
 
+  useEffect(() => { setPromptExpanded(false); }, [activeRunIndex, agentRunning]);
+
   const activeNodes = useMemo(
     () => (detail ? detail.nodes.filter((n) => n.status !== "archived") : []),
     [detail]
   );
+  const nodeTitleById = useMemo(() => new Map(activeNodes.map((n) => [n.id, n.title])), [activeNodes]);
+  const selectedNode = useMemo(() => activeNodes.find((n) => n.id === selectedNodeId) ?? null, [activeNodes, selectedNodeId]);
 
-  const nodeTitleById = useMemo(
-    () => new Map(activeNodes.map((n) => [n.id, n.title])),
-    [activeNodes]
-  );
-
-  const zh = locale === "zh";
   const isCode = agentRunning && runScope ? runScope.mode === "code" : gitBound && copilotMode === "code";
   const selectedRecord = !draftMode ? runHistory[activeRunIndex] : undefined;
   const savedCodingSummary = selectedRecord?.result.coding_summary ?? selectedRecord?.result.cost?.coding_summary;
   const recordMode = selectedRecord?.mode ?? (savedCodingSummary ? "code" : "architect");
   const activeRecord = recordMode === (isCode ? "code" : "architect") ? selectedRecord : undefined;
   const codingSummary = isCode && !draftMode ? liveCodingSummary ?? savedCodingSummary : null;
-  const summaryCard = codingSummary && (
-    <CodingSummaryCard key={activeRecord?.id ?? activeRunId} summary={codingSummary} status={activeRecord?.status} />
-  );
   const canRun = !agentRunning && Boolean(activeCanvasId && agentPrompt.trim()) &&
     codingAgents.some(agent => agent.id === selectedCodingAgent && agent.available &&
       (gitBound || ["codex", "claude"].includes(agent.id)) &&
       (isCode || agent.supported_permissions.includes("read-only")));
   const promptLabel = isCode ? (zh ? "编码任务" : "Coding task") : t.agentPlaceholder;
-  const selectedNode = useMemo(
-    () => activeNodes.find((n) => n.id === selectedNodeId) ?? null,
-    [activeNodes, selectedNodeId]
+
+  const displaySteps: TraceStepView[] = useMemo(
+    () => (agentRunning ? liveSteps : activeRecord?.result.traces ?? []),
+    [agentRunning, liveSteps, activeRecord]
   );
+  const canvasChanges = useMemo(() => extractCanvasChanges(displaySteps, activeNodes), [displaySteps, activeNodes]);
+  const starterActions = useMemo(() => getStarterActions(locale), [locale]);
 
-  useEffect(() => {
-    setPromptExpanded(false);
-  }, [activeRunIndex, agentRunning]);
+  const priorModeRuns = useMemo(() => {
+    const targetMode = isCode ? "code" : "architect";
+    return runHistory
+      .map((rec, idx) => ({ rec, idx }))
+      .filter(({ rec, idx }) => {
+        const recSummary = rec.result.coding_summary ?? rec.result.cost?.coding_summary;
+        const m = rec.mode ?? (recSummary ? "code" : "architect");
+        if (m !== targetMode || rec.id === activeRunId) return false;
+        if (!agentRunning && !draftMode && idx === activeRunIndex) return false;
+        return true;
+      })
+      .reverse();
+  }, [runHistory, isCode, agentRunning, draftMode, activeRunIndex, activeRunId]);
 
-  const displaySteps: TraceStepView[] = useMemo(() => {
-    if (agentRunning) return liveSteps;
-    return activeRecord?.result.traces ?? [];
-  }, [agentRunning, liveSteps, activeRecord]);
-
-  const canvasChanges = useMemo(
-    () => extractCanvasChanges(displaySteps, activeNodes),
-    [displaySteps, activeNodes]
-  );
-
-  const latestLiveTool = useMemo(() => {
+  const liveStatusText = useMemo(() => {
+    if (pendingQuestion) return zh ? "等待你的选项确认…" : "Waiting for your selection…";
+    if (pendingApproval) return zh ? "等待批准写入…" : "Waiting for write approval…";
+    let latest = null;
     for (let i = liveSteps.length - 1; i >= 0; i -= 1) {
-      const calls = liveSteps[i].tool_calls;
-      if (calls.length > 0) {
-        return calls[calls.length - 1];
+      if (liveSteps[i].tool_calls.length > 0) {
+        latest = liveSteps[i].tool_calls[liveSteps[i].tool_calls.length - 1];
+        break;
       }
     }
-    return null;
-  }, [liveSteps]);
-
-  const starterActions = useMemo(
-    () =>
-      locale === "zh"
-        ? [
-            {
-              label: "梳理架构与补全开源参照",
-              prompt:
-                "请梳理当前画布的系统架构，检索成熟的开源参照项目并挂载到对应模块，标注核心依赖关系。",
-            },
-            {
-              label: "检查边界约束与代码漂移",
-              prompt:
-                "请运行画布体检，检查是否存在未闭合的约束、反例或源码漂移，并给出具体修复建议。",
-            },
-            {
-              label: "细化模块并生成交互原型",
-              prompt:
-                "请先用选项卡片和我确认要优先细化的模块与目标平台，再生成交互原型挂载到画布上。",
-            },
-          ]
-        : [
-            {
-              label: "Map architecture & open-source refs",
-              prompt:
-                "Audit the architecture on this canvas, find mature open-source references, and mount them onto relevant modules.",
-            },
-            {
-              label: "Audit caveats & code drift",
-              prompt:
-                "Run canvas lint, check undisclosed constraints or stale code_ref drift, and recommend targeted fixes.",
-            },
-            {
-              label: "Design UI mockup & attach",
-              prompt:
-                "Ask me via option cards which module & platform to prioritize, then attach an interactive HTML prototype onto the canvas.",
-            },
-          ],
-    [locale]
-  );
-
-  const permissionOptions = useMemo(
-    () => [
-      {
-        value: "read-only" as AgentPermissionMode,
-        label: locale === "zh" ? "只读" : "Read-only",
-        icon: <Lock size={12} aria-hidden="true" />,
-      },
-      {
-        value: "ask" as AgentPermissionMode,
-        label: locale === "zh" ? "审批" : "Ask",
-        icon: <Shield size={12} className="text-accent-link" aria-hidden="true" />,
-      },
-      {
-        value: "auto" as AgentPermissionMode,
-        label: locale === "zh" ? "自动" : "Auto",
-        icon: <Zap size={12} className="text-question-ink" aria-hidden="true" />,
-      },
-    ],
-    [locale]
-  );
+    if (latest) {
+      const desc = describeToolCall(latest, nodeTitleById, locale);
+      return latest.status === "running"
+        ? `${desc.label}${desc.detail ? ` · ${desc.detail}` : ""}`
+        : zh ? `已完成 ${desc.label}，继续整理…` : `Finished ${desc.label}, synthesizing…`;
+    }
+    return isCode ? (zh ? "编码 Agent 正在运行…" : "Coding agent is running…") : zh ? "正在分析画布与指令…" : "Analyzing canvas…";
+  }, [pendingQuestion, pendingApproval, liveSteps, nodeTitleById, locale, isCode, zh]);
 
   const focusNodeById = (nodeId: string) => {
     if (activeNodes.some((n) => n.id === nodeId)) {
@@ -243,14 +171,9 @@ export function AgentRunTab() {
       setRightPanelMode("auto");
     }
   };
-
   const focusFromToolArgs = (args: Record<string, unknown>, toolName: string) => {
-    const nodeId =
-      typeof args.node_id === "string"
-        ? args.node_id
-        : typeof args.capsule_node_id === "string"
-          ? args.capsule_node_id
-          : null;
+    const nodeId = typeof args.node_id === "string" ? args.node_id
+      : typeof args.capsule_node_id === "string" ? args.capsule_node_id : null;
     if (nodeId && activeNodes.some((n) => n.id === nodeId)) {
       setSelectedNodeId(nodeId);
       setRightPanelMode("auto");
@@ -264,135 +187,37 @@ export function AgentRunTab() {
       void expandCapsule(capsuleId);
     }
   };
-
   const handleCopyFinalAnswer = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedAnswer(true);
       window.setTimeout(() => setCopiedAnswer(false), 1500);
     } catch {
-      pushToast(locale === "zh" ? "复制失败" : "Copy failed", "error");
+      pushToast(zh ? "复制失败" : "Copy failed", "error");
     }
   };
 
   const hasSessionView = agentRunning || Boolean(activeRecord);
   const currentPromptText = agentRunning ? activeRunPrompt : activeRecord?.prompt ?? "";
-  const activeAnswerText = agentRunning
-    ? streamingText
-    : activeRecord?.result.final_answer ?? "";
-
-  const priorModeRuns = useMemo(() => {
-    const targetMode = isCode ? "code" : "architect";
-    return runHistory
-      .map((rec, idx) => ({ rec, idx }))
-      .filter(({ rec, idx }) => {
-        const recSummary = rec.result.coding_summary ?? rec.result.cost?.coding_summary;
-        const m = rec.mode ?? (recSummary ? "code" : "architect");
-        // Terminal records can land before the final workspace refresh ends the stream.
-        if (m !== targetMode || rec.id === activeRunId) return false;
-        if (!agentRunning && !draftMode && idx === activeRunIndex) return false;
-        return true;
-      })
-      .reverse();
-  }, [runHistory, isCode, agentRunning, draftMode, activeRunIndex, activeRunId]);
-
-  const liveStatusText = useMemo(() => {
-    if (pendingQuestion) {
-      return locale === "zh" ? "等待你的选项确认…" : "Waiting for your selection…";
-    }
-    if (pendingApproval) {
-      return locale === "zh" ? "等待批准写入…" : "Waiting for write approval…";
-    }
-    if (latestLiveTool) {
-      const desc = describeToolCall(latestLiveTool, nodeTitleById, locale);
-      if (latestLiveTool.status === "running") {
-        return `${desc.label}${desc.detail ? ` · ${desc.detail}` : ""}`;
-      }
-      return locale === "zh"
-        ? `已完成 ${desc.label}，继续整理…`
-        : `Finished ${desc.label}, synthesizing…`;
-    }
-    if (isCode) return zh ? "编码 Agent 正在运行…" : "Coding agent is running…";
-    return zh ? "正在分析画布与指令…" : "Analyzing canvas…";
-  }, [pendingQuestion, pendingApproval, latestLiveTool, nodeTitleById, locale, isCode, zh]);
-
-  const header = (
-    <>
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4">
-        <div className="flex min-w-0 items-center gap-2">
-          {selectedNode ? (
-            <button
-              type="button"
-              onClick={() => setRightPanelMode("auto")}
-              className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-[13.5px] font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink-primary cursor-pointer"
-            >
-              <ArrowLeft size={15} aria-hidden="true" />
-              <span className="max-w-[170px] truncate">{selectedNode.title}</span>
-            </button>
-          ) : (
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink-primary">
-              <span>Agent</span>
-              {agentRunning && (
-                <span className="h-2 w-2 rounded-full bg-accent-link" aria-hidden="true" />
-              )}
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1">
-          {detail && (
-            <button
-              type="button"
-              onClick={() => setRightPanelMode("context")}
-              title={
-                locale === "zh"
-                  ? "预览并调整本次发给 AI 的画布上下文"
-                  : "Preview & tune what AI sees from this canvas"
-              }
-              className="inline-flex h-7 items-center gap-1 rounded-sm border border-border-subtle bg-surface-subtle px-2 text-xs font-medium text-ink-secondary transition-colors hover:border-border-default hover:text-ink-primary cursor-pointer"
-            >
-              <Eye size={13} aria-hidden="true" />
-              <span>{locale === "zh" ? "AI 上下文" : "AI Context"}</span>
-            </button>
-          )}
-          {(hasSessionView || codingSummary) && !agentRunning && (
-            <IconButton
-              aria-label={locale === "zh" ? "新对话" : "New prompt"}
-              title={locale === "zh" ? "新对话" : "New prompt"}
-              size="sm"
-              onClick={startNewAgentDraft}
-            >
-              <Plus size={15} aria-hidden="true" />
-            </IconButton>
-          )}
-          {runHistory.length > 0 && !agentRunning && (
-            <SelectMenu
-              ariaLabel="Run history"
-              value={String(activeRunIndex)}
-              onSelect={(v) => setActiveRunIndex(Number(v))}
-              align="end"
-              size="xs"
-              variant="ghost"
-              leadingIcon={<History size={14} className="text-ink-muted" aria-hidden="true" />}
-              triggerLabel={`#${runHistory.length - activeRunIndex}`}
-              options={runHistory.map((rec, idx) => ({
-                value: String(idx),
-                label: `#${runHistory.length - idx} · ${rec.createdAt}`,
-                description: rec.prompt.slice(0, 44),
-              }))}
-            />
-          )}
-        </div>
-      </div>
-
-    </>
-  );
-
+  const activeAnswerText = agentRunning ? streamingText : activeRecord?.result.final_answer ?? "";
   const hasInteractiveSlot = Boolean(pendingQuestion || pendingApproval);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {header}
+      <AgentRunHistoryHeader
+        locale={locale}
+        selectedNode={selectedNode}
+        hasDetail={Boolean(detail)}
+        hasSessionView={hasSessionView}
+        hasCodingSummary={Boolean(codingSummary)}
+        agentRunning={agentRunning}
+        runHistory={runHistory}
+        activeRunIndex={activeRunIndex}
+        onBackToNode={() => setRightPanelMode("auto")}
+        onOpenContext={() => setRightPanelMode("context")}
+        onNewDraft={startNewAgentDraft}
+        onSelectRun={setActiveRunIndex}
+      />
 
       <div className="min-h-[140px] flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
         {agentRunning && runScope && runScope.canvasId !== activeCanvasId && (
@@ -408,54 +233,7 @@ export function AgentRunTab() {
         {isCode && !agentRunning && <CodeModeControls />}
         {hasSessionView ? (
           <div className="space-y-3">
-            {/* Prior Turns Timeline (chronological, compactly collapsible so multi-turn context stays visible) */}
-            {priorModeRuns.length > 0 && (
-              <Disclosure
-                className="rounded-md border border-border-subtle bg-surface-subtle/70 px-2.5 py-1.5"
-                summary={
-                  zh
-                    ? `此前对话轮次（${priorModeRuns.length}）`
-                    : `Earlier turns (${priorModeRuns.length})`
-                }
-                summaryClassName="text-xs font-medium text-ink-muted hover:text-ink-primary"
-                contentClassName="mt-2 space-y-2 border-t border-border-subtle pt-2"
-              >
-                <ol className="m-0 list-none space-y-2 p-0">
-                  {priorModeRuns.map(({ rec, idx }) => {
-                    const turnNumber = runHistory.length - idx;
-                    const previewAnswer = (rec.result.final_answer || "").trim();
-                    return (
-                      <li key={rec.id}>
-                        <button
-                          type="button"
-                          onClick={() => setActiveRunIndex(idx)}
-                          className="block w-full rounded-sm border border-border-subtle bg-surface px-2.5 py-2 text-left transition-colors hover:border-border-strong cursor-pointer"
-                        >
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-                            <span className="mc-tabular font-mono font-semibold text-ink-secondary">
-                              #{turnNumber}
-                            </span>
-                            <span className="truncate">
-                              {rec.result.steps_taken} {zh ? "步" : "steps"} · {rec.createdAt}
-                            </span>
-                          </div>
-                          <div className="mt-1 line-clamp-1 text-xs font-medium text-ink-primary">
-                            {rec.prompt}
-                          </div>
-                          {previewAnswer && (
-                            <p className="m-0 mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-ink-secondary">
-                              {previewAnswer}
-                            </p>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </Disclosure>
-            )}
-
-            {/* Compact User Prompt */}
+            <PriorTurnsDisclosure zh={zh} totalRuns={runHistory.length} priorModeRuns={priorModeRuns} onSelectRun={setActiveRunIndex} />
             {currentPromptText && (
               <button
                 type="button"
@@ -465,335 +243,101 @@ export function AgentRunTab() {
                 <span className={cn(!promptExpanded && "line-clamp-2")}>{currentPromptText}</span>
               </button>
             )}
-
-            {/* Collapsible Execution Progress / Steps Disclosure (borderless, collapsed by default) */}
-            <details className="mc-disclosure">
-              <summary className="flex items-center justify-between gap-2 rounded-sm px-1.5 py-1.5 text-xs text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary">
-                <span className="flex min-w-0 items-center gap-2">
-                  <ChevronRight
-                    size={13}
-                    className="mc-chevron shrink-0 text-icon-muted"
-                    aria-hidden="true"
-                  />
-                  {agentRunning || activeRecord?.status === "running" ? (
-                    <Loader2
-                      size={13}
-                      className="shrink-0 animate-spin text-accent-link"
-                      aria-hidden="true"
-                    />
-                  ) : activeRecord?.status === "failed" ? (
-                    <XCircle
-                      size={13}
-                      className="shrink-0 text-danger-ink"
-                      aria-hidden="true"
-                    />
-                  ) : activeRecord?.status === "cancelled" || activeRecord?.status === "interrupted" ? (
-                    <AlertCircle
-                      size={13}
-                      className="shrink-0 text-warning-ink"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <CheckCircle2
-                      size={13}
-                      className="shrink-0 text-success-accent"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="truncate font-medium">
-                    {agentRunning
-                      ? liveStatusText
-                      : activeRecord
-                        ? `${locale === "zh" ? `${activeRecord.result.steps_taken} 步` : `${activeRecord.result.steps_taken} steps`}${
-                            canvasChanges.total > 0
-                              ? locale === "zh"
-                                ? ` · 改动 ${canvasChanges.total} 项`
-                                : ` · ${canvasChanges.total} changes`
-                              : ""
-                          }${
-                            activeRecord.status === "running"
-                              ? locale === "zh"
-                                ? " · 运行中"
-                                : " · running"
-                              : activeRecord.status === "failed"
-                                ? locale === "zh"
-                                  ? " · 失败"
-                                  : " · failed"
-                                : ""
-                          }`
-                        : ""}
-                  </span>
-                </span>
-                {agentRunning && (
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    className="h-7 shrink-0 px-2.5 text-xs"
-                    disabled={!activeRunId || Boolean(liveCodingSummary)}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      void cancelActiveRun();
-                    }}
-                  >
-                    <Square size={10} aria-hidden="true" />
-                    {locale === "zh" ? "停止" : "Stop"}
-                  </Button>
-                )}
-              </summary>
-
-              <div className="mt-1.5 pl-4 border-l border-border-subtle py-1">
-                <AgentProcessView
-                  steps={displaySteps}
-                  nodes={activeNodes}
-                  locale={locale}
-                  costMeta={
-                    !agentRunning && activeRecord
-                      ? {
-                          steps: activeRecord.result.steps_taken,
-                          tokens:
-                            activeRecord.result.cost.prompt_tokens +
-                            activeRecord.result.cost.completion_tokens,
-                          costUsd: activeRecord.result.cost.estimated_cost_usd,
-                          terminatedReason: activeRecord.result.terminated_reason,
-                        }
-                      : undefined
-                  }
-                  onFocusTool={focusFromToolArgs}
-                />
-              </div>
-            </details>
+            <AgentRunStepsDisclosure
+              locale={locale}
+              agentRunning={agentRunning}
+              activeRunId={activeRunId}
+              activeRecord={activeRecord}
+              liveStatusText={liveStatusText}
+              changesTotal={canvasChanges.total}
+              hasLiveCodingSummary={Boolean(liveCodingSummary)}
+              displaySteps={displaySteps}
+              activeNodes={activeNodes}
+              onCancel={() => void cancelActiveRun()}
+              onFocusTool={focusFromToolArgs}
+            />
 
             {agentRunning && <InspectorReasoning id={activeRunId} fallback={streamingReasoning} locale={locale} />}
 
-            {/* Rendered GFM Markdown Output (clean borderless prose directly on panel) */}
             {agentRunning || activeAnswerText.trim() ? (
               <div className="space-y-2.5">
                 <div className="px-0.5 py-0.5">
                   <InspectorAnswer id={agentRunning ? activeRunId : null} streaming={agentRunning}
-                    content={activeAnswerText}
-                    nodes={activeNodes}
-                    onFocusNode={focusNodeById}
-                    onHoverNode={setHoveredNodeId}
-                  />
+                    content={activeAnswerText} nodes={activeNodes} onFocusNode={focusNodeById} onHoverNode={setHoveredNodeId} />
                 </div>
-
                 {!agentRunning && activeRecord && (
-                  <div className="flex items-center justify-end gap-1 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyFinalAnswer(activeAnswerText)}
-                      className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink-primary cursor-pointer"
-                    >
-                      {copiedAnswer ? (
-                        <Check size={12} aria-hidden="true" />
-                      ) : (
-                        <Copy size={12} aria-hidden="true" />
-                      )}
-                      <span>
-                        {copiedAnswer
-                          ? locale === "zh"
-                            ? "已复制"
-                            : "Copied"
-                          : locale === "zh"
-                            ? "复制"
-                            : "Copy"}
-                      </span>
-                    </button>
-                    {!isReplay && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const created = await upsertNode({
-                            kind: "decision",
-                            progress: "verified",
-                            title: activeRecord.prompt.slice(0, 48),
-                            content: activeAnswerText.slice(0, 800),
-                          });
-                          if (created) pushToast(created.title, "success");
-                        }}
-                        className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink-primary cursor-pointer"
-                      >
-                        <Plus size={12} aria-hidden="true" />
-                        <span>{locale === "zh" ? "存为节点" : "Save"}</span>
-                      </button>
-                    )}
-                  </div>
+                  <AgentAnswerActions
+                    zh={zh}
+                    copied={copiedAnswer}
+                    isReplay={isReplay}
+                    onCopy={() => void handleCopyFinalAnswer(activeAnswerText)}
+                    onSave={async () => {
+                      const created = await upsertNode({
+                        kind: "decision",
+                        progress: "verified",
+                        title: activeRecord.prompt.slice(0, 48),
+                        content: activeAnswerText.slice(0, 800),
+                      });
+                      if (created) pushToast(created.title, "success");
+                    }}
+                  />
                 )}
               </div>
             ) : !agentRunning && activeRecord && (!codingSummary || activeRecord.status === "failed") ? (
-              activeRecord.status === "failed" ? (
-                <div className="rounded-md border border-danger-border bg-danger-bg px-3.5 py-2.5 text-xs text-danger-ink">
-                  {locale === "zh"
-                    ? `请求失败：${activeRecord.result.terminated_reason || "请检查模型配置或稍后重试"}`
-                    : `Request failed: ${activeRecord.result.terminated_reason || "check the local agent and retry"}`}
-                </div>
-              ) : activeRecord.status === "running" ? (
-                <div className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-surface-subtle px-3.5 py-2.5 text-xs text-ink-secondary">
-                  <span>
-                    {locale === "zh"
-                      ? "该任务仍在后台等待或执行中。"
-                      : "This run is still active in the background."}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      const client = useWorkspaceStore.getState().client;
-                      if (client) {
-                        void client
-                          .cancelAgentRun(activeRecord.id)
-                          .then(() => {
-                            if (activeCanvasId) void loadCanvasRuns(activeCanvasId);
-                          })
-                          .catch(() => {});
-                      }
-                    }}
-                  >
-                    {locale === "zh" ? "停止" : "Stop"}
-                  </Button>
-                </div>
-              ) : activeRecord.status === "cancelled" || activeRecord.status === "interrupted" ? (
-                <div className="rounded-md border border-border-subtle bg-surface-subtle px-3.5 py-2 text-xs text-ink-muted">
-                  {locale === "zh" ? "本次对话已停止。" : "Conversation stopped."}
-                </div>
-              ) : displaySteps.some((s) => s.tool_calls.length > 0) ? (
-                <div className="rounded-md border border-border-subtle bg-surface-subtle px-3.5 py-2 text-xs text-ink-secondary">
-                  {locale === "zh"
-                    ? "已完成画布操作，可展开上方步骤查看详情。"
-                    : "Canvas updates completed. Expand the steps above for details."}
-                </div>
-              ) : null
+              <AgentRunEmptyStatus
+                zh={zh}
+                status={activeRecord.status}
+                terminatedReason={activeRecord.result.terminated_reason}
+                hasToolCalls={displaySteps.some((s) => s.tool_calls.length > 0)}
+                onStopRunning={() => {
+                  const c = useWorkspaceStore.getState().client;
+                  if (c) {
+                    void c
+                      .cancelAgentRun(activeRecord.id)
+                      .then(() => {
+                        if (activeCanvasId) void loadCanvasRuns(activeCanvasId);
+                      })
+                      .catch(() => {});
+                  }
+                }}
+              />
             ) : null}
           </div>
         ) : !isCode ? (
-          /* Clean Actionable Starter State */
           <div className="flex h-full flex-col justify-end gap-2 pb-1">
             {starterActions.map((act) => (
-              <button
-                key={act.label}
-                type="button"
-                onClick={() => setAgentPrompt(act.prompt)}
-                className="flex items-center gap-2.5 rounded-md border border-border-subtle bg-surface-subtle px-3.5 py-2.5 text-left text-[13.5px] font-medium text-ink-secondary transition-colors hover:border-border-default hover:bg-surface hover:text-ink-primary cursor-pointer"
-              >
+              <button key={act.label} type="button" onClick={() => setAgentPrompt(act.prompt)}
+                className="flex items-center gap-2.5 rounded-md border border-border-subtle bg-surface-subtle px-3.5 py-2.5 text-left text-[13.5px] font-medium text-ink-secondary transition-colors hover:border-border-default hover:bg-surface hover:text-ink-primary cursor-pointer">
                 <Sparkles size={15} className="shrink-0 text-icon-muted" aria-hidden="true" />
                 <span className="truncate">{act.label}</span>
               </button>
             ))}
           </div>
         ) : null}
-        {summaryCard}
+        {codingSummary && <CodingSummaryCard key={activeRecord?.id ?? activeRunId} summary={codingSummary} status={activeRecord?.status} />}
       </div>
 
-      {/* Docked Interactive Slot: Option Cards (`ask_user`) or Write Approval (`ApprovalReviewCard`) */}
       {pendingQuestion ? (
-        <QuestionOptionCard
-          key={pendingQuestion.question_id} canvasId={runScope?.canvasId} pending={pendingQuestion}
-          locale={locale}
-          onSubmit={answerQuestion}
-        />
+        <QuestionOptionCard key={pendingQuestion.question_id} canvasId={runScope?.canvasId} pending={pendingQuestion} locale={locale} onSubmit={answerQuestion} />
       ) : pendingApproval ? (
-        <ApprovalReviewCard
-          pending={pendingApproval}
+        <ApprovalReviewCard pending={pendingApproval}
           nodes={approvalCanvasId && approvalCanvasId !== detailCanvasId
             ? (remoteApproval?.approvalId === approvalId ? remoteApproval?.nodes ?? [] : [])
             : activeNodes}
-          locale={locale}
-          onRespond={respondApproval}
-        />
+          locale={locale} onRespond={respondApproval} />
       ) : null}
 
-      {/* Unified Zero-Native-Select Composer (compacts automatically while approval/question card is docked) */}
-      <div
-        className={cn(
-          "shrink-0 border-t border-border-subtle bg-surface",
-          hasInteractiveSlot ? "px-3.5 py-2" : "p-3.5"
-        )}
-      >
-        <div
-          className={cn(
-            "rounded-md border border-border-default bg-surface-subtle transition-colors focus-within:border-accent-primary focus-within:bg-surface",
-            hasInteractiveSlot ? "p-2" : "p-2.5"
-          )}
-        >
-          <label htmlFor="agent-prompt-input" className="sr-only">
-            {promptLabel}
-          </label>
-          <textarea
-            id="agent-prompt-input"
-            rows={hasInteractiveSlot ? 1 : 2}
-            value={agentPrompt}
-            onChange={(e) => setAgentPrompt(e.target.value)}
-            placeholder={
-              isCode
-                ? (zh ? "描述要实现或修复的内容…" : "Describe what to implement or fix…")
-                : (zh ? "输入指令，⌘Enter 发送..." : "Ask Agent, ⌘Enter to send...")
-            }
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !isImeComposing(e) && canRun) {
-                e.preventDefault();
-                void runAgent();
-              }
-            }}
-            className="w-full resize-none border-none bg-transparent text-[14px] leading-relaxed text-ink-primary placeholder:text-ink-placeholder focus:outline-none"
-          />
-
-          {!isCode && !hasInteractiveSlot && (
-            <div className="flex flex-wrap items-center gap-1 text-xs text-ink-secondary">
-              <SelectMenu ariaLabel={zh ? "分析 Agent" : "Analysis agent"} placement="top" size="xs"
-                value={selectedCodingAgent} onSelect={useInspectorStore.getState().setSelectedCodingAgent}
-                options={codingAgents.map(a => ({value:a.id, label:a.name,
-                  disabled: agentRunning || !a.available || !a.supported_permissions.includes("read-only")}))} />
-              <span>{zh ? "只读分析" : "Read-only analysis"}</span>
-            </div>
-          )}
-
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
-            <fieldset disabled={agentRunning} className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0">
-              {gitBound && (
-                <SegmentedControl
-                  ariaLabel={zh ? "Copilot 模式" : "Copilot mode"}
-                  value={copilotMode}
-                  onChange={setCopilotMode}
-                  size="xs"
-                  options={[
-                    { value: "architect", label: zh ? "架构" : "Architect" },
-                    { value: "code", label: zh ? "编码" : "Code" },
-                  ]}
-                />
-              )}
-              {isCode && (
-                <ExecutionLocationMenu value={location}
-                  onSelect={(executionLocation) => useInspectorStore.setState({ executionLocation })} />
-              )}
-              {isCode && <SelectMenu
-                ariaLabel={zh ? "权限模式" : "Safety mode"}
-                value={codingOptions.permission}
-                options={permissionOptions.map((option) => ({
-                  ...option, disabled: !codingOptions.permissions.includes(option.value),
-                }))}
-                onSelect={setCodingPermissionMode}
-                placement="top" align="end" size="xs" variant="subtle"
-              />}
-            </fieldset>
-
-            <button
-              type="button"
-              aria-label={agentRunning ? t.runningAgentBtn : t.runAgentBtn}
-              disabled={!canRun}
-              onClick={() => void runAgent()}
-              className={cn(
-                "ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-primary text-accent-primary-ink transition-colors hover:bg-accent-primary-hover cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-              )}
-            >
-              {agentRunning ? (
-                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <ArrowUp size={15} aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
+      <AgentRunComposer
+        locale={locale} gitBound={gitBound} isCode={isCode} hasInteractiveSlot={hasInteractiveSlot}
+        agentRunning={agentRunning} agentPrompt={agentPrompt} promptLabel={promptLabel} canRun={canRun}
+        copilotMode={copilotMode} codingAgents={codingAgents} selectedCodingAgent={selectedCodingAgent}
+        location={location} codingPermission={codingOptions.permission} supportedPermissions={codingOptions.permissions}
+        onPromptChange={setAgentPrompt} onSelectCodingAgent={useInspectorStore.getState().setSelectedCodingAgent}
+        onCopilotModeChange={setCopilotMode}
+        onLocationChange={(executionLocation) => useInspectorStore.setState({ executionLocation })}
+        onPermissionChange={setCodingPermissionMode}
+        onRun={() => void runAgent()}
+      />
     </div>
   );
 }

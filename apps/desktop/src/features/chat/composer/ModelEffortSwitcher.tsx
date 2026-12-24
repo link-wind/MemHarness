@@ -23,7 +23,7 @@ import { isImeComposing } from "../../../components/ui";
 import { useModalStore } from "../../../stores/useModalStore";
 import { useWorkspaceStore } from "../../../stores/useWorkspaceStore";
 import { rememberedModel, resolveModel } from "../../modelCatalog";
-import { useAgentCatalogEntry, useCatalogStore, useCodingCatalog } from "./useCatalogCache";
+import { useAgentCatalogEntry, useCatalogStore, useCodingCatalog } from "../../../stores/useCatalogStore";
 import type { Picker } from "./usePickerFocusReturn";
 
 export interface ModelChoice {
@@ -191,7 +191,14 @@ function ModelMenu(props: Props) {
     const next = resolveModel(target, id);
     const remembered = lastEfforts[agent];
     const effort = next?.efforts.includes(remembered) ? remembered : defaultEffort(target, next);
-    if (!(await save({ executor: agent, model: id, reasoning_effort: effort }))) return;
+    const nextInstance = agent === executor ? selectedId : agent;
+    const choice: ModelChoice = {
+      executor: agent,
+      ...(nextInstance !== agent ? { provider_instance_id: nextInstance } : {}),
+      model: id,
+      reasoning_effort: effort,
+    };
+    if (!(await save(choice))) return;
     picker.close();
   }
 
@@ -344,7 +351,15 @@ function ModelMenu(props: Props) {
         commitUnchanged={browsed !== executor}
         busy={changing}
         autoFocus={picker.panel === "effort"}
-        onValueChange={effort => void save({ executor: browsed, model: sliderTargetModel, reasoning_effort: effort })}
+        onValueChange={effort => {
+          const nextInstance = browsed === executor ? selectedId : browsed;
+          void save({
+            executor: browsed,
+            ...(nextInstance !== browsed ? { provider_instance_id: nextInstance } : {}),
+            model: sliderTargetModel,
+            reasoning_effort: effort,
+          });
+        }}
       />
       <div className="mc-manage">
         <button type="button" onClick={() => picker.open("runtime")}>

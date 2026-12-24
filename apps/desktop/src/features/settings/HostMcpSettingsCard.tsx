@@ -7,6 +7,7 @@ import type {
 import { Button, Input, SettingsGroup, SettingsRow, Switch, Textarea } from "../../components/ui";
 import { cliNames } from "./cliNames";
 import type { Translate } from "./SettingsPanes";
+import { useRegisterSettingsDirty } from "./useSettingsDirty";
 
 const labels: Record<string, string> = cliNames;
 const badge = "inline-flex items-center gap-1 rounded-sm bg-surface-muted px-1.5 py-0.5 text-xs font-normal text-ink-secondary";
@@ -16,12 +17,13 @@ type EditorProps = {
   server?: HostMcpServerView;
   busy: boolean;
   t: Translate;
+  onDirty: () => void;
   cancel: () => void;
   create: (body: HostMcpCreate) => void;
   patch: (body: HostMcpPatch) => void;
 };
 
-function Editor({ server, t, busy, cancel, create, patch }: EditorProps) {
+function Editor({ server, t, busy, onDirty, cancel, create, patch }: EditorProps) {
   const [type, setType] = useState<HostMcpTransport>(server?.transport ?? "stdio");
   const [error, setError] = useState("");
   const local = type === "stdio";
@@ -59,7 +61,7 @@ function Editor({ server, t, busy, cancel, create, patch }: EditorProps) {
     else create({ name, transport: type, ...body });
   };
   return (
-    <form onSubmit={submit} autoComplete="off" className="prefs-card-body">
+    <form onSubmit={submit} onChange={onDirty} autoComplete="off" className="prefs-card-body">
       <fieldset disabled={busy} className="grid min-w-0 gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <label className={field + " flex-1"}>{t("服务名称", "Server name")}
@@ -68,7 +70,11 @@ function Editor({ server, t, busy, cancel, create, patch }: EditorProps) {
           <div className="flex gap-1">
             {(["stdio", "http"] as const).map(option => (
               <Button key={option} size="sm" aria-pressed={type === option} disabled={!!server}
-                variant={type === option ? "secondary" : "ghost"} onClick={() => { setType(option); setError(""); }}>
+                variant={type === option ? "secondary" : "ghost"} onClick={() => {
+                  if (option !== type) onDirty();
+                  setType(option);
+                  setError("");
+                }}>
                 {option === "http" ? "HTTP" : "stdio"}
               </Button>
             ))}
@@ -111,23 +117,30 @@ function Editor({ server, t, busy, cancel, create, patch }: EditorProps) {
 export function HostMcpSettingsCard({ api, t }: { api: MemCanvasApiClient; t: Translate }) {
   const [data, setData] = useState<HostMcpRegistryView>();
   const [editing, setEditing] = useState<HostMcpServerView | "new">();
+  const [editorDirty, setEditorDirty] = useState(false);
   const [deleting, setDeleting] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useRegisterSettingsDirty("host-mcp", Boolean(editing) && editorDirty);
+
   useEffect(() => {
     let current = true;
     setData(undefined);
     setEditing(undefined);
+    setEditorDirty(false);
     void api.getHostMcpServers().then(view => { if (current) setData(view); })
       .catch(() => { if (current) setError(t("无法读取 MCP 配置。", "Could not load MCP settings.")); });
     return () => { current = false; };
   }, [api]);
+
   async function update(request: Promise<HostMcpMutation>) {
     setError("");
     setBusy(true);
     try {
       setData(await request);
       setEditing(undefined);
+      setEditorDirty(false);
       setDeleting("");
     } catch (e) {
       setError(e instanceof ApiError && e.status === 409 ? t("服务名已被占用。", "This server name is in use.")
@@ -164,18 +177,19 @@ export function HostMcpSettingsCard({ api, t }: { api: MemCanvasApiClient; t: Tr
               </Button>
               <Button size="xs" variant="ghost" disabled={busy} onClick={() => setDeleting("")}>{t("取消", "Cancel")}</Button>
             </> : <>
-              <Button size="xs" variant="ghost" disabled={blocked} onClick={() => { setDeleting(""); setEditing(s); }}>{t("编辑", "Edit")}</Button>
+              <Button size="xs" variant="ghost" disabled={blocked} onClick={() => { setDeleting(""); setEditorDirty(false); setEditing(s); }}>{t("编辑", "Edit")}</Button>
               <Button size="xs" variant="ghost" disabled={blocked} onClick={() => setDeleting(s.name)}>{t("删除", "Delete")}</Button>
               <Switch aria-label={s.name} disabled={blocked} checked={s.enabled}
                 onCheckedChange={enabled => void update(api.patchHostMcpServer(s.name, { enabled }))} />
             </>}
           </div>} />)}
         {editing ? <Editor server={editing === "new" ? undefined : editing} busy={busy} t={t}
-          cancel={() => { setEditing(undefined); setError(""); }}
+          onDirty={() => setEditorDirty(true)}
+          cancel={() => { setEditing(undefined); setEditorDirty(false); setError(""); }}
           create={body => void update(api.addHostMcpServer(body))}
           patch={body => { if (editing !== "new") void update(api.patchHostMcpServer(editing.name, body)); }} />
           : <div className="prefs-card-body"><Button size="sm" disabled={busy}
-            onClick={() => { setDeleting(""); setEditing("new"); }}>
+            onClick={() => { setDeleting(""); setEditorDirty(false); setEditing("new"); }}>
             <Plus size={14} />{t("添加 MCP 服务", "Add MCP server")}
           </Button></div>}
       </>}
