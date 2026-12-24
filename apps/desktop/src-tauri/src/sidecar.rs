@@ -2,14 +2,15 @@
 
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::{mpsc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
@@ -17,6 +18,9 @@ use uuid::Uuid;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 const GRACEFUL_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_SIDECAR_LOG_BYTES: u64 = 5 * 1024 * 1024;
+const SHUTDOWN_ERROR: &str = "The desktop application is shutting down.";
+const EXITED_ERROR: &str = "The MemCanvas engine has exited.";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ServerConnectionInfo {
@@ -34,31 +38,58 @@ struct HandshakeFrame {
 
 #[derive(Default)]
 pub struct SidecarState {
-    slot: Mutex<SidecarSlot>,
+    inner: Mutex<SidecarSlot>,
+    ready: Condvar,
+    shutting_down: AtomicBool,
 }
 
 #[derive(Default)]
 enum SidecarSlot {
     #[default]
     New,
+    Starting,
     Running(Sidecar),
     Failed(String),
 }
 
 impl SidecarState {
     pub fn connection(&self) -> Result<ServerConnectionInfo, String> {
-        let mut slot = self.slot.lock().map_err(|err| err.to_string())?;
-        match &mut *slot {
-            SidecarSlot::New => Self::replace(&mut slot, Sidecar::start),
-            SidecarSlot::Running(sidecar) => {
-                if let Some(child) = &mut sidecar.child {
-                    if child.try_wait().map_err(|err| err.to_string())?.is_some() {
-                        return Err("The MemCanvas engine has exited.".into());
-                    }
-                }
-                Ok(sidecar.connection.clone())
+        self.connection_with(Sidecar::start)
+    }
+
+    fn connection_with(
+        &self,
+        start: impl FnOnce() -> Result<Sidecar, String>,
+    ) -> Result<ServerConnectionInfo, String> {
+        let mut slot = self.inner.lock().map_err(|err| err.to_string())?;
+        loop {
+            if self.shutting_down.load(Ordering::Acquire) {
+                return Err(SHUTDOWN_ERROR.into());
             }
-            SidecarSlot::Failed(error) => Err(error.clone()),
+            match &mut *slot {
+                SidecarSlot::New => {
+                    *slot = SidecarSlot::Starting;
+                    drop(slot);
+                    return self.finish_start(start());
+                }
+                SidecarSlot::Starting => {
+                    slot = self.ready.wait(slot).map_err(|err| err.to_string())?;
+                }
+                SidecarSlot::Running(sidecar) => {
+                    if let Some(child) = &mut sidecar.child {
+                        if child.try_wait().map_err(|err| err.to_string())?.is_some() {
+                            let dead =
+                                std::mem::replace(&mut *slot, SidecarSlot::Failed(EXITED_ERROR.into()));
+                            self.ready.notify_all();
+                            drop(slot);
+                            drop(dead);
+                            return Err(EXITED_ERROR.into());
+                        }
+                    }
+                    return Ok(sidecar.connection.clone());
+                }
+                SidecarSlot::Failed(error) => return Err(error.clone()),
+            }
         }
     }
 
@@ -70,33 +101,60 @@ impl SidecarState {
         &self,
         start: impl FnOnce() -> Result<Sidecar, String>,
     ) -> Result<ServerConnectionInfo, String> {
-        let mut slot = self.slot.lock().map_err(|err| err.to_string())?;
-        Self::replace(&mut slot, start)
+        let mut slot = self.inner.lock().map_err(|err| err.to_string())?;
+        while matches!(*slot, SidecarSlot::Starting) {
+            if self.shutting_down.load(Ordering::Acquire) {
+                return Err(SHUTDOWN_ERROR.into());
+            }
+            slot = self.ready.wait(slot).map_err(|err| err.to_string())?;
+        }
+        if self.shutting_down.load(Ordering::Acquire) {
+            return Err(SHUTDOWN_ERROR.into());
+        }
+        // Drop the old process outside the lock before a replacement acquires the workspace database.
+        let previous = std::mem::replace(&mut *slot, SidecarSlot::Starting);
+        drop(slot);
+        drop(previous);
+        if self.shutting_down.load(Ordering::Acquire) {
+            return self.finish_start(Err(SHUTDOWN_ERROR.into()));
+        }
+        self.finish_start(start())
     }
 
-    fn replace(
-        slot: &mut SidecarSlot,
-        start: impl FnOnce() -> Result<Sidecar, String>,
-    ) -> Result<ServerConnectionInfo, String> {
-        // Drop the old process before a replacement can acquire the workspace database.
-        *slot = SidecarSlot::New;
-        match start() {
+    fn finish_start(&self, result: Result<Sidecar, String>) -> Result<ServerConnectionInfo, String> {
+        let mut slot = self.inner.lock().map_err(|err| err.to_string())?;
+        if self.shutting_down.load(Ordering::Acquire) {
+            *slot = SidecarSlot::Failed(SHUTDOWN_ERROR.into());
+            self.ready.notify_all();
+            drop(slot);
+            drop(result);
+            return Err(SHUTDOWN_ERROR.into());
+        }
+        match result {
             Ok(sidecar) => {
                 let connection = sidecar.connection.clone();
                 *slot = SidecarSlot::Running(sidecar);
+                self.ready.notify_all();
                 Ok(connection)
             }
             Err(error) => {
                 *slot = SidecarSlot::Failed(error.clone());
+                self.ready.notify_all();
                 Err(error)
             }
         }
     }
 
     pub fn shutdown(&self) {
-        if let Ok(mut slot) = self.slot.lock() {
-            *slot = SidecarSlot::Failed("The desktop application is shutting down.".into());
-        }
+        self.shutting_down.store(true, Ordering::Release);
+        let previous = if let Ok(mut slot) = self.inner.lock() {
+            let prev = std::mem::replace(&mut *slot, SidecarSlot::Failed(SHUTDOWN_ERROR.into()));
+            self.ready.notify_all();
+            Some(prev)
+        } else {
+            None
+        };
+        drop(previous);
     }
 }
 
@@ -176,6 +234,7 @@ impl Sidecar {
             let mut reader = BufReader::new(stdout);
             let mut line = String::new();
             let mut sent_ready = false;
+            let mut log_file: Option<fs::File> = None;
             loop {
                 line.clear();
                 match reader.read_line(&mut line) {
@@ -192,8 +251,21 @@ impl Sidecar {
                             if let Ok(frame) = serde_json::from_str::<HandshakeFrame>(line.trim()) {
                                 if frame.event == "ready" {
                                     sent_ready = true;
+                                    log_file = None;
                                     let _ = tx.send(Ok(frame));
+                                    continue;
                                 }
+                            }
+                            if log_file.is_none() {
+                                log_file = open_sidecar_log();
+                            }
+                            if let Some(file) = log_file.as_mut() {
+                                let _ = write!(file, "[stdout] {line}");
+                                if !line.ends_with('\n') {
+                                    let _ = writeln!(file);
+                                }
+                            } else {
+                                eprint!("[sidecar stdout] {line}");
                             }
                         }
                     }
@@ -246,33 +318,47 @@ impl Drop for Sidecar {
         // Closing stdin triggers the Python stdin watchdog and a graceful WAL checkpoint.
         self.stdin_guard.take();
         if let Some(mut child) = self.child.take() {
+            let mut reaped = false;
             let deadline = Instant::now() + GRACEFUL_SHUTDOWN_TIMEOUT;
             while Instant::now() < deadline {
                 match child.try_wait() {
                     Ok(None) => std::thread::sleep(Duration::from_millis(50)),
-                    _ => break,
+                    Ok(Some(_)) => {
+                        reaped = true;
+                        break;
+                    }
+                    Err(_) => break,
                 }
             }
-            terminate(&mut child);
+            if !reaped {
+                terminate(&mut child);
+            }
         }
     }
 }
 
 fn terminate(child: &mut Child) {
+    let reaped = matches!(child.try_wait(), Ok(Some(_)));
     #[cfg(unix)]
-    // The child owns a separate process group created by spawn().
-    unsafe {
-        libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
+    if !reaped {
+        // The child owns a separate process group created by spawn().
+        unsafe {
+            libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
+        }
     }
     #[cfg(windows)]
-    if matches!(child.try_wait(), Ok(None)) {
+    {
+        // Child keeps its process handle open until drop, preventing PID reuse.
+        // /T cleans up orphan grandchildren even if the outer launcher exited quickly.
         let _ = Command::new("taskkill")
             .creation_flags(CREATE_NO_WINDOW)
             .args(["/PID", &child.id().to_string(), "/T", "/F"])
             .status();
     }
-    let _ = child.kill();
-    let _ = child.wait();
+    if !reaped {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 }
 
 #[cfg(debug_assertions)]
@@ -350,11 +436,27 @@ fn open_sidecar_log() -> Option<fs::File> {
     let home = user_home_dir()?;
     let dir = home.join(".memcanvas");
     fs::create_dir_all(&dir).ok()?;
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(dir.join("sidecar.log"))
-        .ok()
+    open_sidecar_log_at(&dir.join("sidecar.log"))
+}
+
+fn open_sidecar_log_at(log_path: &Path) -> Option<fs::File> {
+    let mut truncate = false;
+    if let Ok(meta) = fs::metadata(log_path) {
+        if meta.len() > MAX_SIDECAR_LOG_BYTES {
+            let backup = log_path.with_extension("log.old");
+            if fs::rename(log_path, backup).is_err() {
+                truncate = true;
+            }
+        }
+    }
+    let mut opts = OpenOptions::new();
+    opts.create(true).write(true);
+    if truncate {
+        opts.truncate(true);
+    } else {
+        opts.append(true);
+    }
+    opts.open(log_path).ok()
 }
 
 fn find_bundled_sidecar() -> Option<PathBuf> {
@@ -412,7 +514,7 @@ mod tests {
 
         let state = SidecarState::default();
         let first = state.restart_with(|| fixture(40001, "first")).unwrap();
-        let previous_pid = match &*state.slot.lock().unwrap() {
+        let previous_pid = match &*state.inner.lock().unwrap() {
             SidecarSlot::Running(instance) => instance.child.as_ref().unwrap().id(),
             _ => panic!("expected a running sidecar"),
         };
@@ -431,6 +533,110 @@ mod tests {
             .is_err());
         assert_eq!(state.connection().unwrap_err(), "handshake failed");
         assert!(state.restart_with(|| fixture(40003, "third")).is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn shutdown_during_start_does_not_block_and_terminates_late_sidecar() {
+        use std::sync::Arc;
+
+        let state = Arc::new(SidecarState::default());
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let spawned_pid = Arc::new(Mutex::new(None));
+
+        let worker_state = Arc::clone(&state);
+        let worker_pid = Arc::clone(&spawned_pid);
+        let handle = std::thread::spawn(move || {
+            worker_state.connection_with(|| {
+                entered_tx.send(()).unwrap();
+                release_rx.recv().unwrap();
+                let mut cmd = Command::new("/bin/sh");
+                cmd.args([
+                    "-c",
+                    r#"printf '{"event":"ready","host":"127.0.0.1","port":40011,"protocol":1}\n'; read -r line"#,
+                ]);
+                let sidecar = Sidecar::spawn(cmd, "late".into())?;
+                *worker_pid.lock().unwrap() = sidecar.child.as_ref().map(Child::id);
+                Ok(sidecar)
+            })
+        });
+
+        entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        let shutdown_started = Instant::now();
+        state.shutdown();
+        assert!(
+            shutdown_started.elapsed() < Duration::from_secs(1),
+            "shutdown blocked on in-flight startup"
+        );
+
+        release_tx.send(()).unwrap();
+        let result = handle.join().unwrap();
+        assert_eq!(result.unwrap_err(), SHUTDOWN_ERROR);
+        let pid = spawned_pid.lock().unwrap().expect("late sidecar pid");
+        let alive = unsafe { libc::kill(pid as libc::pid_t, 0) } == 0;
+        assert!(!alive, "late-starting sidecar must be terminated immediately");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn connection_transitions_running_to_failed_when_child_exits() {
+        let state = SidecarState::default();
+        let info = state
+            .connection_with(|| {
+                let mut cmd = Command::new("/bin/sh");
+                cmd.args([
+                    "-c",
+                    r#"printf '{"event":"ready","host":"127.0.0.1","port":40012,"protocol":1}\n'; exit 1"#,
+                ]);
+                Sidecar::spawn(cmd, "ephemeral".into())
+            })
+            .unwrap();
+        assert_eq!(info.base_url, "http://127.0.0.1:40012");
+
+        let pid = match &*state.inner.lock().unwrap() {
+            SidecarSlot::Running(instance) => instance.child.as_ref().unwrap().id(),
+            _ => panic!("expected a running sidecar"),
+        };
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline {
+            if let Ok(mut slot) = state.inner.lock() {
+                if let SidecarSlot::Running(instance) = &mut *slot {
+                    if matches!(instance.child.as_mut().unwrap().try_wait(), Ok(Some(_))) {
+                        break;
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+
+        assert_eq!(state.connection().unwrap_err(), EXITED_ERROR);
+        assert!(matches!(
+            &*state.inner.lock().unwrap(),
+            SidecarSlot::Failed(err) if err == EXITED_ERROR
+        ));
+        assert_eq!(state.connection().unwrap_err(), EXITED_ERROR);
+        let alive = unsafe { libc::kill(pid as libc::pid_t, 0) } == 0;
+        assert!(!alive);
+    }
+
+    #[test]
+    fn rotates_sidecar_log_over_five_mb() {
+        let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        fs::create_dir_all(&root).unwrap();
+        let log_path = root.join("sidecar.log");
+        let backup_path = root.join("sidecar.log.old");
+        let oversized = fs::File::create(&log_path).unwrap();
+        oversized.set_len(MAX_SIDECAR_LOG_BYTES + 1).unwrap();
+        drop(oversized);
+
+        let mut file = open_sidecar_log_at(&log_path).expect("rotated log file");
+        writeln!(file, "fresh").unwrap();
+        drop(file);
+
+        assert!(backup_path.is_file());
+        assert_eq!(fs::read_to_string(&log_path).unwrap(), "fresh\n");
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

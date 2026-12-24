@@ -1,4 +1,3 @@
-mod secrets;
 mod sidecar;
 
 use sidecar::{ServerConnectionInfo, SidecarState};
@@ -30,12 +29,16 @@ fn is_safe_external_url(url: &str) -> bool {
 }
 
 #[tauri::command]
-fn open_external_url(url: String) -> Result<(), String> {
-    let trimmed = url.trim();
-    if !is_safe_external_url(trimmed) {
-        return Err("Only http:// and https:// URLs can be opened externally".to_string());
-    }
-    open_with_system(trimmed)
+async fn open_external_url(url: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let trimmed = url.trim();
+        if !is_safe_external_url(trimmed) {
+            return Err("Only http:// and https:// URLs can be opened externally".to_string());
+        }
+        open_with_system(trimmed)
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 fn open_with_system(target: &str) -> Result<(), String> {
@@ -71,8 +74,18 @@ fn workspace_source(path: &Path) -> Option<PathBuf> {
         .ok()
 }
 
-#[tauri::command]
-fn find_local_workspace(
+fn strip_windows_verbatim_prefix(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    if let Some(unc) = raw.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc}")
+    } else if let Some(rest) = raw.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        raw.into_owned()
+    }
+}
+
+fn find_local_workspace_sync(
     folder: String,
     workspaces_root: Option<String>,
 ) -> Result<Option<PathBuf>, String> {
@@ -112,10 +125,22 @@ fn find_local_workspace(
 }
 
 #[tauri::command]
-fn open_workspace_pdf(workspace_dir: String, path: String) -> Result<(), String> {
+async fn find_local_workspace(
+    folder: String,
+    workspaces_root: Option<String>,
+) -> Result<Option<PathBuf>, String> {
+    tauri::async_runtime::spawn_blocking(move || find_local_workspace_sync(folder, workspaces_root))
+        .await
+        .map_err(|err| err.to_string())?
+}
+
+fn resolve_workspace_pdf(workspace_dir: &str, path: &str) -> Result<String, String> {
     let workspace = PathBuf::from(workspace_dir)
         .canonicalize()
         .map_err(|e| e.to_string())?;
+    if !is_workspace(&workspace) {
+        return Err("Only PDF files stored in the project can be opened.".into());
+    }
     let candidate = workspace
         .join(path)
         .canonicalize()
@@ -124,15 +149,27 @@ fn open_workspace_pdf(workspace_dir: String, path: String) -> Result<(), String>
         .extension()
         .and_then(|ext| ext.to_str())
         .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"));
-    if !candidate.is_file()
-        || !is_pdf
-        || !["artifacts", "corpus"]
-            .iter()
-            .any(|dir| candidate.starts_with(workspace.join(dir)))
-    {
+    let allowed = ["artifacts", "corpus"].iter().any(|dir| {
+        workspace
+            .join(dir)
+            .canonicalize()
+            .is_ok_and(|canonical_dir| candidate.starts_with(canonical_dir))
+    });
+    if !candidate.is_file() || !is_pdf || !allowed {
         return Err("Only PDF files stored in the project can be opened.".into());
     }
-    open_with_system(candidate.to_str().ok_or("Unsupported PDF path")?)
+    let _ = candidate.to_str().ok_or("Unsupported PDF path")?;
+    Ok(strip_windows_verbatim_prefix(&candidate))
+}
+
+#[tauri::command]
+async fn open_workspace_pdf(workspace_dir: String, path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = resolve_workspace_pdf(&workspace_dir, &path)?;
+        open_with_system(&target)
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -155,8 +192,6 @@ pub fn run() {
             open_external_url,
             find_local_workspace,
             open_workspace_pdf,
-            secrets::get_secret,
-            secrets::set_secret,
         ])
         .build(tauri::generate_context!())
         .expect("error while building MemCanvas Tauri application");
@@ -172,8 +207,12 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{find_local_workspace, is_safe_external_url};
+    use super::{
+        find_local_workspace_sync, is_safe_external_url, resolve_workspace_pdf,
+        strip_windows_verbatim_prefix,
+    };
     use std::fs;
+    use std::path::Path;
     use uuid::Uuid;
 
     #[test]
@@ -185,7 +224,7 @@ mod tests {
         fs::create_dir_all(&project).unwrap();
         fs::create_dir_all(&central).unwrap();
         let discover = || {
-            find_local_workspace(
+            find_local_workspace_sync(
                 project.to_str().unwrap().into(),
                 Some(workspaces.to_str().unwrap().into()),
             )
@@ -225,5 +264,52 @@ mod tests {
         assert!(!is_safe_external_url("file:///etc/passwd"));
         assert!(!is_safe_external_url("javascript:alert(1)"));
         assert!(!is_safe_external_url("https://example.com/\nnewline"));
+    }
+
+    #[test]
+    fn strips_windows_verbatim_prefixes() {
+        assert_eq!(
+            strip_windows_verbatim_prefix(Path::new(r"\\?\C:\Users\alice\paper.pdf")),
+            r"C:\Users\alice\paper.pdf"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(Path::new(r"\\?\UNC\server\share\paper.pdf")),
+            r"\\server\share\paper.pdf"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(Path::new("/Users/alice/paper.pdf")),
+            "/Users/alice/paper.pdf"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolves_workspace_pdf_and_handles_symlinked_dirs() {
+        use std::os::unix::fs::symlink;
+
+        let root = std::env::temp_dir().join(format!("memcanvas-pdf-test-{}", Uuid::new_v4()));
+        let ws = root.join("ws");
+        let real_artifacts = root.join("real_artifacts");
+        let outside = root.join("outside");
+        fs::create_dir_all(&ws).unwrap();
+        fs::create_dir_all(&real_artifacts).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        let good_pdf = real_artifacts.join("doc.pdf");
+        let outside_pdf = outside.join("secret.pdf");
+        fs::write(&good_pdf, b"%PDF-1.4").unwrap();
+        fs::write(&outside_pdf, b"%PDF-1.4").unwrap();
+        symlink(&real_artifacts, ws.join("artifacts")).unwrap();
+        symlink(&outside_pdf, real_artifacts.join("escape.pdf")).unwrap();
+
+        // Missing workspace marker must fail.
+        assert!(resolve_workspace_pdf(ws.to_str().unwrap(), "artifacts/doc.pdf").is_err());
+
+        fs::write(ws.join("memcanvas.db"), []).unwrap();
+        let resolved = resolve_workspace_pdf(ws.to_str().unwrap(), "artifacts/doc.pdf").unwrap();
+        assert_eq!(resolved, good_pdf.canonicalize().unwrap().to_str().unwrap());
+        assert!(resolve_workspace_pdf(ws.to_str().unwrap(), "artifacts/escape.pdf").is_err());
+        assert!(resolve_workspace_pdf(ws.to_str().unwrap(), "../outside/secret.pdf").is_err());
+
+        fs::remove_dir_all(root).unwrap();
     }
 }
