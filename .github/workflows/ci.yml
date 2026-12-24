@@ -15,10 +15,11 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
+          enable-cache: true
       - name: Install Python workspace dependencies
-        run: uv sync --all-packages
+        run: uv sync --frozen --all-packages
       - name: Lint with Ruff
-        run: uv run ruff check packages tests
+        run: uv run ruff check packages tests scripts
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -28,6 +29,8 @@ jobs:
         run: npm --prefix apps/desktop ci --ignore-scripts
       - name: Run product pytest suite
         run: uv run --frozen pytest -v
+      - name: Check OpenAPI schema sync
+        run: uv run --frozen python scripts/ratchets/check_openapi_sync.py
 
   frontend:
     name: Desktop / Web Frontend
@@ -46,9 +49,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@v5
       - name: Check architecture and lazy bundles
-        run: python scripts/ratchets/run_all.py --require-dist
+        run: python scripts/ratchets/run_all.py --require-dist --skip-openapi
       - name: Run Vitest suite
         run: npm --prefix apps/desktop test
 
@@ -62,5 +64,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "apps/desktop/src-tauri -> target"
       - name: Check and test Rust sidecar & commands
         run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml

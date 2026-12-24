@@ -39,7 +39,6 @@ HIDDEN_IMPORTS = (
     "memcanvas",
     "memcanvas_mcp",
     "memcanvas_server",
-    "memharness_memory",
 )
 EXCLUDED_MODULES = (
     "fastembed",
@@ -127,6 +126,57 @@ def _smoke_test_mcp(binary: Path, directory: Path, env: dict[str, str]) -> None:
         raise RuntimeError(f"Unexpected MCP tool list: {sorted(n for n in tool_names if n)}")
 
 
+def _smoke_test_harness_mcp(binary: Path, directory: Path, env: dict[str, str]) -> None:
+    mcp_log = directory / "harness-mcp-stderr.log"
+    init_id = "初始化"
+    requests = (
+        json.dumps(
+            {"jsonrpc": "2.0", "id": init_id, "method": "initialize", "params": {}},
+            ensure_ascii=False,
+        )
+        + "\n"
+        + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+        + "\n"
+    )
+    with mcp_log.open("wb") as stderr:
+        proc = subprocess.run(
+            [
+                str(binary),
+                "--harness-mcp",
+                "--workspace-dir",
+                str(directory / "workspace"),
+            ],
+            input=requests,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            cwd=directory,
+            env=env,
+            timeout=SMOKE_TIMEOUT,
+            check=False,
+        )
+        stderr.write(proc.stderr.encode("utf-8", errors="replace"))
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"Sidecar --harness-mcp exited with status {proc.returncode}.\n{proc.stderr}".rstrip()
+        )
+    frames = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+    if len(frames) < 2:
+        raise RuntimeError(
+            f"Expected 2 harness MCP JSON-RPC responses, got {len(frames)}: {proc.stdout!r}"
+        )
+    init_resp, list_resp = frames[0], frames[1]
+    if init_resp.get("id") != init_id or "serverInfo" not in (init_resp.get("result") or {}):
+        raise RuntimeError(f"Invalid harness MCP initialize response: {init_resp!r}")
+    tools = (list_resp.get("result") or {}).get("tools") or []
+    tool_names = {tool.get("name") for tool in tools if isinstance(tool, dict)}
+    if "memharness_thread_read" not in tool_names:
+        raise RuntimeError(
+            f"Unexpected harness MCP tool list: {sorted(n for n in tool_names if n)}"
+        )
+
+
 def smoke_test(binary: Path) -> None:
     with TemporaryDirectory(prefix="memcanvas-sidecar-smoke-") as temporary:
         directory = Path(temporary)
@@ -200,8 +250,10 @@ def smoke_test(binary: Path) -> None:
             finally:
                 reader.join(timeout=1)
         _smoke_test_mcp(binary, directory, env)
+        _smoke_test_harness_mcp(binary, directory, env)
     print(
-        "Smoke test passed: HTTP ready handshake, --mcp stdio handshake, and clean stdin EOF exit."
+        "Smoke test passed: HTTP ready handshake, --mcp and --harness-mcp stdio handshakes, "
+        "and clean stdin EOF exit."
     )
 
 
@@ -255,12 +307,12 @@ def main() -> None:
         for module in HIDDEN_IMPORTS:
             spec_args.extend(("--hidden-import", module))
         if args.include_research:
-            # The local embedder is discovered through package entry point metadata.
-            spec_args.extend(("--copy-metadata", "memcanvas-eval"))
-            spec_args.extend(("--hidden-import", "memcanvas_eval.embeddings"))
-        else:
-            for module in EXCLUDED_MODULES:
-                spec_args.extend(("--exclude-module", module))
+            parser.error(
+                "--include-research is deprecated and unsupported: "
+                "memcanvas-eval is no longer bundled with the sidecar."
+            )
+        for module in EXCLUDED_MODULES:
+            spec_args.extend(("--exclude-module", module))
         spec_args.append(str(wrapper))
         mac_bundle = sys.platform == "darwin" and args.layout == "onedir"
         if mac_bundle:

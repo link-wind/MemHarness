@@ -32,10 +32,13 @@ USER memcanvas
 ENV MEMCANVAS_WEB_DIST=/app/web-dist
 ENV MEMCANVAS_WORKSPACES_ROOT=/data
 ENV PYTHONUNBUFFERED=1
+# Binding to 0.0.0.0 requires MEMCANVAS_AUTH_TOKEN unless explicitly opted out
+# (e.g. docker-compose.yml sets MEMCANVAS_ALLOW_INSECURE_NO_AUTH=1 for loopback-only ports).
+ENV MEMCANVAS_ALLOW_INSECURE_NO_AUTH=0
 
 EXPOSE 8765
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=3)"
 
-CMD ["uv", "run", "--no-sync", "memcanvas-server", "--host", "0.0.0.0", "--port", "8765", "--workspace", "/data/workspace", "--web-dist", "/app/web-dist"]
+CMD ["/app/.venv/bin/memcanvas-server", "--host", "0.0.0.0", "--port", "8765", "--workspace", "/data/workspace", "--web-dist", "/app/web-dist"]

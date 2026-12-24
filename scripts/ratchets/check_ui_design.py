@@ -25,13 +25,10 @@ ALLOWED_CSS = {
 # Token source and intentional domain/data visualizations exempt from raw-hex check.
 RAW_HEX_EXEMPT = {
     "apps/desktop/src/styles/app.css",
-    "apps/desktop/src/features/canvas/canvasColors.ts",
-    "apps/desktop/src/features/canvas/CanvasMiniMap.tsx",
-    "apps/desktop/src/features/canvas/edgeGeometry.ts",
-    "apps/desktop/src/features/canvas/SmartAvoidEdge.tsx",
 }
 
 HEX_RE = re.compile(r"(?<![&\w-])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b")
+INLINE_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/")
 
 
 def load_baseline(path: Path) -> dict[str, int]:
@@ -71,13 +68,14 @@ def scan_raw_hex(root: Path) -> tuple[list[str], dict[str, int]]:
         if ".test." in path.name or ".generated." in path.name or rel in RAW_HEX_EXEMPT:
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
-        # Ignore full-line comments
+        # Strip inline /* ... */ comments and ignore full-line comments
         hits = 0
         for line in text.splitlines():
-            stripped = line.strip()
+            cleaned = INLINE_BLOCK_COMMENT_RE.sub("", line)
+            stripped = cleaned.strip()
             if stripped.startswith("//") or stripped.startswith("/*") or stripped.startswith("*"):
                 continue
-            hits += len(HEX_RE.findall(line))
+            hits += len(HEX_RE.findall(cleaned))
         if hits:
             counts[rel] = hits
     return new_css, counts

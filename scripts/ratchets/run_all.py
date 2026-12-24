@@ -14,6 +14,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prune", action="store_true")
     parser.add_argument("--require-dist", action="store_true")
+    parser.add_argument("--skip-openapi", action="store_true")
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args()
     root = args.root.resolve()
@@ -25,7 +26,7 @@ def main() -> int:
         [sys.executable, SCRIPTS / "check_package_boundaries.py", *shared],
         [sys.executable, SCRIPTS / "check_ui_design.py", *shared, *shrink],
     ]
-    if (root / "packages/memcanvas-server").is_dir() or root == ROOT:
+    if not args.skip_openapi and ((root / "packages/memcanvas-server").is_dir() or root == ROOT):
         checks.append([sys.executable, SCRIPTS / "check_openapi_sync.py", *shared])
     desktop = root / "apps/desktop"
     if (desktop / "dist").is_dir():

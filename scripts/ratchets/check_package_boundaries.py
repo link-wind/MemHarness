@@ -22,7 +22,7 @@ FORBIDDEN = {
     "memharness-memory": RESEARCH | {"memcanvas_server", "fastapi", "uvicorn"},
     "memharness-guards": RESEARCH | {"memcanvas_server", "memcanvas", "fastapi", "uvicorn"},
     "memharness-cli": RESEARCH,
-    "memcanvas-server": RESEARCH,
+    "memcanvas-server": RESEARCH | {"memharness_cli", "memharness_guards"},
 }
 
 

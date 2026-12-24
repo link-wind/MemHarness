@@ -57,6 +57,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
+          enable-cache: true
       - uses: dtolnay/rust-toolchain@stable
       - name: Install sidecar dependencies
         run: uv sync --no-dev --all-packages
