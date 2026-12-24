@@ -178,12 +178,12 @@ class RunTraces(RunRecords):
                     "resource": {
                         "attributes": [
                             _otlp_attr("service.name", "memcanvas"),
-                            _otlp_attr("service.version", "0.7.0"),
+                            _otlp_attr("service.version", "0.7.1"),
                         ]
                     },
                     "scopeSpans": [
                         {
-                            "scope": {"name": "memcanvas.runtime", "version": "0.7.0"},
+                            "scope": {"name": "memcanvas.runtime", "version": "0.7.1"},
                             "spans": otlp_spans,
                         }
                     ],

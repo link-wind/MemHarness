@@ -106,7 +106,7 @@ async def _codex(process: asyncio.subprocess.Process) -> dict[str, Any]:
         return {}
 
     async with asyncio.timeout(6):
-        await rpc(1, "initialize", {"clientInfo": {"name": "memcanvas", "version": "0.7.0"}})
+        await rpc(1, "initialize", {"clientInfo": {"name": "memcanvas", "version": "0.7.1"}})
         await rpc(None, "initialized", {})
         reply = await rpc(2, "account/read", {"refreshToken": False})
     kind = classify_codex_account(reply)

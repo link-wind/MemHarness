@@ -250,14 +250,14 @@ def test_server_routes_lifecycle_through_memcanvas_provider(tmp_path: Path, monk
     # Verify version alignment for memcanvas-server and memharness-mcp
     app = create_app(tmp_path / "ver_ws", workspaces_root=tmp_path)
     try:
-        assert app.version == "0.7.0"
+        assert app.version == "0.7.1"
     finally:
         app.state.memcanvas.close()
 
     mcp_srv = HarnessMCPServer(MagicMock())
     init_resp = mcp_srv.handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
     assert init_resp["result"]["serverInfo"]["name"] == "memharness-mcp"
-    assert init_resp["result"]["serverInfo"]["version"] == "0.7.0"
+    assert init_resp["result"]["serverInfo"]["version"] == "0.7.1"
 
 
 def test_headless_cli_non_git_folder_uses_folder_command(tmp_path: Path, monkeypatch, capsys) -> None:
