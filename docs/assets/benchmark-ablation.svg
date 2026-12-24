@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 560" width="980" height="560" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="980" height="560" rx="14" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="28" y="38" fill="#e6edf3" font-size="20" font-weight="700">MemHarness Multi-Session Coding &amp; Memory Ablation</text>
+<text x="28" y="60" fill="#8b949e" font-size="12">mode=replay · driver=replay-actor · budget=450 tok · 20 tasks/baseline</text>
+<rect x="28" y="82" width="450" height="214" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="46" y="108" fill="#e6edf3" font-size="14" font-weight="600">Task Pass Rate (%)</text>
+<text x="46" y="126" fill="#8b949e" font-size="11">Higher is better · 5 tracks × 4 sequential sessions</text>
+<line x1="74" y1="248.0" x2="458" y2="248.0" stroke="#21262d" stroke-width="1"/>
+<text x="66" y="252.0" text-anchor="end" fill="#8b949e" font-size="10">0%</text>
+<line x1="74" y1="223.0" x2="458" y2="223.0" stroke="#21262d" stroke-width="1"/>
+<text x="66" y="227.0" text-anchor="end" fill="#8b949e" font-size="10">25%</text>
+<line x1="74" y1="198.0" x2="458" y2="198.0" stroke="#21262d" stroke-width="1"/>
+<text x="66" y="202.0" text-anchor="end" fill="#8b949e" font-size="10">50%</text>
+<line x1="74" y1="173.0" x2="458" y2="173.0" stroke="#21262d" stroke-width="1"/>
+<text x="66" y="177.0" text-anchor="end" fill="#8b949e" font-size="10">75%</text>
+<line x1="74" y1="148.0" x2="458" y2="148.0" stroke="#21262d" stroke-width="1"/>
+<text x="66" y="152.0" text-anchor="end" fill="#8b949e" font-size="10">100%</text>
+<rect x="92.0" y="173.0" width="28.0" height="75.0" rx="4" fill="#6e7681" fill-opacity="0.48"/>
+<rect x="124.0" y="173.0" width="28.0" height="75.0" rx="4" fill="#6e7681"/>
+<text x="106.0" y="168.0" text-anchor="middle" fill="#8b949e" font-size="9.5">75</text>
+<text x="138.0" y="168.0" text-anchor="middle" fill="#e6edf3" font-size="9.5" font-weight="600">75</text>
+<text x="122.0" y="266.0" text-anchor="middle" fill="#e6edf3" font-size="11">No Memory</text>
+<rect x="188.0" y="173.0" width="28.0" height="75.0" rx="4" fill="#d29922" fill-opacity="0.48"/>
+<rect x="220.0" y="173.0" width="28.0" height="75.0" rx="4" fill="#d29922"/>
+<text x="202.0" y="168.0" text-anchor="middle" fill="#8b949e" font-size="9.5">75</text>
+<text x="234.0" y="168.0" text-anchor="middle" fill="#e6edf3" font-size="9.5" font-weight="600">75</text>
+<text x="218.0" y="266.0" text-anchor="middle" fill="#e6edf3" font-size="11">Flat MD</text>
+<rect x="284.0" y="158.0" width="28.0" height="90.0" rx="4" fill="#58a6ff" fill-opacity="0.48"/>
+<rect x="316.0" y="158.0" width="28.0" height="90.0" rx="4" fill="#58a6ff"/>
+<text x="298.0" y="153.0" text-anchor="middle" fill="#8b949e" font-size="9.5">90</text>
+<text x="330.0" y="153.0" text-anchor="middle" fill="#e6edf3" font-size="9.5" font-weight="600">90</text>
+<text x="314.0" y="266.0" text-anchor="middle" fill="#e6edf3" font-size="11">Lexical RAG</text>
+<rect x="380.0" y="153.0" width="28.0" height="95.0" rx="4" fill="#3fb950" fill-opacity="0.48"/>
+<rect x="412.0" y="148.0" width="28.0" height="100.0" rx="4" fill="#3fb950"/>
+<text x="394.0" y="148.0" text-anchor="middle" fill="#8b949e" font-size="9.5">95</text>
+<text x="426.0" y="143.0" text-anchor="middle" fill="#e6edf3" font-size="9.5" font-weight="600">100</text>
+<text x="410.0" y="266.0" text-anchor="middle" fill="#e6edf3" font-size="11">MemHarness</text>
+<text x="460" y="108" text-anchor="end" fill="#8b949e" font-size="10">Pass@1 (light) · Final (solid)</text>
+<rect x="502" y="82" width="450" height="214" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="520" y="108" fill="#e6edf3" font-size="14" font-weight="600">Invariant Regression Rate (%)</text>
+<text x="520" y="126" fill="#8b949e" font-size="11">Lower is better · Guarded S4 tasks violating S1 invariant</text>
+<line x1="548" y1="248.0" x2="932" y2="248.0" stroke="#21262d" stroke-width="1"/>
+<text x="540" y="252.0" text-anchor="end" fill="#8b949e" font-size="10">0%</text>
+<line x1="548" y1="223.0" x2="932" y2="223.0" stroke="#21262d" stroke-width="1"/>
+<text x="540" y="227.0" text-anchor="end" fill="#8b949e" font-size="10">25%</text>
+<line x1="548" y1="198.0" x2="932" y2="198.0" stroke="#21262d" stroke-width="1"/>
+<text x="540" y="202.0" text-anchor="end" fill="#8b949e" font-size="10">50%</text>
+<line x1="548" y1="173.0" x2="932" y2="173.0" stroke="#21262d" stroke-width="1"/>
+<text x="540" y="177.0" text-anchor="end" fill="#8b949e" font-size="10">75%</text>
+<line x1="548" y1="148.0" x2="932" y2="148.0" stroke="#21262d" stroke-width="1"/>
+<text x="540" y="152.0" text-anchor="end" fill="#8b949e" font-size="10">100%</text>
+<rect x="566.0" y="148.0" width="28.0" height="100.0" rx="4" fill="#6e7681" fill-opacity="0.48"/>
+<rect x="598.0" y="148.0" width="28.0" height="100.0" rx="4" fill="#6e7681"/>
+<text x="580.0" y="143.0" text-anchor="middle" fill="#8b949e" font-size="9.5">100</text>
+<text x="612.0" y="143.0" text-anchor="middle" fill="#e6edf3" font-size="9.5" font-weight="600">100</text>
+<text x="596.0" y="266.0" text-anchor="middle" fill="#e6edf3" font-size="11">No Memory</text>
+<rect x="662.0" y="168.0" width="28.0" height="80.0" rx="4" fill="#d29922" fill-opacity="0.48"/>
+<rect x="694.0" y="168.0" width="28.0" height="80.0" rx="4" fill="#d29922"/>
+<text x="676.0" y="163.0" text-anchor="middle" fill="#8b949e" font-size="9.5">80</text>
+<text x="708.0" y="163.0" text-anchor="middle" fill="#e6edf3" font-size="9.5" font-weight="600">80</text>
+<text x="692.0" y="266.0" text-anchor="middle" fill="#e6edf3" font-size="11">Flat MD</text>
+<rect x="758.0" y="228.0" width="28.0" height="20.0" rx="4" fill="#58a6ff" fill-opacity="0.48"/>
+<rect x="790.0" y="228.0" width="28.0" height="20.0" rx="4" fill="#58a6ff"/>
+<text x="772.0" y="223.0" text-anchor="middle" fill="#8b949e" font-size="9.5">20</text>
+<text x="804.0" y="223.0" text-anchor="middle" fill="#e6edf3" font-size="9.5" font-weight="600">20</text>
+<text x="788.0" y="266.0" text-anchor="middle" fill="#e6edf3" font-size="11">Lexical RAG</text>
+<rect x="854.0" y="248.0" width="28.0" height="0.0" rx="4" fill="#3fb950" fill-opacity="0.48"/>
+<rect x="886.0" y="248.0" width="28.0" height="0.0" rx="4" fill="#3fb950"/>
+<text x="868.0" y="243.0" text-anchor="middle" fill="#8b949e" font-size="9.5">0</text>
+<text x="900.0" y="243.0" text-anchor="middle" fill="#e6edf3" font-size="9.5" font-weight="600">0</text>
+<text x="884.0" y="266.0" text-anchor="middle" fill="#e6edf3" font-size="11">MemHarness</text>
+<text x="934" y="108" text-anchor="end" fill="#8b949e" font-size="10">Attempt 1 (light) · Final (solid)</text>
+<rect x="28" y="316" width="450" height="214" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="46" y="342" fill="#e6edf3" font-size="14" font-weight="600">Stale-Rule Catch Rate (%)</text>
+<text x="46" y="360" fill="#8b949e" font-size="11">Higher is better · Drifted SHA-256 code_ref flagged before edit</text>
+<line x1="74" y1="482.0" x2="458" y2="482.0" stroke="#21262d" stroke-width="1"/>
+<text x="66" y="486.0" text-anchor="end" fill="#8b949e" font-size="10">0%</text>
+<line x1="74" y1="457.0" x2="458" y2="457.0" stroke="#21262d" stroke-width="1"/>
+<text x="66" y="461.0" text-anchor="end" fill="#8b949e" font-size="10">25%</text>
+<line x1="74" y1="432.0" x2="458" y2="432.0" stroke="#21262d" stroke-width="1"/>
+<text x="66" y="436.0" text-anchor="end" fill="#8b949e" font-size="10">50%</text>
+<line x1="74" y1="407.0" x2="458" y2="407.0" stroke="#21262d" stroke-width="1"/>
+<text x="66" y="411.0" text-anchor="end" fill="#8b949e" font-size="10">75%</text>
+<line x1="74" y1="382.0" x2="458" y2="382.0" stroke="#21262d" stroke-width="1"/>
+<text x="66" y="386.0" text-anchor="end" fill="#8b949e" font-size="10">100%</text>
+<rect x="99.0" y="482.0" width="46.0" height="0.0" rx="4" fill="#6e7681"/>
+<text x="122.0" y="476.0" text-anchor="middle" fill="#e6edf3" font-size="10.5" font-weight="600">0%</text>
+<text x="122.0" y="500.0" text-anchor="middle" fill="#e6edf3" font-size="11">No Memory</text>
+<rect x="195.0" y="482.0" width="46.0" height="0.0" rx="4" fill="#d29922"/>
+<text x="218.0" y="476.0" text-anchor="middle" fill="#e6edf3" font-size="10.5" font-weight="600">0%</text>
+<text x="218.0" y="500.0" text-anchor="middle" fill="#e6edf3" font-size="11">Flat MD</text>
+<rect x="291.0" y="482.0" width="46.0" height="0.0" rx="4" fill="#58a6ff"/>
+<text x="314.0" y="476.0" text-anchor="middle" fill="#e6edf3" font-size="10.5" font-weight="600">0%</text>
+<text x="314.0" y="500.0" text-anchor="middle" fill="#e6edf3" font-size="11">Lexical RAG</text>
+<rect x="387.0" y="382.0" width="46.0" height="100.0" rx="4" fill="#3fb950"/>
+<text x="410.0" y="376.0" text-anchor="middle" fill="#e6edf3" font-size="10.5" font-weight="600">100%</text>
+<text x="410.0" y="500.0" text-anchor="middle" fill="#e6edf3" font-size="11">MemHarness</text>
+<rect x="502" y="316" width="450" height="214" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="520" y="342" fill="#e6edf3" font-size="14" font-weight="600">Avg Context Tokens / Task</text>
+<text x="520" y="360" fill="#8b949e" font-size="11">Shared budget ceiling: 450 tokens</text>
+<line x1="548" y1="482.0" x2="932" y2="482.0" stroke="#21262d" stroke-width="1"/>
+<text x="540" y="486.0" text-anchor="end" fill="#8b949e" font-size="10">0</text>
+<line x1="548" y1="457.0" x2="932" y2="457.0" stroke="#21262d" stroke-width="1"/>
+<text x="540" y="461.0" text-anchor="end" fill="#8b949e" font-size="10">125</text>
+<line x1="548" y1="432.0" x2="932" y2="432.0" stroke="#21262d" stroke-width="1"/>
+<text x="540" y="436.0" text-anchor="end" fill="#8b949e" font-size="10">250</text>
+<line x1="548" y1="407.0" x2="932" y2="407.0" stroke="#21262d" stroke-width="1"/>
+<text x="540" y="411.0" text-anchor="end" fill="#8b949e" font-size="10">375</text>
+<line x1="548" y1="382.0" x2="932" y2="382.0" stroke="#21262d" stroke-width="1"/>
+<text x="540" y="386.0" text-anchor="end" fill="#8b949e" font-size="10">500</text>
+<rect x="573.0" y="458.4" width="46.0" height="23.6" rx="4" fill="#6e7681"/>
+<text x="596.0" y="452.4" text-anchor="middle" fill="#e6edf3" font-size="10.5" font-weight="600">118</text>
+<text x="596.0" y="500.0" text-anchor="middle" fill="#e6edf3" font-size="11">No Memory</text>
+<rect x="669.0" y="436.4" width="46.0" height="45.6" rx="4" fill="#d29922"/>
+<text x="692.0" y="430.4" text-anchor="middle" fill="#e6edf3" font-size="10.5" font-weight="600">228</text>
+<text x="692.0" y="500.0" text-anchor="middle" fill="#e6edf3" font-size="11">Flat MD</text>
+<rect x="765.0" y="462.7" width="46.0" height="19.3" rx="4" fill="#58a6ff"/>
+<text x="788.0" y="456.7" text-anchor="middle" fill="#e6edf3" font-size="10.5" font-weight="600">96</text>
+<text x="788.0" y="500.0" text-anchor="middle" fill="#e6edf3" font-size="11">Lexical RAG</text>
+<rect x="861.0" y="432.4" width="46.0" height="49.6" rx="4" fill="#3fb950"/>
+<text x="884.0" y="426.4" text-anchor="middle" fill="#e6edf3" font-size="10.5" font-weight="600">248</text>
+<text x="884.0" y="500.0" text-anchor="middle" fill="#e6edf3" font-size="11">MemHarness</text>
+<text x="28" y="546" fill="#8b949e" font-size="10.5">Replay mode exercises real Git repos, real MemCanvasWorkspace SQLite DB, SHA-256 drift detection, trace_impact, and real pytest/assertion verification under a strict information-barrier actor.</text>
+</svg>
