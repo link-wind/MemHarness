@@ -13,6 +13,7 @@ from memcanvas.domain.errors import InvalidReferenceError
 from pydantic import BaseModel, Field, StringConstraints, TypeAdapter
 
 from ..file_lock import lock_exclusive
+from ..paths import resolve_memharness_home
 from .driver import CodingAgentId, get_dialect, list_dialects
 
 ProviderInstanceId = Annotated[
@@ -38,11 +39,12 @@ class ProviderInstance(RenameInstance):
 
 
 def config_dir(state=None):
+    if explicit := getattr(state, "config_dir", None):
+        return Path(explicit).expanduser().resolve()
     return (
-        Path(
-            getattr(state, "config_dir", None)
-            or os.getenv("MEMCANVAS_CONFIG_DIR")
-            or Path.home() / ".memcanvas"
+        resolve_memharness_home(
+            config_env_override="MEMCANVAS_CONFIG_DIR",
+            legacy_rel="provider-instances.json",
         )
         .expanduser()
         .resolve()

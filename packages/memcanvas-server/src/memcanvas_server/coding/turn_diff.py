@@ -8,9 +8,10 @@ from threading import Timer
 
 from fastapi import HTTPException
 from memcanvas.engine.artifacts import load_workspace_repo_root
-from memcanvas.engine.repo_sync import _inspection_path, checkout_environment
+from memcanvas.engine.repo_sync import checkout_environment
 
 from .checkout import _DIFF_FLAGS, _fingerprint, _git, _is_git_root
+from .git_helpers import inspection_path
 from .worktree import checkout_for
 
 
@@ -28,7 +29,7 @@ def turn_diff(ws, directory, run_id, path, checkout_id, manager):
     )
     if not root or str(root) != code["workdir"] or not _is_git_root(root):
         raise HTTPException(409, "Repository binding changed")
-    _inspection_path(root, path)
+    inspection_path(root, path)
     base, head = stat["base_sha"], stat["head_sha"]
     fingerprint = stat.get("worktree_fingerprint")
     if fingerprint and _fingerprint(root / path) != fingerprint:

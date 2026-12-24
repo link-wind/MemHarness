@@ -13,6 +13,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from memcanvas_server.contracts.host_mcp import HostMcpCreate, HostMcpPatch
+from memcanvas_server.paths import resolve_memharness_home
 
 from .own_mcp_config import own_mcp_server_names
 
@@ -56,14 +57,10 @@ def default_path(*, home=None, env=None):
     )
     if override:
         return Path(override)
-    if directory := source.get("MEMHARNESS_HOME"):
-        return Path(directory).expanduser() / "mcp_servers.json"
-    base = Path(home or Path.home())
-    primary = base / ".memharness/mcp_servers.json"
-    legacy = base / ".memcanvas/mcp_servers.json"
-    if primary.exists() or not legacy.exists():
-        return primary
-    return legacy
+    return (
+        resolve_memharness_home(env=source, home=home, legacy_rel="mcp_servers.json")
+        / "mcp_servers.json"
+    )
 
 
 def read_registry(path):

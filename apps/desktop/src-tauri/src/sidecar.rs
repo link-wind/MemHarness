@@ -511,9 +511,24 @@ fn find_uv_binary() -> PathBuf {
     PathBuf::from("uv")
 }
 
+fn resolve_memharness_home_from(home: &Path, env_override: Option<std::ffi::OsString>) -> PathBuf {
+    if let Some(val) = env_override {
+        if !val.is_empty() {
+            return PathBuf::from(val);
+        }
+    }
+    let primary = home.join(".memharness");
+    let legacy = home.join(".memcanvas");
+    if primary.exists() || !legacy.exists() {
+        primary
+    } else {
+        legacy
+    }
+}
+
 fn open_sidecar_log() -> Option<fs::File> {
     let home = user_home_dir()?;
-    let dir = home.join(".memcanvas");
+    let dir = resolve_memharness_home_from(&home, std::env::var_os("MEMHARNESS_HOME"));
     fs::create_dir_all(&dir).ok()?;
     open_sidecar_log_at(&dir.join("sidecar.log"))
 }
@@ -738,5 +753,30 @@ mod tests {
         fs::write(&adjacent, "").expect("adjacent fixture");
         assert_eq!(find_sidecar_in(&dir), Some(adjacent));
         fs::remove_dir_all(root).expect("remove test fixture");
+    }
+
+    #[test]
+    fn resolves_memharness_home_with_legacy_fallback() {
+        let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let home = root.join("home");
+        let override_dir = root.join("override");
+        fs::create_dir_all(&home).unwrap();
+        let primary = home.join(".memharness");
+        let legacy = home.join(".memcanvas");
+
+        assert_eq!(resolve_memharness_home_from(&home, None), primary);
+        fs::create_dir_all(&legacy).unwrap();
+        assert_eq!(resolve_memharness_home_from(&home, None), legacy);
+        fs::create_dir_all(&primary).unwrap();
+        assert_eq!(resolve_memharness_home_from(&home, None), primary);
+        assert_eq!(
+            resolve_memharness_home_from(&home, Some(std::ffi::OsString::from(""))),
+            primary
+        );
+        assert_eq!(
+            resolve_memharness_home_from(&home, Some(override_dir.as_os_str().to_os_string())),
+            override_dir
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 }

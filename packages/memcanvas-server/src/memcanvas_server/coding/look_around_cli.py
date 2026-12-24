@@ -6,13 +6,14 @@ import re
 
 from fastapi import HTTPException
 from memcanvas.engine.artifacts import load_workspace_repo_root
-from memcanvas.engine.repo_git import _GIT_DIFF_FLAGS, _git, _is_git_repo, checkout_environment
+from memcanvas.engine.repo_git import checkout_environment
 
 from memcanvas_server.bot_home import _defaults
 from memcanvas_server.orchestration.cli_draft import run_prompt
 
 from .adapters import get_coding_adapter
 from .auto_memory import normalized, unsafe
+from .git_helpers import GIT_DIFF_FLAGS, is_git_repo, run_git
 
 TIMEOUT = 60
 _LIMITS = {"title": 120, "why": 400, "ask": 1000}
@@ -43,13 +44,13 @@ def build_prompt(directory, bot, local, previous):
         parts.append(_quote(status + (" (14 days)" if status == "started" else ""), rows[:40]))
     parts.append(_quote("local findings already covered", local[:12]))
     root = load_workspace_repo_root(directory)
-    if root and _is_git_repo(root):
+    if root and is_git_repo(root):
         for args in (
             ("status", "--short", "-uno", "--ignore-submodules=all"),
-            ("diff", *_GIT_DIFF_FLAGS, "--stat"),
+            ("diff", *GIT_DIFF_FLAGS, "--stat"),
             ("log", "-5", "--oneline"),
         ):
-            lines = (_git(root, *args) or "").splitlines()
+            lines = (run_git(root, *args) or "").splitlines()
             parts.append(
                 _quote("git " + " ".join(args), [s[:240] for s in lines[:50] if not unsafe(s)])
             )

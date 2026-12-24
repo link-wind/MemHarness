@@ -10,11 +10,11 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from pathlib import Path
 
 import uvicorn
 
 from memcanvas_server.app import create_app
+from memcanvas_server.paths import default_workspace_dir
 
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
@@ -143,7 +143,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--port", type=int, default=8765, help="Use 0 for OS-assigned free port.")
     parser.add_argument(
         "--workspace",
-        default=str(Path.home() / ".memcanvas" / "default_workspace"),
+        default=str(default_workspace_dir()),
         help="Local workspace directory containing memcanvas.db and corpus/.",
     )
     parser.add_argument("--parent-pid", type=int, default=None)

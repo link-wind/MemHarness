@@ -9,8 +9,8 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from memcanvas.domain.errors import InvalidReferenceError, RunConflictError
-from memcanvas.storage.sqlite_connection import _LockedConnection
 
+from .connection import LockedSqliteConnection
 from .migrations import migrate_harness
 from .schema import HARNESS_CORE_TABLES, HARNESS_DB_TRIGGERS, SCHEMA_SQL
 
@@ -35,7 +35,7 @@ class HarnessSQLiteStore:
         self._lock = threading.RLock()
         raw_conn = sqlite3.connect(self.db_path, check_same_thread=False)
         raw_conn.row_factory = sqlite3.Row
-        self._conn = _LockedConnection(raw_conn, self._lock)
+        self._conn = LockedSqliteConnection(raw_conn, self._lock)
         self._in_tx = False
         try:
             self._init_db()
@@ -83,7 +83,7 @@ class HarnessSQLiteStore:
         return result is not None and result[0] == "ok"
 
     @contextmanager
-    def transaction(self) -> Iterator[_LockedConnection]:
+    def transaction(self) -> Iterator[LockedSqliteConnection]:
         with self._lock:
             if self._in_tx:
                 yield self._conn

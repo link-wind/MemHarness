@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 import uuid
+from collections.abc import Mapping
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,10 +30,14 @@ from memharness_guards.cli import run_guards
 from memharness_memory import MemCanvasProvider
 
 
-def memharness_home(env: dict[str, str] | None = None) -> Path:
+def memharness_home(env: Mapping[str, str] | None = None, *, home: Path | None = None) -> Path:
     source = os.environ if env is None else env
-    override = source.get("MEMHARNESS_HOME")
-    return Path(override).expanduser() if override else Path.home() / ".memharness"
+    if override := source.get("MEMHARNESS_HOME"):
+        return Path(override).expanduser().resolve()
+    base = Path(home or Path.home())
+    primary = base / ".memharness"
+    legacy = base / ".memcanvas"
+    return primary if primary.exists() or not legacy.exists() else legacy
 
 
 def _resolve_workspace(explicit: str | None) -> Path:

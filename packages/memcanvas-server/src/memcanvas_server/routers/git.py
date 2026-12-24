@@ -8,14 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from memcanvas.domain.errors import InvalidReferenceError, MemCanvasError
 from memcanvas.engine.artifacts import load_workspace_repo_root
-from memcanvas.engine.repo_files import _inspection_path
-from memcanvas.engine.repo_git import (
-    _commit_ref,
-    _dirty_files,
-    _is_git_repo,
-    local_branches,
-    switch_local_branch,
-)
+from memcanvas.engine.repo_git import local_branches, switch_local_branch
 from memcanvas.engine.repo_sync import (
     inspect_git_diff,
     inspect_git_status,
@@ -24,6 +17,12 @@ from memcanvas.engine.repo_sync import (
 from memcanvas.storage.project_repo import current_project, project
 
 from memcanvas_server.coding.checkout import lock_repository
+from memcanvas_server.coding.git_helpers import (
+    commit_ref,
+    dirty_files,
+    inspection_path,
+    is_git_repo,
+)
 from memcanvas_server.coding.integration import (
     LineFeedbackRequest,
     MarkRetestedRequest,
@@ -56,7 +55,7 @@ from memcanvas_server.state import ServerState
 
 
 def _branches(root: Path | None) -> git.GitBranches:
-    if not root or not _is_git_repo(root):
+    if not root or not is_git_repo(root):
         return git.GitBranches(
             bound=root is not None,
             is_git_repo=False,
@@ -68,14 +67,14 @@ def _branches(root: Path | None) -> git.GitBranches:
             dirty_count=0,
         )
     branches, current = local_branches(root)
-    count = len(_dirty_files(root, required=True))
+    count = len(dirty_files(root, required=True))
     return git.GitBranches(
         bound=True,
         is_git_repo=True,
         branches=branches,
         current=current,
         detached=current is None,
-        head_sha=_commit_ref(root, "HEAD"),
+        head_sha=commit_ref(root, "HEAD"),
         dirty=bool(count),
         dirty_count=count,
     )
@@ -255,7 +254,7 @@ def router(
             root = load_workspace_repo_root(directory)
             if not root:
                 raise HTTPException(404, "No repository bound.")
-            target = _inspection_path(root, path)
+            target = inspection_path(root, path)
             if not target.is_file() or target.suffix.lower() not in {
                 ".jpg", ".jpeg", ".png", ".gif", ".webp"
             }:
@@ -286,7 +285,7 @@ def router(
             if req.canvas_id is not None:
                 _ensure_canvas_role(ws, "human", req.canvas_id, "write")
             root = load_workspace_repo_root(directory)
-            if not root or not _is_git_repo(root):
+            if not root or not is_git_repo(root):
                 raise HTTPException(409, "No Git repository bound.")
             try:
                 with lock_repository(root):

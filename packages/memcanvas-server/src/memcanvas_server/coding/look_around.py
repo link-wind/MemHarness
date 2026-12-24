@@ -8,10 +8,10 @@ from fastapi import HTTPException
 from memcanvas.domain.models import utc_now
 from memcanvas.engine.artifacts import load_workspace_repo_root
 from memcanvas.engine.composition import extract_terms
-from memcanvas.engine.repo_git import _is_git_repo
 from memharness_memory import MemCanvasProvider
 
 from .auto_memory import normalized, unsafe
+from .git_helpers import is_git_repo
 from .memory_salvage import scan_salvage_candidates
 
 
@@ -46,7 +46,7 @@ def _file_label(root, uri):
 
 def _drift(ws, directory, cid):
     root = load_workspace_repo_root(directory)
-    if not root or not _is_git_repo(root):
+    if not root or not is_git_repo(root):
         return
     report = MemCanvasProvider(ws, directory).analyze_drift(canvas_id=cid, actor_id="human")
     active = {
