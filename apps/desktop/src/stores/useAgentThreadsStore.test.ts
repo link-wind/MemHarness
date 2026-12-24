@@ -1,4 +1,4 @@
-import { useStreamingTextStore } from "./useStreamingTextStore";
+import { flushStreamingDeltas, useStreamingTextStore } from "./useStreamingTextStore";
 import { afterEach, expect, it, vi } from "vitest";
 import { MemCanvasApiClient } from "../api/client";
 import type { AgentInboxItem, AgentStreamEvent } from "../api/types";
@@ -230,6 +230,7 @@ it("uses the snapshot's retained output, then folds an interrupted process witho
   const channel=streams.get("ra")!;
   channel.emit(event("ra",7,"llm.delta",{content:"first"}));
   channel.emit(event("ra",8,"llm.delta",{content:" next"}));
+  flushStreamingDeltas();
   expect(useStreamingTextStore.getState().textByRun.ra).toBe("first next");
   vi.spyOn(client,"listAgentRuns").mockResolvedValue([{...run,status:"interrupted"}]);
   await threads().loadHistory("c");
@@ -299,6 +300,7 @@ it("recovers a delta gap at the hot cursor and commits the final authoritative a
   await vi.waitFor(() => expect(threads().runsById.ra.lastSeq).toBe(4));
   expect(threads().runsById.ra.streamingText).toBe("whole");
   channel.emit(event("ra", 5, "llm.delta", { content: "!" }));
+  flushStreamingDeltas();
   expect(useStreamingTextStore.getState().textByRun.ra).toBe("whole!");
   channel.emit(event("ra", 6, "run.completed", { result: { final_answer: "saved" } }));
   channel.finish();
@@ -324,6 +326,7 @@ it("clears local buffers and replay cursor on workspace reset", async () => {
   await vi.waitFor(() => expect(second.streams.has("ra")).toBe(true));
   const channel = second.streams.get("ra")!;
   channel.emit(event("ra", 1, "llm.delta", { content: "fresh" }));
+  flushStreamingDeltas();
   expect(useStreamingTextStore.getState().textByRun.ra).toBe("fresh");
   channel.emit(event("ra", 2, "run.cancelled"));
   channel.finish();

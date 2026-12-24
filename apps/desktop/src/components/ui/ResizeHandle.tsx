@@ -13,6 +13,7 @@ export interface ResizeHandleProps {
   orientation?: "horizontal" | "vertical";
   onResize: (nextSize: number) => void;
   onReset: () => void;
+  dataSlot?: string;
 }
 
 export function ResizeHandle({
@@ -24,6 +25,7 @@ export function ResizeHandle({
   orientation = "horizontal",
   onResize,
   onReset,
+  dataSlot,
 }: ResizeHandleProps) {
   const vertical = orientation === "vertical";
   const [dragging, setDragging] = useState(false);
@@ -34,6 +36,7 @@ export function ResizeHandle({
   return (
     <div
       role="separator"
+      data-slot={dataSlot}
       aria-orientation={vertical ? "horizontal" : "vertical"}
       aria-label={ariaLabel}
       aria-valuenow={value}

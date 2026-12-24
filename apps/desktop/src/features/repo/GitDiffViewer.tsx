@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Columns2, Rows2, Send } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 
@@ -6,6 +6,7 @@ import type { GitDiff, ManagedCheckout } from "../../api/types";
 import { Button, cn } from "../../components/ui";
 import { useRepoStore } from "../../stores/useRepoStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import { useVirtualRows } from "./useVirtualRows";
 
 interface DiffRow {
   idx: number;
@@ -216,6 +217,8 @@ export function GitDiffViewer({ diff }: { diff: GitDiff }) {
     }
     return out;
   }, [rows]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const vwin = useVirtualRows(scrollRef, viewMode === "unified" ? rows.length : splitRows.length);
 
   const pickLine = useCallback((row: DiffRow, side: "old" | "new", extend: boolean) => {
     const lineNo = side === "old" ? row.oldLine : row.newLine;
@@ -271,22 +274,18 @@ export function GitDiffViewer({ diff }: { diff: GitDiff }) {
         />
       )}
 
-      <div className="min-h-0 flex-1 overflow-auto py-2">
+      <div ref={scrollRef} onScroll={vwin.onScroll} className="min-h-0 flex-1 overflow-auto py-2">
         {!diff.diff && <p className="px-4 text-ink-muted">{zh ? "没有差异" : "No differences"}</p>}
         {diff.diff && viewMode === "unified" && (
           <div className="w-max min-w-full font-mono text-xs leading-5">
-            {rows.map((row) => {
+            {vwin.topSpacer > 0 && <div style={{ height: vwin.topSpacer }} aria-hidden="true" data-virtual-spacer="top" />}
+            {rows.slice(vwin.start, vwin.end).map((row) => {
               const side: "old" | "new" = row.kind === "del" ? "old" : "new";
               return (
-                <UnifiedDiffRow
-                  key={row.idx}
-                  row={row}
-                  plainText={plainText}
-                  selected={isRowSelected(row, side)}
-                  onPick={pickLine}
-                />
+                <UnifiedDiffRow key={row.idx} row={row} plainText={plainText} selected={isRowSelected(row, side)} onPick={pickLine} />
               );
             })}
+            {vwin.bottomSpacer > 0 && <div style={{ height: vwin.bottomSpacer }} aria-hidden="true" data-virtual-spacer="bottom" />}
           </div>
         )}
         {diff.diff && viewMode === "split" && (
@@ -295,16 +294,14 @@ export function GitDiffViewer({ diff }: { diff: GitDiff }) {
               const side = col === "left" ? "old" : "new";
               return (
                 <div key={col}>
-                  {splitRows.map((pair, idx) => (
-                    <SplitDiffCell
-                      key={idx}
-                      row={pair[col]}
-                      side={side}
-                      plainText={plainText}
-                      selected={isRowSelected(pair[col], side)}
-                      onPick={pickLine}
-                    />
-                  ))}
+                  {vwin.topSpacer > 0 && <div style={{ height: vwin.topSpacer }} aria-hidden="true" data-virtual-spacer="top" />}
+                  {splitRows.slice(vwin.start, vwin.end).map((pair, offset) => {
+                    const idx = vwin.start + offset;
+                    return (
+                      <SplitDiffCell key={idx} row={pair[col]} side={side} plainText={plainText} selected={isRowSelected(pair[col], side)} onPick={pickLine} />
+                    );
+                  })}
+                  {vwin.bottomSpacer > 0 && <div style={{ height: vwin.bottomSpacer }} aria-hidden="true" data-virtual-spacer="bottom" />}
                 </div>
               );
             })}

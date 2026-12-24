@@ -18,9 +18,7 @@ export function memoryApi(http: Transport) {
   }
 
   function artifactRawUrl(uri: string): string {
-    const isImage = /\.(png|jpe?g|webp|gif|bmp|ico|svg)$/i.test(uri);
-    const q = isImage && http.conn.token ? `?token=${encodeURIComponent(http.conn.token)}` : "";
-    return `${http.conn.baseUrl}${artifactRawPath(uri)}${q}`;
+    return `${http.conn.baseUrl}${artifactRawPath(uri)}`;
   }
 
   async function fetchArtifactText(uri: string): Promise<string> {

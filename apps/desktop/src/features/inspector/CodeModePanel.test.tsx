@@ -351,7 +351,7 @@ describe("Code Mode Copilot", () => {
     useInspectorStore.setState({ copilotMode: "code", agentPrompt: "Fix parsing" });
     render(<AgentRunTab />);
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
-    expect(screen.getByText("Inspecting source.")).toBeVisible();
+    expect(await screen.findByText("Inspecting source.")).toBeVisible();
     expect(useInspectorStore.getState()).toMatchObject({
       runScope: { workspaceDir: workspace.workspace_dir, canvasId, runId },
     });

@@ -9,6 +9,7 @@ import {
 } from "../components/ui/theme";
 import { useRepoStore } from "./useRepoStore";
 import { useCanvasStore } from "./useCanvasStore";
+import { readBoundedItem, writeBoundedItem } from "../platform/storage";
 
 export const SINGLE_SIDEBAR_WIDTH = 1180;
 export const DEFAULT_LEFT_SIDEBAR_WIDTH = 264;
@@ -66,16 +67,17 @@ export function readDefaultEntryPage(): DefaultEntryPage {
   return "bots";
 }
 
+const PAGE_PREFIX = "mc:page:";
+
 function rememberPage(dir: string | undefined, page: WorkbenchPage) {
   if (!dir) return;
-  try { localStorage.setItem("mc:page:" + dir, page); } catch { /* Private browsing */ }
+  writeBoundedItem(PAGE_PREFIX, PAGE_PREFIX + dir, page);
 }
 
 // A saved legacy page is a navigation hint, never an instruction to restart work.
 export function restoredEntry(dir: string, hasCanvas: boolean): Pick<WorkspaceState, "activePage" | "deskTool" | "sessionDirectoryOpen" | "memoryViewMode"> {
   const fallback = readDefaultEntryPage();
-  let saved: string | null = null;
-  try { saved = localStorage.getItem("mc:page:" + dir); } catch { /* Private browsing */ }
+  const saved = readBoundedItem(PAGE_PREFIX + dir);
   const page = saved === "bots" || saved === "canvas" || saved === "agents" || saved === "files" ? saved : fallback;
   const linked = hasCanvas && fallback === "bots";
   return {

@@ -1,36 +1,20 @@
-import { useEffect, type ReactNode } from "react";
-import {
-  Group,
-  Panel,
-  Separator,
-  useDefaultLayout,
-  usePanelRef,
-  type Layout,
-  type LayoutChangedMeta,
-} from "react-resizable-panels";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "./cn";
-
-export { Group as ResizableGroup, Panel as ResizablePanel, useDefaultLayout };
-
-export interface ResizableSeamProps {
-  id?: string;
-  ariaLabel: string;
-  className?: string;
-}
-
-/** 1px Orca-style split seam with wide invisible grab zone and built-in double-click reset. */
-export function ResizableSeam({ id, ariaLabel, className }: ResizableSeamProps) {
-  return (
-    <Separator
-      id={id}
-      aria-label={ariaLabel}
-      data-slot="resizable-seam"
-      className={cn("mc-shell-seam", className)}
-    />
-  );
-}
+import { ResizeHandle } from "./ResizeHandle";
 
 type SavedWidths = { left?: number; right?: number };
+
+const LEFT_DEFAULT_PX = 252;
+const LEFT_MIN_PX = 196;
+const LEFT_MAX_PX = 380;
+const RIGHT_DEFAULT_PX = 320;
+const RIGHT_MIN_PX = 240;
+const RIGHT_MAX_PX = 460;
+
+function clampWidth(value: unknown, fallback: number, min: number, max: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(value)));
+}
 
 function readSavedWidths(storageId: string): SavedWidths {
   try {
@@ -41,6 +25,14 @@ function readSavedWidths(storageId: string): SavedWidths {
   } catch {
     return {};
   }
+}
+
+function readInitialWidths(storageId: string) {
+  const saved = readSavedWidths(storageId);
+  return {
+    left: clampWidth(saved.left, LEFT_DEFAULT_PX, LEFT_MIN_PX, LEFT_MAX_PX),
+    right: clampWidth(saved.right, RIGHT_DEFAULT_PX, RIGHT_MIN_PX, RIGHT_MAX_PX),
+  };
 }
 
 function writeSavedWidths(storageId: string, patch: SavedWidths) {
@@ -62,13 +54,6 @@ export interface ResizablePaneShellProps {
   children: ReactNode;
 }
 
-const LEFT_DEFAULT_PX = 252;
-const LEFT_MIN_PX = 196;
-const LEFT_MAX_PX = 380;
-const RIGHT_DEFAULT_PX = 320;
-const RIGHT_MIN_PX = 240;
-const RIGHT_MAX_PX = 460;
-
 export function ResizablePaneShell({
   storageId,
   left,
@@ -78,111 +63,84 @@ export function ResizablePaneShell({
   className,
   children,
 }: ResizablePaneShellProps) {
-  const hasLeft = Boolean(left);
-  const hasRight = Boolean(right);
-  const leftRef = usePanelRef();
-  const rightRef = usePanelRef();
-  const panelIds = [
-    ...(hasLeft ? ["left"] : []),
-    "main",
-    ...(hasRight ? ["right"] : []),
-  ];
-  const { defaultLayout, onLayoutChanged: saveGroupLayout } = useDefaultLayout({
-    id: storageId,
-    panelIds,
-    onlySaveAfterUserInteractions: true,
-  });
-
-  // Restore persisted side width after Group finishes registering dynamic panel constraints.
-  useEffect(() => {
-    if (!hasLeft) return;
-    const saved = readSavedWidths(storageId).left;
-    if (!saved || saved < LEFT_MIN_PX || saved > LEFT_MAX_PX) return;
-    const frame = window.requestAnimationFrame(() => {
-      try {
-        leftRef.current?.resize(saved);
-      } catch {
-        /* Panel may have unmounted or constraints may still be settling. */
-      }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [hasLeft, storageId, leftRef]);
+  const [widths, setWidths] = useState(() => readInitialWidths(storageId));
+  const lastStorageId = useRef(storageId);
 
   useEffect(() => {
-    if (!hasRight) return;
-    const saved = readSavedWidths(storageId).right;
-    if (!saved || saved < RIGHT_MIN_PX || saved > RIGHT_MAX_PX) return;
-    const frame = window.requestAnimationFrame(() => {
-      try {
-        rightRef.current?.resize(saved);
-      } catch {
-        /* Panel may have unmounted or constraints may still be settling. */
-      }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [hasRight, storageId, rightRef]);
+    if (lastStorageId.current === storageId) return;
+    lastStorageId.current = storageId;
+    setWidths(readInitialWidths(storageId));
+  }, [storageId]);
 
-  function handleLayoutChanged(layout: Layout, meta: LayoutChangedMeta) {
-    saveGroupLayout(layout, meta);
-    if (!meta.isUserInteraction) return;
-    const patch: SavedWidths = {};
-    if (hasLeft && leftRef.current) {
-      const px = Math.round(leftRef.current.getSize().inPixels);
-      if (px >= LEFT_MIN_PX && px <= LEFT_MAX_PX) patch.left = px;
-    }
-    if (hasRight && rightRef.current) {
-      const px = Math.round(rightRef.current.getSize().inPixels);
-      if (px >= RIGHT_MIN_PX && px <= RIGHT_MAX_PX) patch.right = px;
-    }
-    if (patch.left !== undefined || patch.right !== undefined) {
-      writeSavedWidths(storageId, patch);
-    }
-  }
+  const updateWidth = useCallback(
+    (side: "left" | "right", next: number) => {
+      const clamped =
+        side === "left"
+          ? clampWidth(next, LEFT_DEFAULT_PX, LEFT_MIN_PX, LEFT_MAX_PX)
+          : clampWidth(next, RIGHT_DEFAULT_PX, RIGHT_MIN_PX, RIGHT_MAX_PX);
+      setWidths((prev) => (prev[side] === clamped ? prev : { ...prev, [side]: clamped }));
+      writeSavedWidths(storageId, { [side]: clamped });
+    },
+    [storageId],
+  );
 
   return (
-    <Group
+    <div
       id={storageId}
-      orientation="horizontal"
-      defaultLayout={defaultLayout}
-      onLayoutChanged={handleLayoutChanged}
       data-slot="resizable-shell"
-      className={cn("min-h-0 min-w-0 flex-1", className)}
+      className={cn("flex min-h-0 min-w-0 flex-1 flex-row", className)}
     >
       {left && (
         <>
-          <Panel
+          <div
             id="left"
-            panelRef={leftRef}
-            defaultSize={LEFT_DEFAULT_PX}
-            minSize={LEFT_MIN_PX}
-            maxSize={LEFT_MAX_PX}
-            groupResizeBehavior="preserve-pixel-size"
+            data-slot="resizable-pane-left"
+            style={{ width: widths.left, flexShrink: 0 }}
             className="flex min-h-0 min-w-0 flex-col"
           >
             {left}
-          </Panel>
-          <ResizableSeam id="seam-left" ariaLabel={leftLabel} />
+          </div>
+          <ResizeHandle
+            dataSlot="resizable-seam"
+            ariaLabel={leftLabel}
+            value={widths.left}
+            min={LEFT_MIN_PX}
+            max={LEFT_MAX_PX}
+            direction={1}
+            onResize={(next) => updateWidth("left", next)}
+            onReset={() => updateWidth("left", LEFT_DEFAULT_PX)}
+          />
         </>
       )}
-      <Panel id="main" minSize={240} className="flex min-h-0 min-w-0 flex-col">
+      <div
+        id="main"
+        data-slot="resizable-pane-main"
+        className="flex min-h-0 min-w-[240px] flex-1 flex-col"
+      >
         {children}
-      </Panel>
+      </div>
       {right && (
         <>
-          <ResizableSeam id="seam-right" ariaLabel={rightLabel} />
-          <Panel
+          <ResizeHandle
+            dataSlot="resizable-seam"
+            ariaLabel={rightLabel}
+            value={widths.right}
+            min={RIGHT_MIN_PX}
+            max={RIGHT_MAX_PX}
+            direction={-1}
+            onResize={(next) => updateWidth("right", next)}
+            onReset={() => updateWidth("right", RIGHT_DEFAULT_PX)}
+          />
+          <div
             id="right"
-            panelRef={rightRef}
-            defaultSize={RIGHT_DEFAULT_PX}
-            minSize={RIGHT_MIN_PX}
-            maxSize={RIGHT_MAX_PX}
-            groupResizeBehavior="preserve-pixel-size"
+            data-slot="resizable-pane-right"
+            style={{ width: widths.right, flexShrink: 0 }}
             className="flex min-h-0 min-w-0 flex-col"
           >
             {right}
-          </Panel>
+          </div>
         </>
       )}
-    </Group>
+    </div>
   );
 }

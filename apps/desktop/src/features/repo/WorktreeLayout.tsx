@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Columns2, Rows2, Square, X } from "lucide-react";
 import { Button, IconButton, ResizeHandle } from "../../components/ui";
+import { readBoundedItem, writeBoundedItem } from "../../platform/storage";
+
+const WT_LAYOUT_PREFIX = '["mc:wt-layout:v1",';
 
 export type WorktreeTabKind = "file" | "diff" | "session";
 export interface WorktreeTab {
@@ -34,7 +37,7 @@ function storageKey(workspaceDir: string, checkoutId?: string) {
 
 export function loadWorktreeLayout(workspaceDir: string, checkoutId?: string): WorktreeSplitState {
   try {
-    const raw = localStorage.getItem(storageKey(workspaceDir, checkoutId));
+    const raw = readBoundedItem(storageKey(workspaceDir, checkoutId));
     if (!raw) return DEFAULT_LAYOUT;
     const parsed = JSON.parse(raw) as Partial<WorktreeSplitState>;
     return {
@@ -57,11 +60,7 @@ export function saveWorktreeLayout(
   checkoutId: string | undefined,
   state: WorktreeSplitState,
 ) {
-  try {
-    localStorage.setItem(storageKey(workspaceDir, checkoutId), JSON.stringify(state));
-  } catch {
-    /* ignore quota errors */
-  }
+  writeBoundedItem(WT_LAYOUT_PREFIX, storageKey(workspaceDir, checkoutId), JSON.stringify(state));
 }
 
 export function useWorktreeLayout(workspaceDir: string, checkoutId?: string) {

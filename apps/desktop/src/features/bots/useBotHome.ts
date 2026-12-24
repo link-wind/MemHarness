@@ -6,20 +6,15 @@ import { scope } from "../../runtime/runRegistry";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
+import { readBoundedItem, writeBoundedItem } from "../../platform/storage";
+
+const BOT_HOME_PREFIX = '["mc:home",';
 
 export function readPreference(key: string) {
-  try {
-    return localStorage.getItem(key) ?? "";
-  } catch {
-    return "";
-  }
+  return readBoundedItem(key) ?? "";
 }
 export function savePreference(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* window-local state remains available */
-  }
+  writeBoundedItem(BOT_HOME_PREFIX, key, value);
 }
 
 export function useBotHome(cid: string, dir: string) {

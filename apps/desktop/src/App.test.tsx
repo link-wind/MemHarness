@@ -54,7 +54,9 @@ it("shows startup states and reconnects the event bus with fresh sidecar credent
   class TestWebSocket {
     onopen?: () => void;
     onclose?: () => void;
+    sent: string[] = [];
     constructor(readonly url: string) { sockets.push(this); }
+    send(data: string) { this.sent.push(data); }
     close() { this.onclose?.(); }
   }
   vi.stubGlobal("WebSocket", TestWebSocket);
@@ -69,13 +71,15 @@ it("shows startup states and reconnects the event bus with fresh sidecar credent
   // Wait for the lazy desk module before checking the reconnected workspace.
   await act(async () => vi.dynamicImportSettled());
   expect(await screen.findByRole("button", { name: /New blank canvas/i })).toBeVisible();
-  await waitFor(() => expect(sockets[0]?.url).toBe("ws://127.0.0.1:10001/ws/events?token=initial"));
+  await waitFor(() => expect(sockets[0]?.url).toBe("ws://127.0.0.1:10001/ws/events"));
   act(() => sockets[0].onopen?.());
+  expect(sockets[0].sent).toEqual([JSON.stringify({ type: "auth", token: "initial" })]);
 
   initialAlive = false;
   act(() => sockets[0].onclose?.());
-  await waitFor(() => expect(sockets[1]?.url).toBe("ws://127.0.0.1:10002/ws/events?token=fresh"));
+  await waitFor(() => expect(sockets[1]?.url).toBe("ws://127.0.0.1:10002/ws/events"));
   act(() => sockets[1].onopen?.());
+  expect(sockets[1].sent).toEqual([JSON.stringify({ type: "auth", token: "fresh" })]);
   expect(freshOpened).toBe(true);
   expect(useWorkspaceStore.getState()).toMatchObject({ workspace: info, wsConnected: true, connectionState: "ready" });
 });

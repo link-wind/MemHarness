@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { MemCanvasApiClient } from "../../api/client";
 import type { AgentStreamEvent } from "../../api/types";
 import { useAgentThreadsStore as threads } from "../../stores/useAgentThreadsStore";
-import { useStreamingTextStore as hot } from "../../stores/useStreamingTextStore";
+import { flushStreamingDeltas, useStreamingTextStore as hot } from "../../stores/useStreamingTextStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { useStageRuns } from "../../stores/threadSelectors";
 import { incrementalLines } from "../inspector/codeHighlight";
@@ -61,6 +61,7 @@ it("isolates 20 B deltas from the completed A message and its same-session paren
   const before = threads.getState().runsById;
   act(() => event("B", 1, "coding.phase", { phase: "connecting" }));
   for (let i = 2; i <= 21; i++) act(() => event("B", i, "llm.delta", { content: "b" }));
+  act(() => flushStreamingDeltas());
   expect(threads.getState().runsById).toBe(before);
   expect(hot.getState().textByRun.B).toBe("b".repeat(20));
   expect(hot.getState().phaseByRun.B).toBeUndefined();

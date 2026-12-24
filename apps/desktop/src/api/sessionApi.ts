@@ -256,9 +256,6 @@ export function sessionApi(http: Transport) {
     const buildWsUrl = (reconnect: boolean): string => {
       const params: string[] = [];
       if (http.projectId) params.push("project_id=" + encodeURIComponent(http.projectId));
-      if (http.conn.token) {
-        params.push(`token=${encodeURIComponent(http.conn.token)}`);
-      }
       if (reconnect) {
         const rev = sinceRev();
         if (rev > 0) params.push(`since_rev=${rev}`);
@@ -287,6 +284,9 @@ export function sessionApi(http: Transport) {
         hasConnectedOnce = true;
         backoffMs = 1000;
         awaitingPong = false;
+        if (http.conn.token) {
+          ws?.send(JSON.stringify({ type: "auth", token: http.conn.token }));
+        }
         onStatus(true);
         pingTimer = window.setInterval(() => {
           if (!ws || ws.readyState !== WebSocket.OPEN) return;
@@ -304,7 +304,7 @@ export function sessionApi(http: Transport) {
         awaitingPong = false;
         try {
           const parsed = JSON.parse(String(evt.data)) as RuntimeEvent;
-          if (parsed.event_type !== "pong") {
+          if (parsed.event_type !== "pong" && parsed.event_type !== "auth.ok") {
             onEvent(parsed);
           }
         } catch {

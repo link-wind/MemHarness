@@ -10,13 +10,8 @@ export { IconButton, iconButtonVariants, type IconButtonProps } from "./IconButt
 export { Input, type InputFieldSize, type InputProps, Textarea } from "./Input";
 export { Popover, type PopoverProps } from "./Popover";
 export {
-  ResizableGroup,
-  ResizablePanel,
   ResizablePaneShell,
-  ResizableSeam,
-  useDefaultLayout,
   type ResizablePaneShellProps,
-  type ResizableSeamProps,
 } from "./ResizableShell";
 export { ResizeHandle, type ResizeHandleProps } from "./ResizeHandle";
 export {
