@@ -6015,6 +6015,161 @@
         "title": "CoordinationAttemptRecordInputsSnapshotUpstreamItemCommandsItem",
         "type": "object"
       },
+      "CoordinationDecisionRecord": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "blocking_item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocking Item Ids",
+            "type": "array"
+          },
+          "canvas_id": {
+            "title": "Canvas Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "interaction_id": {
+            "title": "Interaction Id",
+            "type": "string"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              ]
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "plan_revision": {
+            "title": "Plan Revision",
+            "type": "integer"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved By"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "source_sender": {
+            "title": "Source Sender",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "resolved",
+              "rejected",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "interaction_id",
+          "canvas_id",
+          "task_id",
+          "plan_id",
+          "plan_revision",
+          "item_id",
+          "attempt_id",
+          "run_id",
+          "kind",
+          "version",
+          "status",
+          "prompt",
+          "options",
+          "blocking_item_ids",
+          "source_sender",
+          "resolution",
+          "resolved_by",
+          "resolved_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CoordinationDecisionRecord",
+        "type": "object"
+      },
       "CoordinationEventRecord": {
         "properties": {
           "attempt_id": {
@@ -15580,6 +15735,226 @@
         "title": "SyncDriftRequest",
         "type": "object"
       },
+      "TaskConfirmationPlan": {
+        "properties": {
+          "base_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Sha"
+          },
+          "canvas_id": {
+            "title": "Canvas Id",
+            "type": "string"
+          },
+          "checked_rev": {
+            "title": "Checked Rev",
+            "type": "integer"
+          },
+          "confirmation_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Key"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "draft_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Revision"
+          },
+          "frozen_rev": {
+            "title": "Frozen Rev",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "max_concurrency": {
+            "title": "Max Concurrency",
+            "type": "integer"
+          },
+          "owner_instance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Instance Id"
+          },
+          "plan_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Digest"
+          },
+          "plan_kind": {
+            "title": "Plan Kind",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "canvas_id",
+          "title",
+          "status",
+          "max_concurrency",
+          "frozen_rev",
+          "checked_rev",
+          "owner_instance_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TaskConfirmationPlan",
+        "type": "object"
+      },
+      "TaskConfirmationResponse": {
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/CoordinationAttemptRecord"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "confirmation_key": {
+            "title": "Confirmation Key",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "draft_revision": {
+            "title": "Draft Revision",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/TaskConfirmationPlan"
+          },
+          "plan_digest": {
+            "title": "Plan Digest",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "plan_status": {
+            "title": "Plan Status",
+            "type": "string"
+          },
+          "request_hash": {
+            "title": "Request Hash",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmation_key",
+          "task_id",
+          "draft_revision",
+          "plan_digest",
+          "request_hash",
+          "plan_id",
+          "status",
+          "created_at",
+          "plan",
+          "plan_status",
+          "items",
+          "attempts"
+        ],
+        "title": "TaskConfirmationResponse",
+        "type": "object"
+      },
       "TaskDraftContextPreview": {
         "properties": {
           "authorization_scope": {
@@ -16297,6 +16672,370 @@
         ],
         "title": "TaskDraftResponseError",
         "type": "object"
+      },
+      "TaskMessagesPage": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/CoordinationEventRecord"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "title": "Next Cursor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "events",
+          "next_cursor",
+          "has_more"
+        ],
+        "title": "TaskMessagesPage",
+        "type": "object"
+      },
+      "TaskPacketAttempt": {
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "candidate_checkout_id": {
+            "title": "Candidate Checkout Id",
+            "type": "string"
+          },
+          "candidate_test_summary": {
+            "title": "Candidate Test Summary",
+            "type": "string"
+          },
+          "candidate_tested_sha": {
+            "title": "Candidate Tested Sha",
+            "type": "string"
+          },
+          "changed_file_stats": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedFileStat"
+            },
+            "title": "Changed File Stats",
+            "type": "array"
+          },
+          "changed_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Files",
+            "type": "array"
+          },
+          "checkout_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Id"
+          },
+          "coding_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coding Agent"
+          },
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/CoordinationAttemptRecordHandoffCommandsItem"
+            },
+            "title": "Commands",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "dispatch_key": {
+            "title": "Dispatch Key",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "evidence_refs": {
+            "items": {},
+            "title": "Evidence Refs",
+            "type": "array"
+          },
+          "handoff": {
+            "$ref": "#/components/schemas/CoordinationAttemptRecordHandoff"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs_snapshot": {
+            "$ref": "#/components/schemas/CoordinationAttemptRecordInputsSnapshot"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_key": {
+            "title": "Item Key",
+            "type": "string"
+          },
+          "merged_checkout_id": {
+            "title": "Merged Checkout Id",
+            "type": "string"
+          },
+          "merged_sha": {
+            "title": "Merged Sha",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "omissions": {
+            "items": {},
+            "title": "Omissions",
+            "type": "array"
+          },
+          "omitted": {
+            "items": {
+              "$ref": "#/components/schemas/CoordinationAttemptRecordInputsSnapshotOmittedItem"
+            },
+            "title": "Omitted",
+            "type": "array"
+          },
+          "open_risks": {
+            "items": {},
+            "title": "Open Risks",
+            "type": "array"
+          },
+          "origin_sha": {
+            "title": "Origin Sha",
+            "type": "string"
+          },
+          "owner_instance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Instance Id"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "plan_revision": {
+            "title": "Plan Revision",
+            "type": "integer"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Effort"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "run_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Status"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "target_branch": {
+            "title": "Target Branch",
+            "type": "string"
+          },
+          "terminated_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminated Reason"
+          },
+          "tested_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tested Sha"
+          },
+          "unexpected_source_changes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unexpected Source Changes",
+            "type": "array"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "upstream": {
+            "items": {
+              "$ref": "#/components/schemas/CoordinationAttemptRecordInputsSnapshotUpstreamItem"
+            },
+            "title": "Upstream",
+            "type": "array"
+          },
+          "verification_status": {
+            "title": "Verification Status",
+            "type": "string"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "plan_id",
+          "item_id",
+          "item_key",
+          "plan_revision",
+          "attempt",
+          "dispatch_key",
+          "status",
+          "owner_instance_id",
+          "session_id",
+          "run_id",
+          "checkout_id",
+          "verification_status",
+          "verified_by",
+          "verified_at",
+          "error",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TaskPacketAttempt",
+        "type": "object"
+      },
+      "TaskPacketCollection": {
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/TaskPacketAttempt"
+            },
+            "title": "Attempts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attempts"
+        ],
+        "title": "TaskPacketCollection",
+        "type": "object"
+      },
+      "TaskPacketResponse": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/TaskPacketCollection"
+          },
+          {
+            "$ref": "#/components/schemas/TaskPacketAttempt"
+          }
+        ]
       },
       "TaskPlanDiff": {
         "properties": {
@@ -25825,7 +26564,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TaskConfirmationResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -25871,7 +26612,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TaskConfirmationResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -25918,7 +26661,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinationDecisionRecord"
+                }
               }
             },
             "description": "Successful Response"
@@ -25974,7 +26719,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinationDecisionRecord"
+                }
               }
             },
             "description": "Successful Response"
@@ -26313,7 +27060,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMessagesPage"
+                }
               }
             },
             "description": "Successful Response"
@@ -26407,7 +27156,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinationEventRecord"
+                }
               }
             },
             "description": "Successful Response"
@@ -26663,7 +27414,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TaskPacketResponse"
+                }
               }
             },
             "description": "Successful Response"

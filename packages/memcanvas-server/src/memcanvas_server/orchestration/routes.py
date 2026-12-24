@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import ValidationError
 
-from memcanvas_server.contracts import drafts
+from memcanvas_server.contracts import drafts, task_packets
 from memcanvas_server.contracts import tasks as task_models
 
 from . import drafting as dr
@@ -208,7 +208,8 @@ def router(state,coordinator,lock):
             return result
         return await _locked(_run)
 
-    @api.post("/tasks/{task_id}/confirm")
+    @api.post("/tasks/{task_id}/confirm", response_model=None,
+              responses={200: {"model": task_packets.TaskConfirmationResponse}})
     async def confirm(task_id:str,req:tasks.Confirmation):
         def _run():
             pid=tasks.approve(state,task_id,req)
@@ -218,7 +219,8 @@ def router(state,coordinator,lock):
             return tasks.confirmation(state.workspace.coordination,task_id,req.confirmation_key)
         return await _locked(_run)
 
-    @api.get("/tasks/{task_id}/confirmations/{confirmation_key}")
+    @api.get("/tasks/{task_id}/confirmations/{confirmation_key}", response_model=None,
+             responses={200: {"model": task_packets.TaskConfirmationResponse}})
     async def confirmation(task_id:str,confirmation_key:str):
         def _run():
             coordinator.refresh(task_id)
@@ -235,7 +237,8 @@ def router(state,coordinator,lock):
             return snapshot(state,task_id)
         return await _locked(_run)
 
-    @api.get("/tasks/{task_id}/messages")
+    @api.get("/tasks/{task_id}/messages", response_model=None,
+             responses={200: {"model": task_packets.TaskMessagesPage}})
     def messages(
         task_id: str, after: int = Query(0, ge=0, le=2**63-1), limit: int = Query(100, ge=1, le=500)
     ):
@@ -270,7 +273,8 @@ def router(state,coordinator,lock):
             return event
         return await _locked(_run)
 
-    @api.post("/tasks/{task_id}/relay")
+    @api.post("/tasks/{task_id}/relay", response_model=None,
+              responses={200: {"model": task_models.CoordinationEventRecord}})
     async def relay_question(task_id:str,req:Relay):
         def _run():
             coordinator.refresh(task_id)
@@ -279,7 +283,8 @@ def router(state,coordinator,lock):
             return event
         return await _locked(_run)
 
-    @api.post("/tasks/{task_id}/decisions")
+    @api.post("/tasks/{task_id}/decisions", response_model=None,
+              responses={200: {"model": task_packets.CoordinationDecisionRecord}})
     async def decision(task_id:str,req:inbox.Decision):
         def _run():
             coordinator.refresh(task_id)
@@ -288,7 +293,8 @@ def router(state,coordinator,lock):
             return dec
         return await _locked(_run)
 
-    @api.post("/tasks/{task_id}/decisions/{decision_id}/resolve")
+    @api.post("/tasks/{task_id}/decisions/{decision_id}/resolve", response_model=None,
+              responses={200: {"model": task_packets.CoordinationDecisionRecord}})
     async def resolve(task_id:str,decision_id:str,req:inbox.Resolution):
         def _run():
             coordinator.refresh(task_id)
@@ -298,7 +304,8 @@ def router(state,coordinator,lock):
             return result
         return await _locked(_run)
 
-    @api.get("/tasks/{task_id}/{kind}")
+    @api.get("/tasks/{task_id}/{kind}", response_model=None,
+             responses={200: {"model": task_packets.TaskPacketResponse}})
     async def packet(task_id:str,kind:Literal["inputs","evidence"],attempt_id:str|None=None):
         def _run():
             coordinator.refresh(task_id)

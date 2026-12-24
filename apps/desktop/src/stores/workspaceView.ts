@@ -7,8 +7,14 @@ import {
   readStoredThemePreference,
   transitionThemeChange,
 } from "../components/ui/theme";
-import { useRepoStore } from "./useRepoStore";
-import { useCanvasStore } from "./useCanvasStore";
+import {
+  focusCanvasNode as focusCanvasNodeViaBridge,
+  getActiveCanvasId,
+  openRepoDiff as openRepoDiffViaBridge,
+  openRepoFile as openRepoFileViaBridge,
+  selectCanvas,
+  selectRepoCheckout,
+} from "./storeEvents";
 import { readBoundedItem, writeBoundedItem } from "../platform/storage";
 
 export const SINGLE_SIDEBAR_WIDTH = 1180;
@@ -106,7 +112,7 @@ export function workspaceView(
       if (get().activePage !== "bots") get().setActivePage("bots");
       set({
         deskTool: "canvas", memoryViewMode: "list", memoryHighlight: highlightNodeId ?? null,
-        canvasOriginId: get().canvasOriginId ?? useCanvasStore.getState().activeCanvasId,
+        canvasOriginId: get().canvasOriginId ?? getActiveCanvasId(),
         memoryPanelOpen: false, canvasDirectoryOpen: false, canvasInspectorOpen: false,
       });
     },
@@ -119,15 +125,15 @@ export function workspaceView(
       const state = get();
       if (state.activePage === "bots") {
         if (!tool && state.deskTool) rememberPage(state.workspace?.workspace_dir, "bots");
-        const canvas = useCanvasStore.getState();
+        const activeCanvasId = getActiveCanvasId();
         const origin = state.canvasOriginId;
         // Browsing another map must never retarget the conversation that opened it.
-        if (tool !== "canvas" && origin && origin !== canvas.activeCanvasId &&
-            state.canvases.some(c => c.id === origin)) void canvas.selectCanvas(origin);
+        if (tool !== "canvas" && origin && origin !== activeCanvasId &&
+            state.canvases.some(c => c.id === origin)) void selectCanvas(origin);
         set({
           deskTool: tool, memoryPanelOpen: false,
           ...(tool === "canvas" && { memoryViewMode: "graph" as const, memoryHighlight: null }),
-          canvasOriginId: tool === "canvas" ? origin ?? canvas.activeCanvasId : null,
+          canvasOriginId: tool === "canvas" ? origin ?? activeCanvasId : null,
           ...(tool !== "canvas" && { canvasDirectoryOpen: false, canvasInspectorOpen: false }),
         });
       } else if (tool) state.setActivePage(tool);
@@ -157,7 +163,7 @@ export function workspaceView(
       set({ defaultEntryPage });
     },
     openAgentsSession(id, canvasId) {
-      const current = useCanvasStore.getState().activeCanvasId;
+      const current = getActiveCanvasId();
       if (get().activePage === "bots" && current && (!canvasId || canvasId === current)) {
         // A session created on another map belongs to that map's Bot home.
         if (id && get().canvasOriginId && get().canvasOriginId !== current) get().setActivePage("bots");
@@ -165,8 +171,8 @@ export function workspaceView(
         else set({ sessionDirectoryOpen: true });
         return;
       }
-      if (canvasId && canvasId !== useCanvasStore.getState().activeCanvasId) {
-        void useCanvasStore.getState().selectCanvas(canvasId);
+      if (canvasId && canvasId !== current) {
+        void selectCanvas(canvasId);
       }
       if (id) set({ activeSessionId: id });
       get().setActivePage("agents");
@@ -174,11 +180,7 @@ export function workspaceView(
     focusCanvasNode(nodeId, canvasId) {
       set({ memoryViewMode: "graph", memoryHighlight: null });
       get().showDeskTool("canvas");
-      const canvas = useCanvasStore.getState();
-      const replay = canvas.replaySnapshot;
-      if (canvas.loadingReplay || (replay && !replay.nodes.some(n => n.id === nodeId && n.status !== "archived")))
-        void canvas.enterSnapshotReplay(null);
-      canvas.focusCanvasNode(nodeId, canvasId);
+      focusCanvasNodeViaBridge(nodeId, canvasId);
     },
     startDraftFromNodes(nodeIds) {
       set({ pendingDraftNodeIds: nodeIds.length ? [...nodeIds] : null });
@@ -200,13 +202,13 @@ export function workspaceView(
     },
     openRepoFile(path) {
       get().showDeskTool("files");
-      useRepoStore.getState().selectCheckout();
-      return useRepoStore.getState().openFile(path);
+      selectRepoCheckout();
+      return openRepoFileViaBridge(path);
     },
     openRepoDiff(path, staged, checkoutId) {
       get().showDeskTool("files");
-      useRepoStore.getState().selectCheckout(checkoutId);
-      return useRepoStore.getState().openDiff(path, staged);
+      selectRepoCheckout(checkoutId);
+      return openRepoDiffViaBridge(path, staged);
     },
     locale: readPreference("mc:locale") === "en" ? "en" : "zh",
     themePreference: readStoredThemePreference(),

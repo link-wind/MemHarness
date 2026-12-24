@@ -5,6 +5,7 @@ import { canvasGraph } from "./canvasGraph";
 import { canvasEvents, clearCanvasEventTimers } from "./canvasEvents";
 import { type CanvasState, type CanvasStoreApi } from "./canvasState";
 import { createCanvasHistory } from "./canvasHistory";
+import { registerCanvasCoordinator } from "./storeEvents";
 
 export { isCanvasReadOnly, isCanvasReplayReadOnly, capsuleIdForNode, unfoldableCapsuleIds, canvasBreadcrumbs, computeLocalImpact, type CompileHighlightState, type NodeEditTarget, type NodeDraftFields, type NodeEditVersion } from "./canvasState";
 const createCanvasState = (
@@ -51,3 +52,19 @@ const createCanvasState = (
 export const useCanvasStore = create<CanvasState>((set, get) =>
   createCanvasState(set, get, createCanvasHistory(set, get))
 );
+
+registerCanvasCoordinator({
+  getActiveCanvasId: () => useCanvasStore.getState().activeCanvasId,
+  isLoadingCanvas: () => useCanvasStore.getState().loadingCanvas,
+  selectCanvas: (canvasId) => useCanvasStore.getState().selectCanvas(canvasId),
+  reset: () => useCanvasStore.getState().reset(),
+  refreshLint: () => useCanvasStore.getState().refreshLint(),
+  focusNode: (nodeId, canvasId) => {
+    const canvas = useCanvasStore.getState();
+    const replay = canvas.replaySnapshot;
+    if (canvas.loadingReplay || (replay && !replay.nodes.some((n) => n.id === nodeId && n.status !== "archived"))) {
+      void canvas.enterSnapshotReplay(null);
+    }
+    canvas.focusCanvasNode(nodeId, canvasId);
+  },
+});

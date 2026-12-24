@@ -1,18 +1,10 @@
 import { runtimeSync } from "../runtime/runtimeSync";
 import { create } from "zustand";
 import { ApiError } from "../api/client";
-import type {
-  CheckoutPreflight,
-  ManagedCheckout,
-  CodeSymbolsImpactResponse,
-  GitDiff,
-  GitStatus,
-  RepoEntry,
-  RepoFile,
-  TraceImpactResult,
-} from "../api/types";
+import type { CheckoutPreflight, ManagedCheckout, CodeSymbolsImpactResponse, GitDiff, GitStatus, RepoEntry, RepoFile, TraceImpactResult } from "../api/types";
 import { useCanvasStore } from "./useCanvasStore";
 import { useWorkspaceStore } from "./useWorkspaceStore";
+import { registerRepoCoordinator } from "./storeEvents";
 
 interface RepoState {
   checkouts: ManagedCheckout[];
@@ -123,17 +115,8 @@ export const useRepoStore = create<RepoState>((set, get) => {
       if (checkoutId === get().checkoutId) return;
       view++;
       tree++;
-      set({
-        ...emptyView,
-        filesByPath: {},
-        diffsByKey: {},
-        checkoutId,
-        preflight: undefined,
-        files: [],
-        mode: "files",
-        changing: false,
-        discardFiles: undefined,
-      });
+      set({ ...emptyView, filesByPath: {}, diffsByKey: {}, checkoutId, preflight: undefined,
+        files: [], mode: "files", changing: false, discardFiles: undefined });
       void get().refresh();
     },
     async runPreflight(): Promise<CheckoutPreflight | undefined> {
@@ -354,4 +337,12 @@ export const useRepoStore = create<RepoState>((set, get) => {
       }
     },
   };
+});
+
+registerRepoCoordinator({
+  reset: () => useRepoStore.getState().reset(),
+  selectCheckout: (id) => useRepoStore.getState().selectCheckout(id),
+  openFile: (path) => useRepoStore.getState().openFile(path),
+  openDiff: (path, staged) => useRepoStore.getState().openDiff(path, staged),
+  refresh: () => useRepoStore.getState().refresh(),
 });

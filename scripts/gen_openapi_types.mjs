@@ -52,8 +52,9 @@ for (const [method, label] of [["get", "Get"], ["post", "Post"], ["patch", "Patc
     if (!op) continue;
     const body = op.requestBody?.content?.["application/json"]?.schema;
     const response = op.responses?.["200"]?.content?.["application/json"]?.schema;
+    const resultType = response ? type(response) : op.responses?.["204"] ? "void" : "unknown";
     entries.push(JSON.stringify(path) + ": { body: " + (body ? type(body) : "never") +
-      "; result: " + (response ? type(response) : "unknown") + " }");
+      "; result: " + resultType + " }");
   }
   lines.push("export interface " + label + " {");
   for (let i = 0; i < entries.length; i += 2) lines.push("  " + entries.slice(i, i + 2).join("; ") + ";");

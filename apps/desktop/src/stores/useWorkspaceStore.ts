@@ -8,8 +8,14 @@ import { restoredEntry, workspaceView } from "./workspaceView";
 import { loadPreferences, mergeMemory, readMemory, rememberChoice } from "./modelMemory";
 import { buildCanvasHierarchyTree } from "../components/canvasHierarchy";
 import { getServerConnection, restartSidecar } from "../platform/bridge";
-import { useRepoStore } from "./useRepoStore";
-import { useCanvasStore } from "./useCanvasStore";
+import {
+  getActiveCanvasId,
+  isLoadingCanvas,
+  refreshCanvasLint,
+  resetCanvas,
+  resetRepo,
+  selectCanvas,
+} from "./storeEvents";
 
 export {
   SINGLE_SIDEBAR_WIDTH, DEFAULT_LEFT_SIDEBAR_WIDTH, MIN_LEFT_SIDEBAR_WIDTH, MAX_LEFT_SIDEBAR_WIDTH,
@@ -104,7 +110,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   bootstrap: (restart = false) => {
     if (pendingConnection) return pendingConnection;
     const { workspace } = get();
-    const lastCanvasId = useCanvasStore.getState().activeCanvasId;
+    const lastCanvasId = getActiveCanvasId();
     set({ client: null, wsConnected: false, connectionState: "connecting", connectionError: null, codingAgents: [] });
     const connect = async () => {
       try {
@@ -122,17 +128,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
           canvases.some((canvas) => canvas.id === lastCanvasId)
           ? lastCanvasId
           : rootCanvasId(canvases, currentWorkspace);
-        const canvas = useCanvasStore.getState();
         const repoSeq = repoStatusRequestSeq;
         // selectCanvas sets the active ID synchronously. The desk can resolve
         // its recipient while the board fetches details, events and snapshots.
-        const selection = canvas.selectCanvas(canvasId).then(() => {
+        const selection = selectCanvas(canvasId).then(() => {
           // Failed detail reads skip the normal background refresh.
-          const selected = useCanvasStore.getState();
           if (
             canvasId && repoSeq === repoStatusRequestSeq &&
             get().client === api && get().workspace === currentWorkspace &&
-            selected.activeCanvasId === canvasId && !selected.loadingCanvas
+            getActiveCanvasId() === canvasId && !isLoadingCanvas()
           ) {
             void get().refreshRepoStatus(canvasId);
           }
@@ -173,10 +177,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const prefs = !loadingWorkspace && !sameWorkspace ? await loadPreferences(api) : preferences;
     if (requestSeq !== workspaceListsRequestSeq || get().client !== api) return canvases;
     if (previous && (!sameWorkspace || previous.repo_root !== workspace.repo_root)) {
-      useRepoStore.getState().reset();
+      resetRepo();
     }
     if (previous && !sameWorkspace) {
-      void useCanvasStore.getState().reset();
+      void resetCanvas();
     }
     set({
       ...((loadingWorkspace || !sameWorkspace) && mergeMemory(workspace, prefs, before, get())),
@@ -192,7 +196,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         ? get().repoStatus
         : null,
     });
-    const activeCanvasId = useCanvasStore.getState().activeCanvasId;
+    const activeCanvasId = getActiveCanvasId();
     const scopedCanvasId = sameWorkspace && canvases.some((canvas) => canvas.id === activeCanvasId)
       ? activeCanvasId ?? undefined
       : undefined;
@@ -218,7 +222,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       client === current.client &&
       workspace?.workspace_dir === current.workspace?.workspace_dir &&
       workspace?.repo_root === current.workspace?.repo_root &&
-      (!canvasId || canvasId === useCanvasStore.getState().activeCanvasId)
+      (!canvasId || canvasId === getActiveCanvasId())
     ) {
       set({ repoStatus });
     }
@@ -241,12 +245,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     if (!client) throw new Error(get().locale === "zh" ? "服务尚未连接" : "Server unavailable");
     const restored = await client.restoreWorkspaceBackup(file, opts);
     if (get().client === client) {
-      const canvas = useCanvasStore.getState();
-      await canvas.reset();
+      await resetCanvas();
       const canvases = await get().refreshWorkspaceLists(client);
       const workspace = get().workspace;
       if (workspace?.workspace_dir === restored.workspace_dir) {
-        await canvas.selectCanvas(rootCanvasId(canvases, workspace));
+        await selectCanvas(rootCanvasId(canvases, workspace));
         void get().refreshCodingAgents(true);
       }
     }
@@ -306,9 +309,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     ) return;
     workspaceListsRequestSeq += 1;
     set({ workspace, repoStatus: null });
-    const { activeCanvasId, refreshLint } = useCanvasStore.getState();
+    const activeCanvasId = getActiveCanvasId();
     void get().refreshCodingAgents();
-    await Promise.all([get().refreshRepoStatus(activeCanvasId ?? undefined), refreshLint()]);
+    await Promise.all([get().refreshRepoStatus(activeCanvasId ?? undefined), refreshCanvasLint()]);
   },
 
   initFromRepo: async (body) => {
@@ -350,7 +353,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 useWorkspaceStore.subscribe((next, prev) => {
   if (next.client !== prev.client || next.workspace?.workspace_dir !== prev.workspace?.workspace_dir ||
       next.workspace?.repo_root !== prev.workspace?.repo_root) {
-    useRepoStore.getState().reset();
+    resetRepo();
   }
 });
 
