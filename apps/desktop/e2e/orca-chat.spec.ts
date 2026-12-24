@@ -1,13 +1,10 @@
-import { offlineCli } from "./offlineCli";
 import { expect, test } from "@playwright/test";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, realpath, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
-
-const desktop = fileURLToPath(new URL("../", import.meta.url));
+import { desktopDir, spawnSidecarEngine } from "./engine";
+import { offlineCli } from "./offlineCli";
 
 async function startMultiCliServer() {
   const root = await mkdtemp(join(await realpath(tmpdir()), "mc-orca-"));
@@ -22,43 +19,25 @@ async function startMultiCliServer() {
     "-c", "user.email=test@example.com",
     "commit", "-qm", "Initial",
   ]);
-  const child = spawn(
-    join(desktop, "../../.venv/bin/python"),
-    [
-      join(desktop, "e2e/fixtures/bot_server.py"),
+  const engine = await spawnSidecarEngine({
+    args: [
+      join(desktopDir, "e2e/fixtures/bot_server.py"),
       "--dev",
       "--port", "0",
       "--workspace", dir,
       "--workspaces-root", root,
-      "--web-dist", process.env.MC_TEST_DIST || join(desktop, "dist"),
+      "--web-dist", process.env.MC_TEST_DIST || join(desktopDir, "dist"),
       "--parent-pid", String(process.pid),
     ],
-    {
-      env: {
-        ...offlineCli(root, true),
-        PATH: process.env.PATH,
-        MC_FIXTURE_ROOT: root,
-      },
+    env: {
+      ...offlineCli(root, true),
+      PATH: process.env.PATH,
+      MC_FIXTURE_ROOT: root,
     },
-  );
-  let log = "";
-  child.stderr.on("data", (chunk) => {
-    log = (log + chunk).slice(-8000);
+    label: "bot_server",
+    maxLogChars: 8_000,
   });
-  const url = await new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(log)), 12000);
-    child.once("exit", () => {
-      clearTimeout(timer);
-      reject(new Error(log));
-    });
-    createInterface({ input: child.stdout }).on("line", (line) => {
-      if (line.startsWith("{") && JSON.parse(line).event === "ready") {
-        clearTimeout(timer);
-        resolve("http://127.0.0.1:" + JSON.parse(line).port);
-      }
-    });
-  });
-  return { root, repo, url, child };
+  return { root, repo, url: engine.url, stop: engine.stop };
 }
 
 test("Orca composer: inline popovers, @/ menus, queue tray, steer, docked prompt & jump to latest", async ({
@@ -67,7 +46,7 @@ test("Orca composer: inline popovers, @/ menus, queue tray, steer, docked prompt
 }) => {
   test.setTimeout(90000);
   page.setDefaultTimeout(10000);
-  const { root, repo, url, child } = await startMultiCliServer();
+  const { root, repo, url, stop } = await startMultiCliServer();
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(String(err)));
 
@@ -204,9 +183,12 @@ test("Orca composer: inline popovers, @/ menus, queue tray, steer, docked prompt
 
     // Expand TurnWorkingStatus to inspect grouped tool details.
     const statusBtn = page.locator(".mc-working-status").last();
-    // The queued read-only turn declines the scripted Git approval.
-    await expect(statusBtn).toContainText(/运行了 git ✗ · \d+s/);
+    await expect(statusBtn).toContainText(/已用时 \d+s/);
     await statusBtn.click();
+    // The queued read-only turn declines the scripted Git approval.
+    const toolBtn = page.locator(".mc-tool-run > button").last();
+    await expect(toolBtn).toContainText("运行了 git ✗");
+    await toolBtn.click();
     await expect(page.locator(".mc-tool-line").last()).toContainText("git status --short");
 
     // 5. Stop running turn -> queue auto-pauses -> Send Now resumes cleanly.
@@ -245,7 +227,7 @@ test("Orca composer: inline popovers, @/ menus, queue tray, steer, docked prompt
 
     expect(errors).toEqual([]);
   } finally {
-    child.kill("SIGTERM");
+    await stop();
     await rm(root, { recursive: true, force: true });
   }
 });
@@ -256,7 +238,7 @@ test("Mixed-CLI per-Bot defaults, dynamic settings accounts, parallel Codex+Clau
 }) => {
   test.setTimeout(90000);
   page.setDefaultTimeout(10000);
-  const { root, repo, url, child } = await startMultiCliServer();
+  const { root, repo, url, stop } = await startMultiCliServer();
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(String(err)));
 
@@ -388,7 +370,7 @@ test("Mixed-CLI per-Bot defaults, dynamic settings accounts, parallel Codex+Clau
 
     expect(errors).toEqual([]);
   } finally {
-    child.kill("SIGTERM");
+    await stop();
     await rm(root, { recursive: true, force: true });
   }
 });

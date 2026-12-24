@@ -17,7 +17,7 @@ for (const [width, height] of [[1440, 900], [320, 680]]) {
         await page.evaluate(() => document.fonts.ready);
         await expect(target).toBeInViewport();
         const overflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth,
-          ...Array.from(document.querySelectorAll(".mc-chat-pane,.desk-story,.desk-scroll,.chat-message,.mc-chat-dock,.mc-queue-row,.mc-draft-actions,.mc-thread-find,.chat-box,.mc-prompt,.mc-queued-bubble"),
+          ...Array.from(document.querySelectorAll(".mc-chat-pane,.desk-story,.desk-scroll,.chat-message,.mc-chat-dock,.mc-queue-row,.mc-draft-actions,.mc-thread-find,.chat-box,.mc-prompt"),
             el => el.scrollWidth - el.clientWidth)));
         console.log(name, theme, width, "overflow", overflow, "px");
         expect(overflow).toBe(0);
@@ -71,29 +71,26 @@ for (const [width, height] of [[1440, 900], [320, 680]]) {
       await page.mouse.move(1, 1);
       await editor.fill("补充默认姓名的回归测试");
       await editor.press("Enter");
-      const bubble = story.locator(".mc-queued-bubble");
-      await expect(bubble).toBeVisible();
-      await bubble.scrollIntoViewIfNeeded();
+      const queued = page.locator(".mc-queue-row").first();
+      await expect(queued).toBeVisible();
       await editor.fill("核对现有测试，再整理一份变更说明。");
       await page.getByText("暂存草稿", { exact: true }).click();
       await expect(editor).toHaveText("");
-      await bubble.scrollIntoViewIfNeeded();
       await capture("stash", page.getByText("恢复暂存"));
       await page.getByText("恢复暂存").click();
-      await bubble.getByText("编辑").click();
+      await queued.hover();
+      await queued.getByRole("button", { name: "编辑排队消息" }).click();
       await expect(editor).toHaveText("补充默认姓名的回归测试");
       await editor.fill("补充默认姓名和纯空格输入的回归测试");
-      await bubble.scrollIntoViewIfNeeded();
       await capture("edit", page.getByText("正在编辑排队消息"));
       await page.getByText("保存修改").click();
-      await expect(bubble).toContainText("纯空格");
+      await expect(queued).toContainText("纯空格");
       await expect(editor).toContainText("核对现有测试");
       await editor.evaluate(el => {
         const clipboardData = new DataTransfer();
         clipboardData.setData("text/plain", "sk-" + "placeholder".repeat(3));
         el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
       });
-      await bubble.scrollIntoViewIfNeeded();
       await capture("guard", page.locator(".mc-secret"));
       await page.getByText("清除粘贴内容").click();
       await expect(editor).toHaveText("核对现有测试，再整理一份变更说明。");

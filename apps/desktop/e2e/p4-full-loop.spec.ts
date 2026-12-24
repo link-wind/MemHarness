@@ -33,9 +33,9 @@ async function checkLayout(page: Page) {
   }
 }
 
-function query(root: string, sql: string) {
+function query(root: string, sql: string, db: "harness.db" | "memcanvas.db" = "harness.db") {
   return JSON.parse(
-    execFileSync("sqlite3", ["-readonly", "-json", join(root, "project", "memcanvas.db"), sql], {
+    execFileSync("sqlite3", ["-readonly", "-json", join(root, "project", db), sql], {
       encoding: "utf8",
     }) || "[]",
   );
@@ -222,7 +222,7 @@ test("P4 parallel order workers, quiet relay, review, native follow-up and recal
   await expect(candidate.getByText("忽略")).toBeVisible();
   await candidate.getByText("采纳").click();
   await expect(page.getByText(/已记住 · v1/)).toBeVisible();
-  const versions = () => query(root, "SELECT * FROM snapshot_nodes WHERE version=1");
+  const versions = () => query(root, "SELECT * FROM snapshot_nodes WHERE version=1", "memcanvas.db");
   const accepted = versions();
   expect(accepted).toMatchObject([{ content: rule, kind: "decision" }]);
   await button("所有会话").click();

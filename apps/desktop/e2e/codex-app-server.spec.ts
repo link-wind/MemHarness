@@ -1,13 +1,10 @@
-import { offlineCli } from "./offlineCli";
 import { expect, test } from "@playwright/test";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
-
-const desktop = fileURLToPath(new URL("../", import.meta.url));
+import { desktopDir, spawnSidecarEngine, type SidecarEngine } from "./engine";
+import { offlineCli } from "./offlineCli";
 
 test("Codex App Server in Bot Home: approve, reload, answer and steer", async ({ page, request }) => {
   test.setTimeout(60000);
@@ -28,51 +25,35 @@ test("Codex App Server in Bot Home: approve, reload, answer and steer", async ({
     "Initial",
     "--allow-empty",
   ]);
-  const child = spawn(
-    join(desktop, "../../.venv/bin/python"),
-    [
-      join(desktop, "e2e/fixtures/bot_server.py"),
-      "--dev",
-      "--port",
-      "0",
-      "--workspace",
-      dir,
-      "--workspaces-root",
-      root,
-      "--web-dist",
-      process.env.MC_TEST_DIST || join(desktop, "dist"),
-      "--parent-pid",
-      String(process.pid),
-    ],
-    {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(String(err)));
+
+  let sidecar: SidecarEngine | undefined;
+  try {
+    sidecar = await spawnSidecarEngine({
+      args: [
+        join(desktopDir, "e2e/fixtures/bot_server.py"),
+        "--dev",
+        "--port",
+        "0",
+        "--workspace",
+        dir,
+        "--workspaces-root",
+        root,
+        "--web-dist",
+        process.env.MC_TEST_DIST || join(desktopDir, "dist"),
+        "--parent-pid",
+        String(process.pid),
+      ],
       env: {
         ...offlineCli(root),
         PATH: process.env.PATH,
         MC_FIXTURE_ROOT: root,
       },
-    },
-  );
-  let log = "";
-  child.stderr.on("data", (chunk) => {
-    log = (log + chunk).slice(-8000);
-  });
-  const errors: string[] = [];
-  page.on("pageerror", (err) => errors.push(String(err)));
-
-  try {
-    const url = await new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(log)), 12000);
-      child.once("exit", () => {
-        clearTimeout(timer);
-        reject(new Error(log));
-      });
-      createInterface({ input: child.stdout }).on("line", (line) => {
-        if (line.startsWith("{") && JSON.parse(line).event === "ready") {
-          clearTimeout(timer);
-          resolve("http://127.0.0.1:" + JSON.parse(line).port);
-        }
-      });
+      label: "bot_server",
+      maxLogChars: 8_000,
     });
+    const url = sidecar.url;
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
@@ -119,7 +100,7 @@ test("Codex App Server in Bot Home: approve, reload, answer and steer", async ({
     expect(runs[0].cost.coding_summary.accepted_inputs).toEqual(["检查依赖"]);
     expect(errors).toEqual([]);
   } finally {
-    child.kill("SIGTERM");
+    if (sidecar) await sidecar.stop();
     await rm(root, { recursive: true, force: true });
   }
 });

@@ -1,17 +1,14 @@
-import { offlineCli } from "./offlineCli";
 import { createHash } from "node:crypto";
-import { execFileSync, spawn, type ChildProcess, type ChildProcessByStdio } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
-import type { Readable } from "node:stream";
-import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { desktopDir, resolveVenvBin, spawnSidecarEngine, type SidecarEngine } from "./engine";
+import { offlineCli } from "./offlineCli";
 
-const desktopDir = fileURLToPath(new URL("../", import.meta.url));
-const venvServer = join(desktopDir, "../../.venv/bin/memcanvas-server");
+const venvServer = resolveVenvBin("memcanvas-server");
 const repoName = "fixture-repo";
 const sourceName = "source.py";
 const canvasTitle = "Browser regression repository";
@@ -32,59 +29,7 @@ let repo: string;
 let source: string;
 let releaseFile: string;
 let baseURL: string;
-let server: ChildProcess | undefined;
-let serverLog = "";
-
-function waitForServer(child: ChildProcessByStdio<null, Readable, Readable>): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const lines = createInterface({ input: child.stdout });
-    const timer = setTimeout(() => {
-      finish(new Error(`Timed out waiting for memcanvas-server readiness.\n${serverLog}`));
-    }, 15_000);
-    const onError = (error: Error) => finish(new Error(
-      "Could not launch memcanvas-server. Run uv sync at the repository root or install it on PATH.",
-      { cause: error },
-    ));
-    const onClose = (code: number | null) => finish(new Error(
-      `memcanvas-server exited before readiness (code ${code}).\n${serverLog}`,
-    ));
-
-    function finish(result: Error | string) {
-      clearTimeout(timer);
-      lines.close();
-      child.off("error", onError);
-      child.off("close", onClose);
-      if (result instanceof Error) reject(result);
-      else resolve(result);
-    }
-
-    child.once("error", onError);
-    child.once("close", onClose);
-    lines.on("line", (line) => {
-      if (!line.startsWith("{")) return;
-      try {
-        const ready = JSON.parse(line);
-        if (ready.event === "ready" && ready.host === "127.0.0.1" && ready.port > 0) {
-          finish(`http://127.0.0.1:${ready.port}`);
-        }
-      } catch (error) {
-        finish(new Error(`Invalid memcanvas-server handshake: ${line}`, { cause: error }));
-      }
-    });
-  });
-}
-
-async function stopServer(child: ChildProcess) {
-  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(() => child.kill("SIGKILL"), 5_000);
-    child.once("close", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-    child.kill("SIGTERM");
-  });
-}
+let server: SidecarEngine | undefined;
 
 async function openFullEditor(page: Page) {
   await page.getByRole("button", { name: /^(项目记忆|Project memory|返回画布|Back to canvas)$/ }).click();
@@ -143,22 +88,25 @@ test.beforeAll(async ({ request }) => {
 
   const providers = join(root, "providers.toml");
   await writeFile(providers, '[providers.magpie]\nbase_url = "http://127.0.0.1:1/v1"\n');
-  const child = spawn(existsSync(venvServer) ? venvServer : "memcanvas-server", [
-    "--dev",
-    "--host", "127.0.0.1",
-    "--port", "0",
-    "--workspace", join(root, "starter"),
-    "--workspaces-root", root,
-    "--web-dist", dist,
-    "--parent-pid", String(process.pid),
-  ], {
+  server = await spawnSidecarEngine({
+    command: existsSync(venvServer) ? venvServer : "memcanvas-server",
+    args: [
+      "--dev",
+      "--host", "127.0.0.1",
+      "--port", "0",
+      "--workspace", join(root, "starter"),
+      "--workspaces-root", root,
+      "--web-dist", dist,
+      "--parent-pid", String(process.pid),
+    ],
     cwd: root,
     env: { ...gitEnvironment, ...offlineCli(root), MEMCANVAS_PROVIDERS_TOML: providers },
-    stdio: ["ignore", "pipe", "pipe"],
+    timeoutMs: 15_000,
+    label: "memcanvas-server",
+    strictHandshake: true,
+    onErrorMessage: "Could not launch memcanvas-server. Run uv sync at the repository root or install it on PATH.",
   });
-  server = child;
-  child.stderr.on("data", (chunk) => { serverLog = (serverLog + chunk).slice(-16_000); });
-  baseURL = await waitForServer(child);
+  baseURL = server.url;
 
   // Dev mode seeds its initial workspace. Open a fresh project before launching the browser.
   const opened = await request.post(`${baseURL}/api/workspace/open`, {
@@ -202,8 +150,11 @@ printf '%s\\n' '${finalOutput}'
 
 test.afterAll(async ({}, testInfo) => {
   try {
-    if (server) await stopServer(server);
-    if (serverLog) await testInfo.attach("memcanvas-server", { body: serverLog, contentType: "text/plain" });
+    if (server) {
+      await server.stop();
+      const serverLog = server.getLog();
+      if (serverLog) await testInfo.attach("memcanvas-server", { body: serverLog, contentType: "text/plain" });
+    }
   } finally {
     if (root) await rm(root, { recursive: true, force: true });
   }

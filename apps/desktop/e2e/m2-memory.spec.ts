@@ -518,6 +518,8 @@ test("search settings, keep drafts, persist canvas behavior and return from the 
   await expect(dialog.getByText("已用 31%")).toBeVisible();
   await capture("accounts-light");
   await button("关闭设置").click();
+  await expect(page.getByRole("dialog")).toContainText("有未保存的更改");
+  await button("放弃更改").click();
   await expect(draft).toBeFocused();
   await expect(draft).toHaveText("原对话仍在这里");
   await page.reload();
