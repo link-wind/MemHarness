@@ -106,7 +106,8 @@ export const inspectorRuns: InspectorActions<
       const run = useAgentThreadsStore.getState().runsById[ev.run_id];
       if (!scope.runId) {
         set({ runScope: { ...scope, runId: ev.run_id },
-          streamingText: run.streamingText, streamingReasoning: run.streamingReasoning, liveSteps: run.liveSteps,
+          liveSteps: run.liveSteps,
+          ...(run.sessionId ? { runSessionById: { ...get().runSessionById, [ev.run_id]: run.sessionId } } : {}),
           ...(!isCode && run.sessionId !== run.id
             ? { sessionByCanvas: { ...get().sessionByCanvas, [activeCanvasId]: run.sessionId } } : {}),
         });

@@ -5,6 +5,7 @@ import type { NodeModel } from "../../api/types";
 import { Button, cn } from "../../components/ui";
 import { TRANSLATIONS } from "../../i18n/translations";
 import { isCanvasReadOnly, useCanvasStore } from "../../stores/useCanvasStore";
+import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { codingRunOptions, useInspectorStore } from "../../stores/useInspectorStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { AgentRunComposer, getStarterActions } from "./AgentRunComposer";
@@ -55,14 +56,17 @@ export function AgentRunTab() {
   const setCodingPermissionMode = useInspectorStore((s) => s.setCodingPermissionMode);
   const location = useInspectorStore((s) => s.executionLocation);
   const codingTransport = useInspectorStore((s) => s.codingTransport);
-  const streamingText = useInspectorStore((s) => s.streamingText);
-  const streamingReasoning = useInspectorStore((s) => s.streamingReasoning);
   const liveSteps = useInspectorStore((s) => s.liveSteps);
   const pendingApproval = useInspectorStore((s) => s.pendingApproval);
   const pendingQuestion = useInspectorStore((s) => s.pendingQuestion);
   const draftMode = useInspectorStore((s) => s.draftMode);
   const runHistory = useInspectorStore((s) => s.runHistory);
   const activeRunIndex = useInspectorStore((s) => s.activeRunIndex);
+  const runSessionById = useInspectorStore((s) => s.runSessionById);
+  const sessionByCanvas = useInspectorStore((s) => s.sessionByCanvas);
+  const liveSessionId = useAgentThreadsStore((s) =>
+    activeRunId ? s.runsById[activeRunId]?.sessionId ?? null : null
+  );
 
   const setAgentPrompt = useInspectorStore((s) => s.setAgentPrompt);
   const setCopilotMode = useInspectorStore((s) => s.setCopilotMode);
@@ -199,8 +203,23 @@ export function AgentRunTab() {
 
   const hasSessionView = agentRunning || Boolean(activeRecord);
   const currentPromptText = agentRunning ? activeRunPrompt : activeRecord?.prompt ?? "";
-  const activeAnswerText = agentRunning ? streamingText : activeRecord?.result.final_answer ?? "";
+  const activeAnswerText = agentRunning ? "" : activeRecord?.result.final_answer ?? "";
   const hasInteractiveSlot = Boolean(pendingQuestion || pendingApproval);
+  const targetCanvasId = agentRunning && runScope?.canvasId ? runScope.canvasId : activeCanvasId;
+  const bridgeSessionId =
+    (agentRunning ? liveSessionId : null) ||
+    (activeRecord?.id ? runSessionById[activeRecord.id] || useAgentThreadsStore.getState().runsById[activeRecord.id]?.sessionId : null) ||
+    (targetCanvasId ? sessionByCanvas[targetCanvasId] : null) ||
+    null;
+  const handleContinueInChat = () => {
+    const ws = useWorkspaceStore.getState();
+    if (targetCanvasId && targetCanvasId !== activeCanvasId) void selectCanvas(targetCanvasId);
+    if (ws.activePage === "bots" && (!ws.canvasOriginId || ws.canvasOriginId === targetCanvasId)) ws.showDeskTool(null);
+    else ws.setActivePage("bots");
+    if (bridgeSessionId && targetCanvasId) {
+      useWorkspaceStore.setState({ pendingDeskSession: { id: bridgeSessionId, canvasId: targetCanvasId }, activeSessionId: bridgeSessionId });
+    }
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -210,11 +229,13 @@ export function AgentRunTab() {
         hasDetail={Boolean(detail)}
         hasSessionView={hasSessionView}
         hasCodingSummary={Boolean(codingSummary)}
+        canContinueInChat={Boolean(bridgeSessionId || targetCanvasId)}
         agentRunning={agentRunning}
         runHistory={runHistory}
         activeRunIndex={activeRunIndex}
         onBackToNode={() => setRightPanelMode("auto")}
         onOpenContext={() => setRightPanelMode("context")}
+        onContinueInChat={handleContinueInChat}
         onNewDraft={startNewAgentDraft}
         onSelectRun={setActiveRunIndex}
       />
@@ -257,7 +278,7 @@ export function AgentRunTab() {
               onFocusTool={focusFromToolArgs}
             />
 
-            {agentRunning && <InspectorReasoning id={activeRunId} fallback={streamingReasoning} locale={locale} />}
+            {agentRunning && <InspectorReasoning id={activeRunId} streaming={agentRunning} fallback="" locale={locale} />}
 
             {agentRunning || activeAnswerText.trim() ? (
               <div className="space-y-2.5">
@@ -337,6 +358,7 @@ export function AgentRunTab() {
         onLocationChange={(executionLocation) => useInspectorStore.setState({ executionLocation })}
         onPermissionChange={setCodingPermissionMode}
         onRun={() => void runAgent()}
+        onCancel={() => void cancelActiveRun()}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { ArrowUp, Loader2, Lock, Shield, Zap } from "lucide-react";
+import { ArrowUp, Lock, Shield, Square, Zap } from "lucide-react";
 import { useMemo } from "react";
 
 import type { CodingAgentId, CodingAgentInfo } from "../../api/types";
@@ -69,6 +69,7 @@ export function AgentRunComposer({
   onLocationChange,
   onPermissionChange,
   onRun,
+  onCancel,
 }: {
   locale: Locale;
   gitBound: boolean;
@@ -90,6 +91,7 @@ export function AgentRunComposer({
   onLocationChange: (loc: ExecutionLocation) => void;
   onPermissionChange: (mode: AgentPermissionMode) => void;
   onRun: () => void;
+  onCancel?: () => void;
 }) {
   const zh = locale === "zh";
   const t = TRANSLATIONS[locale];
@@ -146,12 +148,25 @@ export function AgentRunComposer({
                 : "Ask Agent, ⌘Enter to send..."
           }
           onKeyDown={(e) => {
+            if (e.key === "Escape" && !e.defaultPrevented && !isImeComposing(e)) {
+              if (agentRunning && onCancel) {
+                e.preventDefault();
+                e.stopPropagation();
+                onCancel();
+              } else {
+                e.currentTarget.blur();
+              }
+              return;
+            }
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !isImeComposing(e) && canRun) {
               e.preventDefault();
               onRun();
             }
           }}
-          className="w-full resize-none border-none bg-transparent text-[14px] leading-relaxed text-ink-primary placeholder:text-ink-placeholder focus:outline-none"
+          className={cn(
+            "w-full max-h-40 resize-none overflow-y-auto border-none bg-transparent text-[14px] leading-relaxed text-ink-primary placeholder:text-ink-placeholder focus:outline-none [field-sizing:content]",
+            hasInteractiveSlot ? "min-h-[1.75rem]" : "min-h-[2.75rem]"
+          )}
         />
 
         {!isCode && !hasInteractiveSlot && (
@@ -210,19 +225,28 @@ export function AgentRunComposer({
             )}
           </fieldset>
 
-          <button
-            type="button"
-            aria-label={agentRunning ? t.runningAgentBtn : t.runAgentBtn}
-            disabled={!canRun}
-            onClick={onRun}
-            className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-primary text-accent-primary-ink transition-colors hover:bg-accent-primary-hover cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-          >
-            {agentRunning ? (
-              <Loader2 size={15} className="animate-spin" aria-hidden="true" />
-            ) : (
+          {agentRunning ? (
+            <button
+              type="button"
+              aria-label={zh ? "停止运行" : "Stop run"}
+              title={zh ? "停止运行 (Esc)" : "Stop run (Esc)"}
+              disabled={!onCancel}
+              onClick={() => onCancel?.()}
+              className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-danger-border bg-danger-bg text-danger-ink transition-colors hover:border-danger-ink cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+            >
+              <Square size={12} fill="currentColor" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label={t.runAgentBtn}
+              disabled={!canRun}
+              onClick={onRun}
+              className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-primary text-accent-primary-ink transition-colors hover:bg-accent-primary-hover cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+            >
               <ArrowUp size={15} aria-hidden="true" />
-            )}
-          </button>
+            </button>
+          )}
         </div>
       </div>
     </div>

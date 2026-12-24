@@ -1,14 +1,33 @@
 import { ChevronRight } from "lucide-react";
-import { useStreamingTextStore } from "../../stores/useStreamingTextStore";
+import { useLiveStream } from "../../stores/useStreamingTextStore";
 import { MarkdownView } from "./MarkdownView";
 
-export function InspectorAnswer({ id, ...props }: React.ComponentProps<typeof MarkdownView> & { id?: string | null }) {
-  const text = useStreamingTextStore(s => id ? s.textByRun[id] : undefined);
-  return <MarkdownView {...props} content={text ?? props.content} />;
+export function InspectorAnswer({
+  id,
+  streaming,
+  ...props
+}: React.ComponentProps<typeof MarkdownView> & { id?: string | null }) {
+  const text = useLiveStream(Boolean(id && streaming), (s) =>
+    id ? s.textByRun[id] : undefined
+  );
+  return <MarkdownView {...props} streaming={streaming} content={text ?? props.content} />;
 }
 
-export function InspectorReasoning({ id, fallback, locale }: { id?: string | null; fallback: string; locale: string }) {
-  const text = useStreamingTextStore(s => id ? s.reasoningByRun[id] : undefined) ?? fallback;
+export function InspectorReasoning({
+  id,
+  streaming = false,
+  fallback,
+  locale,
+}: {
+  id?: string | null;
+  streaming?: boolean;
+  fallback: string;
+  locale: string;
+}) {
+  const text =
+    useLiveStream(Boolean(id && streaming), (s) =>
+      id ? s.reasoningByRun[id] : undefined
+    ) ?? fallback;
   return text.trim() ? (
     <details className="mc-disclosure">
       <summary className="flex items-center gap-1.5 rounded-sm px-1.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink-primary">

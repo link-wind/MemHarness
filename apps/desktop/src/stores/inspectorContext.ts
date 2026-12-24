@@ -58,6 +58,7 @@ export interface InspectorState {
   draftMode: boolean;
   historySinceByCanvas: Record<string, string>;
   sessionByCanvas: Record<string, string>;
+  runSessionById: Record<string, string>;
   runHistory: AgentRunRecord[];
   activeRunIndex: number;
   // Context Inspector preview state (transient, never mutates persisted canvas state)
@@ -279,7 +280,9 @@ export const inspectorContext: InspectorActions<
         currentWorkspace.workspace?.workspace_dir !== workspace?.workspace_dir ||
         useCanvasStore.getState().activeCanvasId !== canvasId
       ) return;
+      const runSessionById: Record<string, string> = {};
       for (const row of rows) {
+        if (row.session_id) runSessionById[row.id] = row.session_id;
         if (row.status === "running" && row.session_id) {
           void useAgentThreadsStore.getState().recoverRun(row.id).catch(() => {});
         }
@@ -318,6 +321,7 @@ export const inspectorContext: InspectorActions<
         return {
           runHistory: history.slice(0, 15),
           activeRunIndex: Math.max(0, history.findIndex((item) => item.id === selected?.id)),
+          runSessionById: { ...state.runSessionById, ...runSessionById },
         };
       });
     } catch {

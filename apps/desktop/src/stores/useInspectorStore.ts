@@ -39,6 +39,7 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
   draftMode: false,
   historySinceByCanvas: {},
   sessionByCanvas: {},
+  runSessionById: {},
   runHistory: [],
   activeRunIndex: 0,
   compileQuery: "",
@@ -155,6 +156,7 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
       liveCodingSummary: null,
       allowDangerousAuto: false,
       runHistory: [],
+      runSessionById: {},
       activeRunIndex: 0,
       streamingText: "",
       streamingReasoning: "",
@@ -244,14 +246,29 @@ function projectRun(threads: ThreadState, previous?: ThreadState) {
     });
     setRightSidebarOpen(true);
   }
-  const approval = pending.find(item => item.run_id === id && item.kind === "approval");
-  const question = pending.find(item => item.run_id === id && item.kind === "question");
-  useInspectorStore.setState({
-    pendingApproval: approval?.kind === "approval" ? approval : null,
-    pendingQuestion: question?.kind === "question" ? question : null,
-    ...(!approval ? { approvalDraftEdits: null } : {}),
-    streamingText: run.streamingText, streamingReasoning: run.streamingReasoning, liveSteps: run.liveSteps,
-  });
+  const approval = pending.find((item) => item.run_id === id && item.kind === "approval");
+  const question = pending.find((item) => item.run_id === id && item.kind === "question");
+  const nextApproval = approval?.kind === "approval" ? approval : null;
+  const nextQuestion = question?.kind === "question" ? question : null;
+  const patch: Partial<InspectorState> = {};
+  if (inspector.pendingApproval !== nextApproval) {
+    patch.pendingApproval = nextApproval;
+  }
+  if (!nextApproval && inspector.approvalDraftEdits !== null) {
+    patch.approvalDraftEdits = null;
+  }
+  if (inspector.pendingQuestion !== nextQuestion) {
+    patch.pendingQuestion = nextQuestion;
+  }
+  if (inspector.liveSteps !== run.liveSteps) {
+    patch.liveSteps = run.liveSteps;
+  }
+  if (run.sessionId && inspector.runSessionById[id] !== run.sessionId) {
+    patch.runSessionById = { ...inspector.runSessionById, [id]: run.sessionId };
+  }
+  if (Object.keys(patch).length > 0) {
+    useInspectorStore.setState(patch);
+  }
 }
 useAgentThreadsStore.subscribe(projectRun);
 useInspectorStore.subscribe((current, previous) => {

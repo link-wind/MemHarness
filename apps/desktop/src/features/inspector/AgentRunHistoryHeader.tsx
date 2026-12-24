@@ -8,6 +8,7 @@ import {
   Eye,
   History,
   Loader2,
+  MessageSquareShare,
   Plus,
   Square,
   XCircle,
@@ -24,11 +25,13 @@ export function AgentRunHistoryHeader({
   hasDetail,
   hasSessionView,
   hasCodingSummary,
+  canContinueInChat = false,
   agentRunning,
   runHistory,
   activeRunIndex,
   onBackToNode,
   onOpenContext,
+  onContinueInChat,
   onNewDraft,
   onSelectRun,
 }: {
@@ -37,50 +40,50 @@ export function AgentRunHistoryHeader({
   hasDetail: boolean;
   hasSessionView: boolean;
   hasCodingSummary: boolean;
+  canContinueInChat?: boolean;
   agentRunning: boolean;
   runHistory: AgentRunRecord[];
   activeRunIndex: number;
   onBackToNode: () => void;
   onOpenContext: () => void;
+  onContinueInChat?: () => void;
   onNewDraft: () => void;
   onSelectRun: (index: number) => void;
 }) {
+  const zh = locale === "zh";
   return (
     <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         {selectedNode ? (
-          <button
-            type="button"
-            onClick={onBackToNode}
-            className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-[13.5px] font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink-primary cursor-pointer"
-          >
-            <ArrowLeft size={15} aria-hidden="true" />
-            <span className="max-w-[170px] truncate">{selectedNode.title}</span>
+          <button type="button" onClick={onBackToNode}
+            className="inline-flex min-w-0 items-center gap-1.5 rounded-sm px-2 py-1 text-[13.5px] font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink-primary cursor-pointer">
+            <ArrowLeft size={15} className="shrink-0" aria-hidden="true" />
+            <span className="max-w-[150px] truncate">{selectedNode.title}</span>
           </button>
         ) : (
           <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink-primary">
             <span>Agent</span>
-            {agentRunning && (
-              <span className="h-2 w-2 rounded-full bg-accent-link" aria-hidden="true" />
-            )}
+            {agentRunning && <span className="h-2 w-2 rounded-full bg-accent-link" aria-hidden="true" />}
           </span>
         )}
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
         {hasDetail && (
-          <button
-            type="button"
-            onClick={onOpenContext}
-            title={
-              locale === "zh"
-                ? "预览并调整本次发给 AI 的画布上下文"
-                : "Preview & tune what AI sees from this canvas"
-            }
-            className="inline-flex h-7 items-center gap-1 rounded-sm border border-border-subtle bg-surface-subtle px-2 text-xs font-medium text-ink-secondary transition-colors hover:border-border-default hover:text-ink-primary cursor-pointer"
-          >
+          <button type="button" onClick={onOpenContext}
+            title={zh ? "预览并调整本次发给 AI 的画布上下文" : "Preview & tune what AI sees from this canvas"}
+            className="inline-flex h-7 items-center gap-1 rounded-sm border border-border-subtle bg-surface-subtle px-2 text-xs font-medium text-ink-secondary transition-colors hover:border-border-default hover:text-ink-primary cursor-pointer whitespace-nowrap">
             <Eye size={13} aria-hidden="true" />
-            <span>{locale === "zh" ? "AI 上下文" : "AI Context"}</span>
+            <span>{zh ? "AI 上下文" : "AI Context"}</span>
+          </button>
+        )}
+        {canContinueInChat && onContinueInChat && (
+          <button type="button" onClick={onContinueInChat}
+            aria-label={zh ? "在主对话中打开" : "Continue in Chat"}
+            title={zh ? "在主对话中打开" : "Continue in Chat"}
+            className="inline-flex h-7 items-center gap-1 rounded-sm border border-border-subtle bg-surface-subtle px-2 text-xs font-medium text-ink-secondary transition-colors hover:border-border-default hover:text-ink-primary cursor-pointer whitespace-nowrap">
+            <MessageSquareShare size={13} aria-hidden="true" />
+            <span>{zh ? "主对话" : "Chat"}</span>
           </button>
         )}
         {(hasSessionView || hasCodingSummary) && !agentRunning && (
