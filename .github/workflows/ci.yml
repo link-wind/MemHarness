@@ -28,7 +28,7 @@ jobs:
       - name: Install desktop compiler for ratchet tests
         run: npm --prefix apps/desktop ci --ignore-scripts
       - name: Run product pytest suite
-        run: uv run --frozen pytest -v
+        run: uv run --frozen pytest -n auto --dist loadscope -v
       - name: Check OpenAPI schema sync
         run: uv run --frozen python scripts/ratchets/check_openapi_sync.py
 
@@ -69,3 +69,34 @@ jobs:
           workspaces: "apps/desktop/src-tauri -> target"
       - name: Check and test Rust sidecar & commands
         run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+  e2e-smoke:
+    name: Desktop E2E Smoke (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install Python workspace dependencies
+        run: uv sync --frozen --all-packages
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install frontend dependencies
+        run: npm --prefix apps/desktop ci
+      - name: Build desktop frontend
+        run: npm --prefix apps/desktop run build
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('apps/desktop/package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Install Playwright Chromium
+        run: npx --prefix apps/desktop playwright install --with-deps chromium
+      - name: Run Playwright smoke tests
+        run: npm --prefix apps/desktop exec -- playwright test e2e/smoke.spec.ts e2e/ui-shell.spec.ts e2e/projects.spec.ts e2e/bot-home.spec.ts

@@ -158,11 +158,84 @@ impl SidecarState {
     }
 }
 
+#[cfg(windows)]
+mod win_job {
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawHandle;
+    use std::process::Child;
+    use std::ptr;
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+
+    pub(super) struct WindowsJobGuard(HANDLE);
+
+    // Job object kernel handles can safely be sent/shared across threads for lifetime ownership.
+    unsafe impl Send for WindowsJobGuard {}
+    unsafe impl Sync for WindowsJobGuard {}
+
+    impl Drop for WindowsJobGuard {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = CloseHandle(self.0);
+            }
+        }
+    }
+
+    pub(super) fn assign_to_kill_on_close_job(child: &Child) -> Option<WindowsJobGuard> {
+        unsafe {
+            let job = CreateJobObjectW(ptr::null(), ptr::null());
+            if job.is_null() {
+                eprintln!(
+                    "[sidecar] warning: CreateJobObjectW failed (os error: {})",
+                    std::io::Error::last_os_error()
+                );
+                return None;
+            }
+            let guard = WindowsJobGuard(job);
+
+            let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+
+            let ok = SetInformationJobObject(
+                guard.0,
+                JobObjectExtendedLimitInformation,
+                (&info as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast::<c_void>(),
+                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            );
+            if ok == 0 {
+                eprintln!(
+                    "[sidecar] warning: SetInformationJobObject failed (os error: {})",
+                    std::io::Error::last_os_error()
+                );
+                return None;
+            }
+
+            let process_handle = child.as_raw_handle() as HANDLE;
+            if AssignProcessToJobObject(guard.0, process_handle) == 0 {
+                eprintln!(
+                    "[sidecar] warning: AssignProcessToJobObject failed (os error: {})",
+                    std::io::Error::last_os_error()
+                );
+                return None;
+            }
+
+            Some(guard)
+        }
+    }
+}
+
 struct Sidecar {
     connection: ServerConnectionInfo,
     child: Option<Child>,
     /// Kept open so closing/killing Tauri triggers immediate stdin EOF on the Python watchdog.
     stdin_guard: Option<ChildStdin>,
+    /// Ensures the OS kernel terminates the entire sidecar process tree if Tauri exits abruptly.
+    #[cfg(windows)]
+    _job: Option<win_job::WindowsJobGuard>,
 }
 
 impl Sidecar {
@@ -176,6 +249,8 @@ impl Sidecar {
                 },
                 child: None,
                 stdin_guard: None,
+                #[cfg(windows)]
+                _job: None,
             });
         }
 
@@ -221,6 +296,8 @@ impl Sidecar {
         let mut child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn memcanvas-server sidecar: {e}"))?;
+        #[cfg(windows)]
+        let job = win_job::assign_to_kill_on_close_job(&child);
         let stdin_pipe = child.stdin.take();
         let Some(stdout) = child.stdout.take() else {
             terminate(&mut child);
@@ -309,6 +386,8 @@ impl Sidecar {
             },
             child: Some(child),
             stdin_guard: stdin_pipe,
+            #[cfg(windows)]
+            _job: job,
         })
     }
 }
