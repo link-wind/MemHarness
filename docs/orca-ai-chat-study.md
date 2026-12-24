@@ -1,6 +1,6 @@
 # Orca AI 对话与多 CLI 架构深度学习笔记（v0.7 设计输入）
 
-> 源码参考：`/Users/linkwind/Code/orca`（2026-12-21 实测扫描）
+> 源码参考：local Orca reference checkout（2026-12-21 实测扫描）
 > 聚焦范围：**底部对话框（Composer）交互系统**、**对话流与停靠交互区（Native Chat Surface）**、**多本机 CLI 深度适配（Codex / Claude Code / Gemini / ACP）**。
 
 ---

@@ -1,8 +1,10 @@
 # MemCanvas 桌面设计规范
 
+> **唯一视觉规范真源**：请优先阅读 [`docs/UI-STYLEGUIDE.md`](../../docs/UI-STYLEGUIDE.md)（Token 定义见 `src/styles/app.css`）。本文保留协作工作台与知识画布的补充交互约定。
+
 ## v0.4 协作工作台
 
-本节定义 [Bot 主页](../../openspec/changes/agent-first-desktop-workbench/bot-home.html) 的目标样式。功能范围与接入顺序见 [工作台设计](../../openspec/changes/agent-first-desktop-workbench/design.md)，比较示例见 [组件调研](../../docs/desktop-ui-research.html)。自 M5 起，普通打开新项目默认进入 **Bot 主页**，并可在「设置 → 常规 → 默认启动入口」选择独立画布，同时按项目记忆上次页面并优先保留显式深链。旧画布、智能体和文件视图保持可用。
+本节定义 **Bot 主页** 与协作工作台的交互约定。功能范围与接入顺序见 [工作台设计](../../openspec/changes/agent-first-desktop-workbench/design.md)。自 M5 起，普通打开新项目默认进入 **Bot 主页**，并可在「设置 → 常规 → 默认启动入口」选择独立画布，同时按项目记忆上次页面并优先保留显式深链。旧画布、智能体和文件视图保持可用。
 
 **适用范围**　打开项目进入 Bot 主页，左侧按负责人和会话导航，中间看主对话，右侧切换主页、连接、会话和文件。并排查看由用户主动打开。中栏和独立编辑器共用同一个画布实例、节点色卡与浮动操作区。原生窗口、键盘、焦点恢复、主题和减少动画规则全局共用。
 
@@ -16,20 +18,18 @@
 
 **本机 Agent 与账户**　项目默认工具、可执行文件路径和 Git 漂移检查在「本机 Agent」。设备级登录与用量在「AI 提供商账户」。账户页有独立筛选框，应用搜索不能匹配邮箱或路径。明确区分未检测到、未登录、无法读取和已登录。仅有真实窗口值时显示用量。详见[验收记录](../../openspec/changes/agent-first-desktop-workbench/verification.md#全页设置与本机-agent)。
 
-**协作区颜色**　以下为样稿对照值。工作台和编辑器共享中性灰阶，设置页使用局部蓝灰色阶，沿用系统主题与 `data-theme`。保留节点类型色和 Git 增删色。
+**协作区颜色**　工作台、设置页与编辑器共享统一中性灰阶 Token（`src/styles/app.css`，详见 [`docs/UI-STYLEGUIDE.md`](../../docs/UI-STYLEGUIDE.md)），沿用系统主题与 `data-theme`，不引入局部私有调色盘。保留节点类型色和 Git 增删色。
 
 | 用途 | 深色 | 浅色 |
 | --- | --- | --- |
-| 左侧导航 | `#292929` | `#f1f1f2` |
-| 主对话 | `#161616` | `#ffffff` |
-| 右侧资源 | `#181818` | `#fafafb` |
-| 输入区 | `#202020` | `#f8f8f9` |
-| 分隔线 | `#303030` | `#e3e3e5` |
-| 主要文字 | `#ececec` | `#202025` |
-| 次要文字 | `#aaaaaa` | `#626267` |
-| 选中行底色 | `#404040` | `#e0e1e4` |
+| 壳框 (`--shell-frame`) | `#18181a` | `#f4f4f5` |
+| 主表面 (`--color-surface`) | `#121213` | `#ffffff` |
+| 画布底面 (`--color-surface-canvas`) | `#161617` | `#fafafa` |
+| 弱底/侧栏 (`--color-surface-subtle`) | `#18181a` | `#f7f7f8` |
+| 悬停/轨道 (`--color-surface-muted`) | `#242427` | `#efefef` |
+| 选中行底色 (`--color-surface-active`) | `#2e2e32` | `#e6e6e8` |
 
-**层级与密度**　沿用 Inter、系统中文字体与 JetBrains Mono。任务行文字 13–14 px，主对话 15 px，代码 12–13 px。侧栏用紧凑列表，正文留足行距。活动标签用下划线，选中行用灰阶底色，键盘焦点另有可见轮廓。待回复、运行、完成、错误分别配图标和文本。保留头像、记忆类型色和 Git 增删标记。调研页的密度切换与状态用色开关仅用于比较。
+**层级与密度**　沿用 Inter、系统中文字体与 JetBrains Mono。任务行文字 13–14 px，主对话 15 px，代码 12–13 px。侧栏用紧凑列表，正文留足行距。顶栏活动标签使用轻量圆角胶囊（Pill Tabs，无直角竖线或 2px 粗下划线），选中行用灰阶底色，键盘焦点另有可见轮廓。待回复、运行、完成、错误分别配图标和文本。保留头像、记忆类型色和 Git 增删标记。
 
 **组件与行为**　shadcn/ui 采用 Mira 和 Neutral，复杂交互优先用 Base UI，经 `src/components/ui/` 封装。先接 Bot 右键菜单与工具提示。简单选择、原生弹窗、折叠、通知和现有快捷键继续使用项目组件。弹层以触发器最近的原生 dialog 为优先容器，普通页面使用能继承主题的浮层根。Esc 先退出最内层，焦点返回触发器。右键和拖动操作均提供键盘等价入口。
 
@@ -49,11 +49,11 @@ Every component **must** consume semantic tokens from `src/styles/app.css` (`@th
 - **Context-aware single right panel**: No tab bar on the right inspector. Default shows the Agent Copilot; selecting a canvas node transitions cleanly to Node Details & Multimodal Preview (with `← Agent` and `Ask Agent` quick hops, and 500ms debounced autosave).
 - **Unified control language**: Never mix native OS `<select>` dropdowns with custom buttons. Use `SelectMenu` (viewport-aware floating popover with keyboard navigation) and `SegmentedControl` for simple choices. Searchable workbench pickers follow the v0.4 rules above.
 - **Single source of action**: Each core action (`Add`, `Link`, `Layout`, `Pack`, `Impact`) lives in one unique place — the centered floating pill dock on the canvas.
-- **Zero `backdrop-filter` blur**: Preserve 60fps clarity in Tauri WKWebView via crisp `#FFFFFF` panels over `#F6F8FA` cool neutral canvas and multi-layered hairline elevation shadows.
+- **Three-tier elevation & translucent popovers**: Default containers use `1px` hairline borders; interactive controls/cards use `shadow-xs` + hairline; floating popovers use `.mc-glass-popover` (`--floating-surface` + `backdrop-filter: blur(12px)` + `--floating-border` + `--shadow-floating`), automatically degrading cleanly when `prefers-reduced-transparency` is enabled.
 
 ### 2. Locked Tokens & Geometry (`@theme`)
 - **Typography** uses locally bundled Inter Variable for UI text and JetBrains Mono Variable for code and technical labels.
-- **Surfaces**: `#FFFFFF` primary panels/dialogs, `#F6F8FA` crisp cool neutral canvas, `#F8F9FB` subtle rail/recessed areas, `#F1F3F5` muted hover & segmented tracks, `#E8F1FC` selection tint.
+- **Surfaces**: Unified neutral scale anchored in `src/styles/app.css` — Light: `#FFFFFF` (`--color-surface`), `#FAFAFA` (`--color-surface-canvas`), `#F7F7F8` (`--color-surface-subtle`), `#EFEFEF` (`--color-surface-muted`), `#E6E6E8` (`--color-surface-active`); Dark: `#121213` (`--color-surface`), `#161617` (`--color-surface-canvas`), `#18181A` (`--color-surface-subtle`), `#242427` (`--color-surface-muted`), `#2E2E32` (`--color-surface-active`). See [`docs/UI-STYLEGUIDE.md`](../../docs/UI-STYLEGUIDE.md) for the canonical rules.
 - **Ink (WCAG AA ≥ 5.0:1)**: `#111827` primary, `#4B5563` secondary, `#5C6573` muted & placeholder, `#6F7B8E` muted icons; `#9CA3AF` (`ink-faint`) is strictly decorative.
 - **8 Unique Node Kind Index Cards** (zero duplicate hues, each with `card` 4% tint / `bg` header / `border` / `ink` / `accent`): Module Slate Blue (`#2B6CB0`), Capsule Soft Lilac (`#6448B5`), Artifact Sage (`#24805B`), Decision Dusty Rose (`#BE3460`), Evidence Seafoam (`#1C808A`), Claim Olive Moss (`#64821D`), Question Honey Ochre (`#C47313`), Reference Sand Clay (`#B06132`).
 - **4 Tinted Blueprint Swimlanes**: Entry Misty Blue (`#EEF3F8`), Core Soft Lilac (`#F2F0F8`), External Warm Sand (`#F7F1EB`), Cross-Cutting Seafoam (`#EEF4F2`).

@@ -35,8 +35,7 @@ MemCanvas 将项目拆成可追溯的模块、决策、约束和证据。Agent �
 ## Evidence on Hand
 
 - [v0.4 设计与交付路线](openspec/changes/agent-first-desktop-workbench/design.md) 汇总已定方向、组件取舍和阶段边界。[实施任务](openspec/changes/agent-first-desktop-workbench/tasks.md) 记录进度与放行条件。
-- [Bot 主页](openspec/changes/agent-first-desktop-workbench/bot-home.html) 是协作布局和行为基准。[组件调研](docs/desktop-ui-research.html) 用于比较密度、明暗主题和依赖成本。样稿使用模拟数据，隔离测试不代表安装版验收。
-- [桌面设计规范](apps/desktop/DESIGN_SYSTEM.md) 区分协作工作台和记忆画布。[旧界面](docs/assets/workbench-showcase.png) 与 [已有三页方案](openspec/changes/three-page-agent-workbench/proposal.md) 记录重构起点。
+- [视觉与样式规范](docs/UI-STYLEGUIDE.md) 是当前桌面界面的唯一视觉规范真源；[桌面设计规范](apps/desktop/DESIGN_SYSTEM.md) 补充协作工作台和记忆画布的交互约定。[旧界面](docs/assets/workbench-showcase.png) 与 [已有三页方案](openspec/changes/three-page-agent-workbench/proposal.md) 记录重构起点。
 
 ## Product Principles
 

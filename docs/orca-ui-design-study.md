@@ -1,6 +1,6 @@
 # Orca UI 与界面设计体系调研笔记（面向 MemCanvas 视觉升级）
 
-> 调研来源：`/Users/linkwind/Code/orca`（`docs/STYLEGUIDE.md`、`docs/styleguide/{color,components,native-chat,ux-rules,ux-review-rubric}.md`、`src/renderer/src/assets/{main,text-shimmer}.css`、`src/shared/styles/scrollbar-sleek.css`、`config/oxlint-design-system.json`）  
+> 调研来源：local Orca reference checkout（`docs/STYLEGUIDE.md`、`docs/styleguide/{color,components,native-chat,ux-rules,ux-review-rubric}.md`、`src/renderer/src/assets/{main,text-shimmer}.css`、`src/shared/styles/scrollbar-sleek.css`、`config/oxlint-design-system.json`）  
 > 对照基线：MemCanvas v0.7（`apps/desktop/src/styles/app.css`、`features/bots/desk.css`、`features/chat/{chat-tokens,composer/composer}.css`、`features/settings/settings.css`）
 
 ---

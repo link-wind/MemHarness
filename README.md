@@ -71,8 +71,9 @@ cd apps/desktop && npm install && npm run dev
 ## Verification
 
 ```bash
-# Architecture ratchets (6/6)
+# Architecture ratchets (5/5 without apps/desktop/dist; 6/6 with --require-dist after building apps/desktop)
 uv run memharness guards
+uv run memharness guards --require-dist
 
 # Backend + Dual-DB + Harness test suite
 uv run pytest -q

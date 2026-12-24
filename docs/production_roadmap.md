@@ -2,7 +2,7 @@
 
 > Status: Drafted & Aligned · Target Milestone: **v1.0 Production-Ready Workbench & Coding Orchestrator**  
 > Scope: Architecture & Contractual Memory Control Plane + External Coding Agent Orchestration (`claude` / `codex` / `agy` / `dsh`)  
-> Companion Docs: [architecture.md](architecture.md) · [research_blueprint.md](research_blueprint.md)
+> Companion Docs: [architecture.md](architecture.md)
 
 ---
 
