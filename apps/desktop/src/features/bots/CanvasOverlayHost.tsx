@@ -81,7 +81,21 @@ export function CanvasOverlayHost({ desk }: { desk: DeskNavigation }) {
       {deskTool === "canvas" && mode === "list" && (
         <ErrorBoundary fallbackTitle={t("项目记忆", "Project memory")}>
           <Suspense fallback={<p role="status" className="desk-note m-auto">{t("正在加载…", "Loading…")}</p>}>
-            <ProjectMemoryListView key={boardId} canvasId={boardId} zh={zh} />
+            <ProjectMemoryListView
+              key={boardId}
+              canvasId={boardId}
+              zh={zh}
+              onDraftFromModules={
+                boardId === cid && !archived && view.writable
+                  ? (ids) => {
+                      if (!draftTarget) setActiveTaskId("new");
+                      setSeedGoal("");
+                      setDraftSeedNodes(ids);
+                      returnToOrigin();
+                    }
+                  : undefined
+              }
+            />
           </Suspense>
         </ErrorBoundary>
       )}
