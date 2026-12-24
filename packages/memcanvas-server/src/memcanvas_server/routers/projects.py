@@ -125,10 +125,10 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     @api.get("/api/workspace/activity")
     async def workspace_activity() -> dict[str, str]:
         async with workspace_change_lock:
-            return state.run_manager.workspace_activity()
+            return await asyncio.to_thread(state.run_manager.workspace_activity)
 
     async def drain_confirmed(confirmed: list[str]) -> None:
-        activity = state.run_manager.workspace_activity()
+        activity = await asyncio.to_thread(state.run_manager.workspace_activity)
         if set(activity) - set(confirmed):
             raise HTTPException(409, "Activity changed. Review active work before switching.")
         await state.run_manager.stop_workspace_runs()
@@ -194,58 +194,66 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         overwrite_current: Annotated[bool, Form()] = False,
     ) -> dict[str, Any]:
         data = await _read_upload_limited(file, _MAX_BACKUP_UPLOAD_BYTES)
+        def _check_overwrite() -> None:
+            active = dict(state.run_manager.workspace_activity())
+            ws = state.workspace
+            for row in ws.harness_store._conn.execute(
+                "SELECT id FROM agent_runs WHERE status='running'"
+            ).fetchall():
+                active.setdefault(row["id"], "running")
+            for row in ws.harness_store._conn.execute(
+                "SELECT id, status FROM plan_item_attempts "
+                "WHERE status IN ('running','claiming','uncertain')"
+            ).fetchall():
+                active.setdefault(row["id"], row["status"])
+            if active:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "reason": "active_runs_block_downgrade",
+                        "message": (
+                            "Cannot overwrite or downgrade workspace while unfinished "
+                            "runs exist. Cancel or settle active runs first."
+                        ),
+                        "active": active,
+                    },
+                )
+
+        def _stage_and_sanitize(staged: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+            summary = restore_workspace_backup_zip(
+                data,
+                staged,
+                extra_allowed_triggers=HARNESS_TRIGGERS,
+                extra_allowed_views=HARNESS_VIEWS,
+                extra_root_validators={"harness.db": validate_harness_database},
+            )
+            sanitized = state.sanitize_restored_metadata(staged)
+            projects_dir = staged / "projects"
+            if projects_dir.is_symlink():
+                raise HTTPException(
+                    status_code=400, detail="Restored backup contains a symlinked projects directory."
+                )
+            for child in projects_dir.glob("prj_*"):
+                if child.is_symlink():
+                    raise HTTPException(
+                        status_code=400, detail="Restored backup contains a symlinked project directory."
+                    )
+                if child.is_dir():
+                    flags = state.sanitize_restored_metadata(child)
+                    sanitized = {k: value or flags[k] for k, value in sanitized.items()}
+            return summary, sanitized
+
         async with workspace_change_lock:
             if overwrite_current:
-                active = dict(state.run_manager.workspace_activity())
-                ws = state.workspace
-                for row in ws.harness_store._conn.execute(
-                    "SELECT id FROM agent_runs WHERE status='running'"
-                ).fetchall():
-                    active.setdefault(row["id"], "running")
-                for row in ws.harness_store._conn.execute(
-                    "SELECT id, status FROM plan_item_attempts "
-                    "WHERE status IN ('running','claiming','uncertain')"
-                ).fetchall():
-                    active.setdefault(row["id"], row["status"])
-                if active:
-                    raise HTTPException(
-                        status_code=409,
-                        detail={
-                            "reason": "active_runs_block_downgrade",
-                            "message": (
-                                "Cannot overwrite or downgrade workspace while unfinished "
-                                "runs exist. Cancel or settle active runs first."
-                            ),
-                            "active": active,
-                        },
-                    )
+                await asyncio.to_thread(_check_overwrite)
             try:
-                target = state.restore_target(target_name, overwrite_current)
-                target.parent.mkdir(parents=True, exist_ok=True)
+                target = await asyncio.to_thread(
+                    state.restore_target, target_name, overwrite_current
+                )
+                await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
                 with TemporaryDirectory(dir=target.parent, prefix=".memcanvas-upload-") as tmp:
                     staged = Path(tmp) / "workspace"
-                    summary = await asyncio.to_thread(
-                        restore_workspace_backup_zip,
-                        data,
-                        staged,
-                        extra_allowed_triggers=HARNESS_TRIGGERS,
-                        extra_allowed_views=HARNESS_VIEWS,
-                        extra_root_validators={"harness.db": validate_harness_database},
-                    )
-                    sanitized = await asyncio.to_thread(state.sanitize_restored_metadata, staged)
-                    projects_dir = staged / "projects"
-                    if projects_dir.is_symlink():
-                        raise HTTPException(
-                            status_code=400, detail="Restored backup contains a symlinked projects directory."
-                        )
-                    for child in projects_dir.glob("prj_*"):
-                        if child.is_symlink():
-                            raise HTTPException(
-                                status_code=400, detail="Restored backup contains a symlinked project directory."
-                            )
-                        if child.is_dir():
-                            flags = await asyncio.to_thread(state.sanitize_restored_metadata, child)
-                            sanitized = {k: value or flags[k] for k, value in sanitized.items()}
+                    summary, sanitized = await asyncio.to_thread(_stage_and_sanitize, staged)
                     await state.run_manager.stop_workspace_runs()
                     info = await asyncio.to_thread(
                         state.activate_restored_workspace,
@@ -290,27 +298,25 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         max_depth: int = 2,
     ) -> dict[str, Any]:
         depth = max(0, min(4, max_depth))
-        with state.repo_workspace() as (_, directory):
-            repo_root = load_workspace_repo_root(directory)
-            if repo_root is None:
-                return {
-                    "repo_bound": False,
-                    "repo_root": None,
-                    "file_path": file_path,
-                    "symbol_name": symbol,
-                    "matched_symbols": [],
-                    "direct_imports": [],
-                    "direct_importers": [],
-                    "transitive_importers": [],
-                    "affected_files": [],
-                    "total_files_indexed": 0,
-                    "total_symbols": 0,
-                    "truncated": False,
-                }
-            meta = read_workspace_meta(directory)
-            repo_cfg = meta.get("repo") if isinstance(meta.get("repo"), dict) else {}
-            ignored = repo_cfg.get("ignored_globs")
-            ignored_globs = [str(g) for g in ignored] if isinstance(ignored, list) else None
+
+        def _load_repo_meta() -> tuple[Path | None, list[str] | None]:
+            with state.repo_workspace() as (_, directory):
+                repo_root = load_workspace_repo_root(directory)
+                if repo_root is None:
+                    return None, None
+                meta = read_workspace_meta(directory)
+                repo_cfg = meta.get("repo") if isinstance(meta.get("repo"), dict) else {}
+                ignored = repo_cfg.get("ignored_globs")
+                return repo_root, [str(g) for g in ignored] if isinstance(ignored, list) else None
+
+        repo_root, ignored_globs = await asyncio.to_thread(_load_repo_meta)
+        if repo_root is None:
+            return {
+                "repo_bound": False, "repo_root": None, "file_path": file_path,
+                "symbol_name": symbol, "matched_symbols": [], "direct_imports": [],
+                "direct_importers": [], "transitive_importers": [], "affected_files": [],
+                "total_files_indexed": 0, "total_symbols": 0, "truncated": False,
+            }
         try:
             impact = await asyncio.to_thread(
                 query_symbol_impact,

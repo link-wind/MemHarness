@@ -154,8 +154,10 @@ class WebSocketEventHub:
         since_rev: int | None = None,
         replay_events: list[EventRecord] | None = None,
         since_seq: int | None = None,
+        already_accepted: bool = False,
     ) -> None:
-        await ws.accept()
+        if not already_accepted:
+            await ws.accept()
         durable = []
         for record in replay_events or ():
             raw = record.model_dump(mode="json")

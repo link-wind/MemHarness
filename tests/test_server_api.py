@@ -76,8 +76,10 @@ def test_server_auth_demo_seed_expand_and_view_state_isolation(tmp_path: Path) -
         assert "comp_retrieval_proposal" in impact_data["affected_canvas_ids"]
         assert 0.0 <= impact_data["dormant_ratio"] <= 1.0
 
-        # WebSocket rejects invalid token and accepts valid token.
-        with client.websocket_connect(f"/ws/events?token={token}") as ws:
+        # WebSocket authenticates via first-frame auth message.
+        with client.websocket_connect("/ws/events") as ws:
+            ws.send_json({"type": "auth", "token": token})
+            assert "auth.ok" in ws.receive_text()
             ws.send_text("ping")
             assert "pong" in ws.receive_text()
 

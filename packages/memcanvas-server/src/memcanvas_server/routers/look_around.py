@@ -50,13 +50,17 @@ def router(state, *, project=False):
 
     @api.post("/look-around")
     async def patrol(bot_id: str, req: LookAroundRequest, cid: str = target) -> LookAroundResponse:
-        with state.repo_workspace() as (ws, directory):
-            bot = engine.get_bot(ws, cid, bot_id, "write")
-            key = state.workspace_dir, bot_id
-            with _guard:
-                if key in _running:
-                    raise HTTPException(409, "Patrol already running")
-                _running.add(key)
+        def start():
+            with state.repo_workspace() as (ws, directory):
+                bot = engine.get_bot(ws, cid, bot_id, "write")
+                key = state.workspace_dir, bot_id
+                with _guard:
+                    if key in _running:
+                        raise HTTPException(409, "Patrol already running")
+                    _running.add(key)
+                return ws, directory, bot, key
+
+        ws, directory, bot, key = await asyncio.to_thread(start)
         try:
 
             def collect():
@@ -72,17 +76,20 @@ def router(state, *, project=False):
                         cli.build_prompt(directory, bot, local, previous),
                     )
 
+            def finish(local, extra):
+                with state.repo_workspace() as (current, path):
+                    if current is not ws or path != directory:
+                        raise HTTPException(409, "Workspace changed")
+                    with ws.dual_transaction() as (_, db):
+                        engine.get_bot(ws, cid, bot_id, "write")
+                        result, changed = engine.reconcile(db, cid, bot_id, local, extra)
+                    if changed:
+                        publish(cid, bot_id)
+                    return result
+
             local, inspection = await asyncio.to_thread(collect)
             extra = await cli.inspect(inspection[0], bot, inspection[1]) if inspection else []
-            with state.repo_workspace() as (current, path):
-                if current is not ws or path != directory:
-                    raise HTTPException(409, "Workspace changed")
-                with ws.dual_transaction() as (_, db):
-                    engine.get_bot(ws, cid, bot_id, "write")
-                    result, changed = engine.reconcile(db, cid, bot_id, local, extra)
-                if changed:
-                    publish(cid, bot_id)
-                return result
+            return await asyncio.to_thread(finish, local, extra)
         finally:
             with _guard:
                 _running.discard(key)

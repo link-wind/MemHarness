@@ -271,34 +271,88 @@ print(json.dumps(dict(type="result", result="done", session_id="native")))
 
 
 def test_codex_exec_private_config(desk, tmp_path):
-    client, _ = desk
-    for server in [
-        HTTP,
-        {
-            **STDIO,
-            "command": sys.executable,
-            "args": ["-c", "import os; print(os.environ['TOKEN'])"],
-        },
-    ]:
-        client.post(API, json=server).raise_for_status()
-    resolved = resolve_session_host_mcp("codex", tmp_path, tmp_path)
-    argv = ["codex", "exec", "-c", "model_reasoning_effort=high", "resume", "native", "-"]
-    with launch_config("codex", "stream-json", argv, resolved) as (cmd, environment):
-        assert SECRET not in str(cmd) and cmd.index("resume") == 6
-        servers = tomllib.loads(cmd[5])["mcp_servers"]
-        assert environment[servers["docs.http"]["env_http_headers"]["Authorization"]] == SECRET
-        docs = servers["docs-mcp"]
-        config_path = Path(docs["args"][-1])
-        assert stat.S_IMODE(config_path.stat().st_mode) == 0o600
-        assert (
-            subprocess.check_output(
-                [docs["command"], *docs["args"]],
-                text=True,
-                timeout=10,
-            ).strip()
-            == SECRET
-        )
-    assert not config_path.exists()
+    import socket
+    import threading
+    import urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from urllib.parse import urlsplit
+
+    seen: list[tuple[str, str | None]] = []
+
+    class MockMcpHandler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):  # noqa: A002
+            return
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            if length:
+                self.rfile.read(length)
+            seen.append((self.path, self.headers.get("Authorization")))
+            payload = b'{"jsonrpc":"2.0","id":1,"result":{}}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    upstream = ThreadingHTTPServer(("127.0.0.1", 0), MockMcpHandler)
+    thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+    thread.start()
+    try:
+        client, _ = desk
+        local_http = {**HTTP, "url": f"http://127.0.0.1:{upstream.server_port}/mcp"}
+        for server in [
+            local_http,
+            {
+                **STDIO,
+                "command": sys.executable,
+                "args": ["-c", "import os; print(os.environ['TOKEN'])"],
+            },
+        ]:
+            client.post(API, json=server).raise_for_status()
+        resolved = resolve_session_host_mcp("codex", tmp_path, tmp_path)
+        argv = ["codex", "exec", "-c", "model_reasoning_effort=high", "resume", "native", "-"]
+        with launch_config("codex", "stream-json", argv, resolved) as (cmd, environment):
+            assert SECRET not in str(cmd) and SECRET not in str(environment)
+            assert cmd.index("resume") == 6
+            servers = tomllib.loads(cmd[5])["mcp_servers"]
+            proxy_url = servers["docs.http"]["url"]
+            assert proxy_url.startswith("http://127.0.0.1:")
+            assert "env_http_headers" not in servers["docs.http"]
+
+            req = urllib.request.Request(
+                proxy_url,
+                data=b'{"jsonrpc":"2.0","id":1,"method":"ping"}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                assert resp.status == 200
+                assert json.loads(resp.read()) == {"jsonrpc": "2.0", "id": 1, "result": {}}
+            assert seen == [("/mcp", SECRET)]
+
+            docs = servers["docs-mcp"]
+            config_path = Path(docs["args"][-1])
+            assert stat.S_IMODE(config_path.stat().st_mode) == 0o600
+            assert (
+                subprocess.check_output(
+                    [docs["command"], *docs["args"]],
+                    text=True,
+                    timeout=10,
+                ).strip()
+                == SECRET
+            )
+        assert not config_path.exists()
+        parsed_proxy = urlsplit(proxy_url)
+        with pytest.raises(OSError):
+            with socket.create_connection(
+                (parsed_proxy.hostname, parsed_proxy.port), timeout=1.0
+            ):
+                pass
+    finally:
+        upstream.shutdown()
+        upstream.server_close()
+        thread.join(timeout=2.0)
 
 
 def test_codex_fallback(desk, tmp_path, monkeypatch):

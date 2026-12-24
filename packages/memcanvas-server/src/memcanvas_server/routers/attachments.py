@@ -31,9 +31,9 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         file: Annotated[UploadFile, File(...)],
     ) -> ComposerAttachment:
         data = await _read_upload_limited(file, MAX_ATTACHMENT_BYTES)
-        async with workspace_change_lock:
-            ws = state.workspace
-            _ensure_canvas_role(ws, "human", canvas_id, "write")
+
+        def _store() -> ComposerAttachment:
+            _ensure_canvas_role(state.workspace, "human", canvas_id, "write")
             return store_attachment(
                 state.project_dir,
                 canvas_id,
@@ -42,8 +42,11 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
                 data=data,
             )
 
+        async with workspace_change_lock:
+            return await asyncio.to_thread(_store)
+
     @api.get("/api/canvases/{canvas_id}/composer-attachments/{attachment_id}")
-    async def get_composer_attachment(canvas_id: str, attachment_id: str) -> FileResponse:
+    def get_composer_attachment(canvas_id: str, attachment_id: str) -> FileResponse:
         ws = state.workspace
         _ensure_canvas_role(ws, "human", canvas_id, "read")
         resolved = load_attachment(state.project_dir, attachment_id, canvas_id=canvas_id)
@@ -58,10 +61,12 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     async def remove_composer_attachment(
         canvas_id: str, attachment_id: str
     ) -> dict[str, bool | str]:
-        async with workspace_change_lock:
-            ws = state.workspace
-            _ensure_canvas_role(ws, "human", canvas_id, "write")
+        def _delete() -> dict[str, bool | str]:
+            _ensure_canvas_role(state.workspace, "human", canvas_id, "write")
             deleted = delete_attachment(state.project_dir, attachment_id, canvas_id=canvas_id)
             return {"id": attachment_id, "deleted": deleted}
+
+        async with workspace_change_lock:
+            return await asyncio.to_thread(_delete)
 
     return api

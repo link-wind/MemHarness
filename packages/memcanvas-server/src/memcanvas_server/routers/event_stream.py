@@ -2,18 +2,21 @@
 
 import asyncio
 import hmac
+import json
+from contextlib import suppress
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from memcanvas_server.routers.common import _is_allowed_ws_origin
+from memcanvas_server.routers.common import _is_allowed_ws_origin, _is_valid_bearer_header
 from memcanvas_server.state import ServerState
+
+_AUTH_TIMEOUT_SECONDS = 5.0
 
 
 def register_event_stream(api: APIRouter, state: ServerState) -> None:
     @api.websocket("/ws/events")
     async def ws_events(
         websocket: WebSocket,
-        token: str | None = None,
         since_seq: int | None = None,
         since_rev: int | None = None,
     ) -> None:
@@ -22,9 +25,36 @@ def register_event_stream(api: APIRouter, state: ServerState) -> None:
         ):
             await websocket.close(code=4403)
             return
-        if state.auth_token and (token is None or not hmac.compare_digest(token, state.auth_token)):
-            await websocket.close(code=4401)
-            return
+        already_accepted = False
+        if state.auth_token:
+            if "token" in websocket.query_params:
+                await websocket.close(code=4401)
+                return
+            if not _is_valid_bearer_header(
+                websocket.headers.get("authorization"), state.auth_token
+            ):
+                await websocket.accept()
+                try:
+                    raw = await asyncio.wait_for(
+                        websocket.receive_text(), timeout=_AUTH_TIMEOUT_SECONDS
+                    )
+                    frame = json.loads(raw)
+                except (TimeoutError, WebSocketDisconnect, ValueError, TypeError, RuntimeError):
+                    with suppress(WebSocketDisconnect, RuntimeError):
+                        await websocket.close(code=4401)
+                    return
+                provided = frame.get("token") if isinstance(frame, dict) else None
+                if (
+                    not isinstance(frame, dict)
+                    or frame.get("type") != "auth"
+                    or not isinstance(provided, str)
+                    or not hmac.compare_digest(provided, state.auth_token)
+                ):
+                    with suppress(WebSocketDisconnect, RuntimeError):
+                        await websocket.close(code=4401)
+                    return
+                await websocket.send_text('{"event_type":"auth.ok"}')
+                already_accepted = True
         replay_events = (
             await asyncio.to_thread(
                 state.workspace.store.list_events, since_seq=since_seq, limit=500
@@ -37,6 +67,7 @@ def register_event_stream(api: APIRouter, state: ServerState) -> None:
             replay_events=replay_events,
             since_seq=since_seq if since_rev is None else None,
             since_rev=since_rev,
+            already_accepted=already_accepted,
         )
         try:
             while True:

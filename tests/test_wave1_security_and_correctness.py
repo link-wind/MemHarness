@@ -107,25 +107,35 @@ def test_artifact_csp_token_isolation_health_leak_and_ws_origin(tmp_path: Path) 
         assert "connect-src 'none'" in csp_html
         assert html_bearer.headers.get("referrer-policy") == "no-referrer"
 
-        # SVG enforces scriptless sandbox CSP
-        svg_resp = client.get(f"/api/artifacts/raw/icon.svg?token={token}")
+        # SVG rejects ?token= query auth and enforces scriptless sandbox CSP over Bearer auth
+        assert client.get(f"/api/artifacts/raw/icon.svg?token={token}").status_code == 401
+        svg_resp = client.get("/api/artifacts/raw/icon.svg", headers=headers)
         assert svg_resp.status_code == 200
         csp_svg = svg_resp.headers.get("content-security-policy", "")
         assert "sandbox;" in csp_svg
         assert "allow-scripts" not in csp_svg
 
-        # WebSocket rejects cross-site Origin header (CSWSH guard)
+        # WebSocket rejects cross-site Origin header (CSWSH guard) and ?token= query auth
         with pytest.raises(WebSocketDisconnect):
             with client.websocket_connect(
-                f"/ws/events?token={token}",
+                "/ws/events",
                 headers={"Origin": "https://evil.example"},
             ):
                 pass
 
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect(
+                f"/ws/events?token={token}",
+                headers={"Origin": "http://127.0.0.1:1420"},
+            ):
+                pass
+
         with client.websocket_connect(
-            f"/ws/events?token={token}",
+            "/ws/events",
             headers={"Origin": "http://127.0.0.1:1420"},
         ) as ws_conn:
+            ws_conn.send_text(f'{{"type":"auth","token":"{token}"}}')
+            assert "auth.ok" in ws_conn.receive_text()
             ws_conn.send_text("ping")
             assert "pong" in ws_conn.receive_text()
 

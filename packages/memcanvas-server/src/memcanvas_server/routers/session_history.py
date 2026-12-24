@@ -44,7 +44,7 @@ def router(state, lock):
             if preview or (isinstance(req, RewindRequest) and req.restore_files):
                 source, bot, result = await asyncio.to_thread(apply_in_repo, sid, req, preview)
             else:
-                source, bot, result = apply(sid, req, preview)
+                source, bot, result = await asyncio.to_thread(apply, sid, req, preview)
             if preview:
                 return result
             if isinstance(req, ForkRequest):

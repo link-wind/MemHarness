@@ -191,8 +191,12 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         task_id: str, req: GenerateCandidatesRequest | None = None
     ) -> list[dict[str, Any]]:
         async with workspace_change_lock:
-            created = generate_memory_candidates(
-                state.workspace, state.project_dir, task_id, req or GenerateCandidatesRequest()
+            created = await asyncio.to_thread(
+                generate_memory_candidates,
+                state.workspace,
+                state.project_dir,
+                task_id,
+                req or GenerateCandidatesRequest(),
             )
 
             if created:
@@ -220,8 +224,13 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         canvas_id: str, candidate_id: str, req: ReviewCandidateRequest
     ) -> dict[str, Any]:
         async with workspace_change_lock:
-            result = review_memory_candidate(
-                state.workspace, state.project_dir, canvas_id, candidate_id, req
+            result = await asyncio.to_thread(
+                review_memory_candidate,
+                state.workspace,
+                state.project_dir,
+                canvas_id,
+                candidate_id,
+                req,
             )
             state.hub.publish_raw(
                 {

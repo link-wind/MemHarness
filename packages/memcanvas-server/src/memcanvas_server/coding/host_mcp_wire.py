@@ -7,9 +7,9 @@ import sys
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
-from uuid import uuid4
 
 from .host_mcp import HostMcpResolution
+from .host_mcp_http_proxy import McpHttpSecretProxy
 
 
 def _stdio(server):
@@ -80,7 +80,8 @@ def exec_stdio(path):
     os.execvpe(argv[0], argv, env)
 
 
-def _codex_exec(argv, servers, environment, directory):
+def _codex_exec(argv, servers, directory, stack):
+    proxy = None
     for server in servers.values():
         if env := server.pop("env", {}):
             # Avoid both process-list exposure and overriding the coding CLI's own environment.
@@ -88,12 +89,9 @@ def _codex_exec(argv, servers, environment, directory):
             prefix = [] if getattr(sys, "frozen", False) else ["-m", "memcanvas_server.main"]
             server.update(command=sys.executable, args=[*prefix, "--mcp-stdio", config])
         if headers := server.pop("http_headers", {}):
-            refs = {}
-            for key, value in headers.items():
-                ref = "MEMCANVAS_MCP_" + uuid4().hex
-                environment[ref] = value
-                refs[key] = ref
-            server["env_http_headers"] = refs
+            if proxy is None:
+                proxy = stack.enter_context(McpHttpSecretProxy())
+            server["url"] = proxy.register(server["url"], headers)
     # Codex splits dotted override paths even inside quotes. Quote names inside an inline table.
     pos = argv.index("exec") + 1
     while argv[pos:pos + 1] == ["-c"]:
@@ -117,7 +115,7 @@ def launch_config(agent, transport, argv, resolved: HostMcpResolution):
                 argv = [*argv, "--mcp-config", _private_file(directory, {"mcpServers": servers})]
             elif agent == "codex":
                 directory = stack.enter_context(TemporaryDirectory(prefix="memcanvas-codex-"))
-                argv = _codex_exec(argv, codex_servers(resolved), extra_env, directory)
+                argv = _codex_exec(argv, codex_servers(resolved), directory, stack)
             else:
                 resolved.ignore()
         yield argv, extra_env

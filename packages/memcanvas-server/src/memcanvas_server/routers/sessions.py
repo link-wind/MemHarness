@@ -62,42 +62,39 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     def project_skills(project_id: str) -> list[ComposerSkill]:
         return list_skills(state.default_canvas(project_id))
 
+    async def _locked(fn):
+        async with workspace_change_lock:
+            return await asyncio.to_thread(fn)
+
     @api.post(
         "/api/canvases/{canvas_id}/bot-home",
         response_model=None,
         responses={200: {"model": bots.BotView}},
     )
     async def open_bot_home(canvas_id: str, req: HomeRequest) -> dict[str, Any]:
-        async with workspace_change_lock:
+        def _run():
             ws = state.workspace
             if req.workspace_dir != str(state.workspace_dir):
                 raise HTTPException(409, "Workspace changed")
             _ensure_canvas_role(ws, "human", canvas_id, "read")
             rev = state.hub.current_rev
             result = bot_home(
-                ws,
-                canvas_id,
-                req,
-                state.run_manager.inbox(),
-                prefs=state.coding_preferences(),
-                on_archive=state.run_manager.turn_queue.clear_session,
+                ws, canvas_id, req, state.run_manager.inbox(),
+                prefs=state.coding_preferences(), on_archive=state.run_manager.turn_queue.clear_session,
             )
             if req.action != "open":
                 rev = state.hub.publish_raw(
-                    {
-                        "event_type": "bot.updated",
-                        "canvas_id": canvas_id,
-                        "entity_id": result["bot_id"],
-                    }
+                    {"event_type": "bot.updated", "canvas_id": canvas_id, "entity_id": result["bot_id"]}
                 ).rev
             return {**result, "state_rev": rev}
+        return await _locked(_run)
 
     @api.get(
         "/api/canvases/{canvas_id}/sessions",
         response_model=None,
         responses={200: {"model": list[sessions.AgentSession]}},
     )
-    async def list_sessions(canvas_id: str, include_archived: bool = False) -> list[dict[str, Any]]:
+    def list_sessions(canvas_id: str, include_archived: bool = False) -> list[dict[str, Any]]:
         ws = state.workspace
         _ensure_canvas_role(ws, "human", canvas_id, "read")
         sessions = ws.runs.list_sessions(canvas_id, limit=-1, include_archived=include_archived)
@@ -109,7 +106,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         responses={200: {"model": sessions.AgentSession}},
     )
     async def create_session(canvas_id: str, req: SessionCreate) -> dict[str, Any]:
-        async with workspace_change_lock:
+        def _run():
             ws = state.workspace
             # Preserve _switch_lock -> store lock order when reading preferences.
             prefs = state.coding_preferences()
@@ -117,13 +114,14 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
                 ws.store.get_canvas(canvas_id)
                 session = create_bot_session(ws, canvas_id, req, prefs, state)
             return changed(session)
+        return await _locked(_run)
 
     @api.get(
         "/api/agent/sessions/{session_id}",
         response_model=None,
         responses={200: {"model": sessions.AgentSession}},
     )
-    async def get_session(session_id: str) -> dict[str, Any]:
+    def get_session(session_id: str) -> dict[str, Any]:
         ws = state.workspace
         session = ws.runs.get_session(session_id)
         _ensure_canvas_role(ws, "human", session.canvas_id, "read")
@@ -135,7 +133,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         responses={200: {"model": sessions.AgentSession}},
     )
     async def patch_session(session_id: str, req: SessionPatch) -> dict[str, Any]:
-        async with workspace_change_lock:
+        def _run():
             if req.archived is not None:
                 with state.workspace.harness_store.transaction() as conn:
                     if conn.execute(
@@ -146,6 +144,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
             if req.archived:
                 state.run_manager.turn_queue.clear_session(session_id)
             return changed(session)
+        return await _locked(_run)
 
     def changed(session):
         state.hub.publish_raw(
@@ -160,14 +159,13 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     @api.post("/api/projects/{project_id}/bot-home", response_model=None,
               responses={200: {"model": bots.BotView}})
     async def project_home(project_id: str, req: HomeRequest | None = None):
-        return await open_bot_home(state.default_canvas(project_id), req or HomeRequest(
-            workspace_dir=str(state.workspace_dir)
-        ))
+        cid = await asyncio.to_thread(state.default_canvas, project_id)
+        return await open_bot_home(cid, req or HomeRequest(workspace_dir=str(state.workspace_dir)))
 
     @api.get("/api/projects/{project_id}/sessions", response_model=None,
              responses={200: {"model": list[sessions.AgentSession]}})
-    async def project_sessions(project_id: str, include_archived: bool = False):
-        return await list_sessions(state.default_canvas(project_id), include_archived)
+    def project_sessions(project_id: str, include_archived: bool = False):
+        return list_sessions(state.default_canvas(project_id), include_archived)
 
     def _launch_response(run_id: str) -> dict[str, Any]:
         run = state.workspace.runs.get_run(run_id)
@@ -187,7 +185,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
 
     @api.get("/api/agent/runs/{run_id}/events")
     async def run_events(run_id: str, after_seq: int = Query(0, ge=0)) -> StreamingResponse:
-        checked_run(run_id, "read")
+        await asyncio.to_thread(checked_run, run_id, "read")
         return _sse_run(run_id, after_seq, resumable=True)
 
     @api.get(
@@ -195,7 +193,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         response_model=None,
         responses={200: {"model": list[sessions.AgentInboxItem]}},
     )
-    async def agent_inbox() -> list[dict[str, Any]]:
+    def agent_inbox() -> list[dict[str, Any]]:
         return unified(state.workspace, state.run_manager.inbox())
 
     def _sse_run(run_id: str, after_seq: int = 0, *, resumable: bool = False) -> StreamingResponse:
@@ -224,14 +222,17 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         responses={200: {"model": runs.RunLaunch}},
     )
     async def launch_coding_run(canvas_id: str, req: CodingRunRequest) -> dict[str, Any]:
-        async with workspace_change_lock:
-            run_id = state.run_manager.start_coding_run(canvas_id=canvas_id, **req.launch_options())
-            return _launch_response(run_id)
+        return await _locked(
+            lambda: _launch_response(
+                state.run_manager.start_coding_run(canvas_id=canvas_id, **req.launch_options())
+            )
+        )
 
     @api.post("/api/canvases/{canvas_id}/coding/stream")
     async def stream_coding_agent(canvas_id: str, req: CodingRunRequest) -> StreamingResponse:
-        async with workspace_change_lock:
-            run_id = state.run_manager.start_coding_run(canvas_id=canvas_id, **req.launch_options())
+        run_id = await _locked(
+            lambda: state.run_manager.start_coding_run(canvas_id=canvas_id, **req.launch_options())
+        )
         return _sse_run(run_id)
 
     @api.get(
@@ -239,7 +240,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         response_model=None,
         responses={200: {"model": list[runs.PersistedAgentRun]}},
     )
-    async def list_canvas_agent_runs(
+    def list_canvas_agent_runs(
         canvas_id: str, limit: int = 20, session_id: str | None = None
     ) -> list[dict[str, Any]]:
         if session_id is not None:
@@ -266,7 +267,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         response_model=None,
         responses={200: {"model": runs.AgentRunDetail}},
     )
-    async def get_agent_run_detail(run_id: str) -> dict[str, Any]:
+    def get_agent_run_detail(run_id: str) -> dict[str, Any]:
         run = checked_run(run_id, "read")
         spans = state.workspace.runs.list_spans(run_id)
         record = run.model_dump(mode="json")
@@ -293,14 +294,14 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         return state.workspace.runs.export_otlp_json(run_id)
 
     @api.post("/api/agent/runs/{run_id}/cancel")
-    async def cancel_agent_run(run_id: str) -> dict[str, Any]:
+    def cancel_agent_run(run_id: str) -> dict[str, Any]:
         checked_run(run_id, "write")
         cancelled = state.run_manager.cancel_run(run_id)
         return {"run_id": run_id, "cancelled": cancelled}
 
     @api.post("/api/agent/runs/{run_id}/steer", response_model=sessions.SteerReceipt)
     async def steer_turn(run_id: str, req: CodexSteerRequest) -> dict[str, Any]:
-        checked_run(run_id, "write")
+        await asyncio.to_thread(checked_run, run_id, "write")
         try:
             await state.run_manager.steer(run_id, **req.model_dump())
         except ValueError as exc:
@@ -309,7 +310,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
 
     @api.post("/api/agent/runs/{run_id}/approve")
     async def approve_agent_tool(run_id: str, req: ApproveToolRequest) -> dict[str, Any]:
-        checked_run(run_id, "write")
+        await asyncio.to_thread(checked_run, run_id, "write")
         resolved = state.run_manager.resolve_approval(
             run_id,
             req.approval_id,
@@ -331,9 +332,12 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
 
     @api.post("/api/agent/runs/{run_id}/answer")
     async def answer_agent_question(run_id: str, req: AnswerQuestionRequest) -> dict[str, Any]:
-        with state.repo_workspace() as (_, ws_dir):
-            run = checked_run(run_id, "write")
-            files = resolve_attachments(ws_dir, req.attachments, canvas_id=run.canvas_id)
+        def _resolve_files():
+            with state.repo_workspace() as (_, ws_dir):
+                run = checked_run(run_id, "write")
+                return resolve_attachments(ws_dir, req.attachments, canvas_id=run.canvas_id)
+
+        files = await asyncio.to_thread(_resolve_files)
         resolved = state.run_manager.resolve_question(
             run_id,
             req.question_id,

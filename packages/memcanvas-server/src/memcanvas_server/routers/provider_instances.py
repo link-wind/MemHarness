@@ -1,5 +1,7 @@
 """Local account management. Project executable overrides are never launched here."""
 
+import asyncio
+
 from fastapi import APIRouter, HTTPException, Response
 
 from ..coding.accounts import account_summary
@@ -38,7 +40,7 @@ def router(state):
             for run in manager.active_runs()
         ):
             raise HTTPException(409, "This account is still in use")
-        Registry(state).change(instance_id, None)
+        await asyncio.to_thread(Registry(state).change, instance_id, None)
         manager.catalog.forget_instance(instance_id)
 
     def resolve(instance_id):
@@ -47,16 +49,18 @@ def router(state):
     @api.get("/{instance_id}/account")
     async def account(instance_id: ProviderInstanceId, response: Response) -> AgentAccount:
         response.headers["Cache-Control"] = "no-store"
-        driver = resolve(instance_id)
-        return await account_summary(
-            driver.id, state.coding_preferences().cli_overrides, adapter=driver
+        driver, cli_overrides = await asyncio.to_thread(
+            lambda: (resolve(instance_id), state.coding_preferences().cli_overrides)
         )
+        return await account_summary(driver.id, cli_overrides, adapter=driver)
 
     @api.post("/{instance_id}/login")
     async def sign_in(instance_id: ProviderInstanceId, response: Response) -> dict[str, str]:
         response.headers["Cache-Control"] = "no-store"
-        driver = resolve(instance_id)
-        if driver.id in state.coding_preferences().cli_overrides:
+        driver, cli_overrides = await asyncio.to_thread(
+            lambda: (resolve(instance_id), state.coding_preferences().cli_overrides)
+        )
+        if driver.id in cli_overrides:
             raise HTTPException(422, "Sign in to custom CLIs in your terminal")
         return {"url": await login(driver)}
 

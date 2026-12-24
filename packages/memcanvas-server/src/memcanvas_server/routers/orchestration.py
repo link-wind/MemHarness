@@ -44,7 +44,7 @@ def router(
         canvas_id: str, req: CreateAutomationRuleRequest
     ) -> dict[str, Any]:
         async with workspace_change_lock:
-            return create_automation_rule(state, canvas_id, req)
+            return await asyncio.to_thread(create_automation_rule, state, canvas_id, req)
 
     @api.patch(
         "/api/automation-rules/{rule_id}",
@@ -55,7 +55,7 @@ def router(
         rule_id: str, req: UpdateAutomationRuleRequest
     ) -> dict[str, Any]:
         async with workspace_change_lock:
-            return update_automation_rule(state, rule_id, req)
+            return await asyncio.to_thread(update_automation_rule, state, rule_id, req)
 
     @api.get(
         "/api/automation-rules/{rule_id}/results",

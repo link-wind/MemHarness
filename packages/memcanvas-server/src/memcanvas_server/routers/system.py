@@ -50,17 +50,23 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
 
     @api.get("/api/canvases/{canvas_id}/plans")
     async def list_plans(canvas_id: str) -> list[dict[str, Any]]:
-        async with workspace_change_lock:
+        def _run() -> list[dict[str, Any]]:
             ws = state.workspace
             _ensure_canvas_role(ws, "human", canvas_id, "read")
             return [ws.runs.get_plan(pid) for pid in ws.runs.plan_ids(canvas_id)]
 
+        async with workspace_change_lock:
+            return await asyncio.to_thread(_run)
+
     @api.get("/api/plans/{plan_id}")
     async def get_plan(plan_id: str) -> dict[str, Any]:
-        async with workspace_change_lock:
+        def _run() -> dict[str, Any]:
             plan = state.workspace.runs.get_plan(plan_id)
             _ensure_canvas_role(state.workspace, "human", plan["canvas_id"], "read")
             return plan
+
+        async with workspace_change_lock:
+            return await asyncio.to_thread(_run)
 
     @api.post("/api/canvases/{canvas_id}/plans", include_in_schema=False)
     @api.post("/api/plans/{plan_id}/start", include_in_schema=False)
@@ -69,17 +75,17 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     @api.post("/api/plans/{plan_id}/nodes/{node_id}/verify", include_in_schema=False)
     @api.post("/api/plans/{plan_id}/nodes/{node_id}/retry", include_in_schema=False)
     @api.post("/api/agent/runs/{run_id}/promote-proposal", include_in_schema=False)
-    async def retired_plan_write() -> None:
+    def retired_plan_write() -> None:
         raise HTTPException(410, "Legacy plans are read-only. Use /api/canvases/{canvas_id}/tasks.")
 
     @api.post("/api/providers/config", include_in_schema=False)
     @api.post("/api/providers/ping", include_in_schema=False)
-    async def retired_provider() -> None:
+    def retired_provider() -> None:
         raise HTTPException(410, "Provider gateway retired. Use /api/coding-agents.")
 
     @api.post("/api/canvases/{canvas_id}/agent/runs", include_in_schema=False)
     @api.post("/api/canvases/{canvas_id}/agent/stream", include_in_schema=False)
-    async def retired_runtime() -> None:
+    def retired_runtime() -> None:
         raise HTTPException(410, "Use /api/canvases/{canvas_id}/coding/runs with a local agent.")
 
     @api.get(
@@ -113,21 +119,20 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         agent: sessions.CodingAgentId | None = None,
         provider_instance_id: ProviderInstanceId | None = None,
     ) -> list[AgentModelCatalogEntry]:
-        return await state.run_manager.catalog.read(
-            state.coding_preferences().cli_overrides,
-            agent,
-            wait_ms=wait_ms,
-            **catalog_scope(provider_instance_id),
+        prefs, scope = await asyncio.to_thread(
+            lambda: (state.coding_preferences().cli_overrides, catalog_scope(provider_instance_id))
         )
+        return await state.run_manager.catalog.read(prefs, agent, wait_ms=wait_ms, **scope)
 
     @api.post("/api/coding-agents/catalog/refresh")
     async def refresh_catalog(
         agent: sessions.CodingAgentId | None = None,
         provider_instance_id: ProviderInstanceId | None = None,
     ) -> list[AgentModelCatalogEntry]:
-        return await state.run_manager.catalog.refresh(
-            state.coding_preferences().cli_overrides, agent, **catalog_scope(provider_instance_id)
+        prefs, scope = await asyncio.to_thread(
+            lambda: (state.coding_preferences().cli_overrides, catalog_scope(provider_instance_id))
         )
+        return await state.run_manager.catalog.refresh(prefs, agent, **scope)
 
     @api.get(
         "/api/coding-agents/{agent}/account",
@@ -136,7 +141,8 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     )
     async def get_agent_account(agent: sessions.AccountAgent, response: Response) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
-        return await account_summary(agent, state.coding_preferences().cli_overrides)
+        cli_overrides = await asyncio.to_thread(lambda: state.coding_preferences().cli_overrides)
+        return await account_summary(agent, cli_overrides)
 
     from . import host_mcp, provider_instances
 

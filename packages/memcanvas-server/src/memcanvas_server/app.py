@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import hmac
 from pathlib import Path
 from typing import Any, Literal
 
@@ -45,9 +44,6 @@ from memcanvas_server.routers.common import (
 from memcanvas_server.runtime.lifespan import workspace_lifespan
 from memcanvas_server.state import ServerState
 
-_IMAGE_QUERY_TOKEN_SUFFIXES = frozenset(
-    {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".ico", ".svg"}
-)
 _ERROR_STATUS: dict[type[MemCanvasError], int] = {
     NotFoundError: 404,
     PermissionDeniedError: 403,
@@ -98,18 +94,9 @@ def create_app(
     async def verify_session_token(request: Request, call_next: Any) -> Any:
         is_protected = request.url.path.startswith("/api/") and request.url.path != "/api/health"
         if state.auth_token and request.method != "OPTIONS" and is_protected:
-            header_ok = _is_valid_bearer_header(
+            if not _is_valid_bearer_header(
                 request.headers.get("Authorization"), state.auth_token
-            )
-            query_token = request.query_params.get("token")
-            suffix = Path(request.url.path).suffix.lower()
-            query_ok = (
-                request.url.path.startswith("/api/artifacts/raw/")
-                and suffix in _IMAGE_QUERY_TOKEN_SUFFIXES
-                and query_token is not None
-                and hmac.compare_digest(query_token, state.auth_token)
-            )
-            if not header_ok and not query_ok:
+            ):
                 return JSONResponse(
                     status_code=401,
                     content={"code": "UNAUTHORIZED", "message": "Invalid session bearer token"},

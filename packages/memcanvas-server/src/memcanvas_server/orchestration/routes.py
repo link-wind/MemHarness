@@ -1,4 +1,5 @@
 """Workspace-scoped HTTP endpoints. The model call deliberately releases the switch lock."""
+import asyncio
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
@@ -98,31 +99,37 @@ def router(state,coordinator,lock):
 
     register_reviews(api, state, lock, snapshot, notify)
 
+    async def _locked(fn):
+        async with lock:
+            return await asyncio.to_thread(fn)
+
     @api.get("/projects/{project_id}/tasks", response_model=None,
              responses={200: {"model": list[drafts.CoordinationTaskRecord]}})
-    async def project_tasks(project_id: str):
-        return await listing(state.default_canvas(project_id))
+    def project_tasks(project_id: str):
+        return listing(state.default_canvas(project_id))
 
     @api.post("/projects/{project_id}/tasks", response_model=None,
               responses={200: {"model": drafts.TaskDraftResponse}})
     async def create_project_task(project_id: str, req: dr.CreateTask):
-        return await create(state.default_canvas(project_id), req)
+        cid = await asyncio.to_thread(state.default_canvas, project_id)
+        return await create(cid, req)
 
     @api.post(
         "/canvases/{canvas_id}/tasks", response_model=None,
         responses={200: {"model": drafts.TaskDraftResponse}},
     )
     async def create(canvas_id:str,req:dr.CreateTask):
-        async with lock:
+        def _run():
             result=tasks.create(state,canvas_id,req)
             notify(result["task"])
             return result
+        return await _locked(_run)
 
     @api.get(
         "/tasks", response_model=None,
         responses={200: {"model": list[drafts.CoordinationTaskRecord]}},
     )
-    async def listing(canvas_id:str|None=None):
+    def listing(canvas_id:str|None=None):
         ws=state.workspace
         return [t for t in ws.coordination.rows("SELECT * FROM coordination_tasks "
                 "WHERE (? IS NULL OR canvas_id=?) ORDER BY task_number",canvas_id,canvas_id)
@@ -133,30 +140,27 @@ def router(state,coordinator,lock):
         responses={200: {"model": drafts.TaskDraftContextPreview}},
     )
     async def preview(task_id:str,model:dr.Model):
-        async with lock:
-            return dr.preview(state,task_for(state,task_id),model)
+        return await _locked(lambda: dr.preview(state,task_for(state,task_id),model))
 
     @api.post(
         "/tasks/{task_id}/drafts/generate", response_model=None,
         responses={200: {"model": drafts.TaskDraftResponse}},
     )
     async def generate(task_id:str,model:dr.Model):
-        async with lock:
+        def _prepare():
             ws=state.workspace
             task=task_for(state,task_id,True)
             tasks.editable(task)
             context=dr.preview(state,task,model)
             if model.context_digest!=context["context_digest"]:
                 conflict("Preview changed")
-            failure=None
-            raw=""
-            # Keep the previous editable items on planner failure, with confirmation blocked.
             edit=dr.EditDraft(expected_revision=task["active_draft_revision"])
             try:
-                command = planner_command(state, context)
-                concurrency = ws.coordination.draft(task)["max_concurrency"]
+                return ws,context,edit,planner_command(state,context),ws.coordination.draft(task)["max_concurrency"],None
             except Exception:
-                failure={"code":"agent_unavailable"}
+                return ws,context,edit,None,None,{"code":"agent_unavailable"}
+        ws,context,edit,command,concurrency,failure = await _locked(_prepare)
+        raw=""
         if not failure:
             try:
                 raw = await generate_cli(command, context)
@@ -179,7 +183,7 @@ def router(state,coordinator,lock):
                 failure={"code":"agent_timeout"}
             except Exception:
                 failure={"code":"agent_unavailable"}
-        async with lock:
+        def _commit():
             if ws is not state.workspace or dr.preview(state,task_for(state,task_id,True),model)[
                     "context_digest"]!=context["context_digest"]:
                 conflict("Workspace or preview changed")
@@ -189,45 +193,50 @@ def router(state,coordinator,lock):
                 result["error"]={"code":"invalid_model_output","errors":result["errors"]}
             notify(result["task"])
             return result
+        return await _locked(_commit)
 
     @api.post(
         "/tasks/{task_id}/drafts", response_model=None,
         responses={200: {"model": drafts.TaskDraftResponse}},
     )
     async def edit(task_id:str,req:dr.EditDraft):
-        async with lock:
+        def _run():
             result=tasks.edit(state,task_id,req)
             if req.action in ("cancel","reject"):
                 coordinator.dispatch_task_plan(result["task"]["active_plan_id"])
             notify(result["task"])
             return result
+        return await _locked(_run)
 
     @api.post("/tasks/{task_id}/confirm")
     async def confirm(task_id:str,req:tasks.Confirmation):
-        async with lock:
+        def _run():
             pid=tasks.approve(state,task_id,req)
             if pid:
                 coordinator.dispatch_task_plan(pid)
             notify(task_for(state,task_id))
             return tasks.confirmation(state.workspace.coordination,task_id,req.confirmation_key)
+        return await _locked(_run)
 
     @api.get("/tasks/{task_id}/confirmations/{confirmation_key}")
     async def confirmation(task_id:str,confirmation_key:str):
-        async with lock:
+        def _run():
             coordinator.refresh(task_id)
             return tasks.confirmation(state.workspace.coordination,task_id,confirmation_key)
+        return await _locked(_run)
 
     @api.get(
         "/tasks/{task_id}/snapshot", response_model=None,
         responses={200: {"model": task_models.TaskSnapshot}},
     )
     async def view(task_id:str):
-        async with lock:
+        def _run():
             coordinator.refresh(task_id)
             return snapshot(state,task_id)
+        return await _locked(_run)
 
     @api.get("/tasks/{task_id}/messages")
-    async def messages(
+    def messages(
         task_id: str, after: int = Query(0, ge=0, le=2**63-1), limit: int = Query(100, ge=1, le=500)
     ):
         task_for(state,task_id)
@@ -243,50 +252,55 @@ def router(state,coordinator,lock):
         responses={200: {"model": task_models.CoordinationEventRecord}},
     )
     async def send(task_id:str,req:inbox.Message):
-        async with lock:
+        def _run():
             coordinator.refresh(task_id)
             ev=inbox.post_message(state,task_id,req)
             notify(task_for(state,task_id), message_type=ev.get("message_type"))
             return ev
+        return await _locked(_run)
 
     @api.post(
         "/tasks/{task_id}/attempts/{attempt_id}/follow-up", response_model=None,
         responses={200: {"model": task_models.CoordinationEventRecord}},
     )
     async def worker_follow_up(task_id:str,attempt_id:str,req:FollowUp):
-        async with lock:
+        def _run():
             event=follow_up(state,task_id,attempt_id,req)
             notify(task_for(state,task_id))
             return event
+        return await _locked(_run)
 
     @api.post("/tasks/{task_id}/relay")
     async def relay_question(task_id:str,req:Relay):
-        async with lock:
+        def _run():
             coordinator.refresh(task_id)
             event=relay(state,task_id,req)
             notify(task_for(state,task_id), message_type=event.get("message_type"))
             return event
+        return await _locked(_run)
 
     @api.post("/tasks/{task_id}/decisions")
     async def decision(task_id:str,req:inbox.Decision):
-        async with lock:
+        def _run():
             coordinator.refresh(task_id)
             dec=inbox.create_decision(state,task_id,req)
             notify(task_for(state,task_id))
             return dec
+        return await _locked(_run)
 
     @api.post("/tasks/{task_id}/decisions/{decision_id}/resolve")
     async def resolve(task_id:str,decision_id:str,req:inbox.Resolution):
-        async with lock:
+        def _run():
             coordinator.refresh(task_id)
             result=inbox.resolve(state,task_id,decision_id,req)
             coordinator.dispatch_task_plan(task_for(state,task_id)["active_plan_id"])
             notify(task_for(state,task_id))
             return result
+        return await _locked(_run)
 
     @api.get("/tasks/{task_id}/{kind}")
     async def packet(task_id:str,kind:Literal["inputs","evidence"],attempt_id:str|None=None):
-        async with lock:
+        def _run():
             coordinator.refresh(task_id)
             rows=state.workspace.coordination.attempts(task_id)
             fields = ("inputs_snapshot", "handoff")
@@ -297,31 +311,34 @@ def router(state,coordinator,lock):
             if attempt_id:
                 if not results:
                     raise HTTPException(404,"Attempt unavailable")
-                packet = {**results[0], **(results[0][fields[0]] or {})}
+                pkt = {**results[0], **(results[0][fields[0]] or {})}
                 if kind == "evidence":
-                    packet.update(integration_receipt(state.workspace, packet))
-                return packet
+                    pkt.update(integration_receipt(state.workspace, pkt))
+                return pkt
             return {"attempts":results}
+        return await _locked(_run)
 
     @api.post(
         "/tasks/{task_id}/items/{item_id}/{action}", response_model=None,
         responses={200: {"model": task_models.TaskSnapshot}},
     )
     async def item(task_id:str,item_id:str,action:Literal["verify","retry"],req:AttemptAction):
-        async with lock:
+        def _run():
             coordinator.item_action(task_id,item_id,action,req.expected_attempt,req.attempt_id)
             notify(task_for(state,task_id))
             return snapshot(state,task_id)
+        return await _locked(_run)
 
     @api.post(
         "/tasks/{task_id}/{action}", response_model=None,
         responses={200: {"model": task_models.TaskSnapshot}},
     )
     async def control(task_id:str,action:Literal["pause","resume","cancel"]):
-        async with lock:
+        def _run():
             coordinator.control(task_id,action)
             notify(task_for(state,task_id))
             return snapshot(state,task_id)
+        return await _locked(_run)
     return api
 
 class AttemptAction(dr.Strict):
