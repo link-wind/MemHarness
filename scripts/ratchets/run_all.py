@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
 """Run architecture checks from any directory, optionally requiring a desktop build."""
 
+from __future__ import annotations
+
 import argparse
-import subprocess
 import sys
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parents[1]
+_GUARDS_SRC = str(ROOT / "packages" / "memharness-guards" / "src")
+try:
+    import memharness_guards  # noqa: F401
+except ModuleNotFoundError:
+    if _GUARDS_SRC not in sys.path:
+        sys.path.insert(0, _GUARDS_SRC)
+
+from memharness_guards.runner import run_guards  # noqa: E402
 
 
 def main() -> int:
@@ -17,33 +26,13 @@ def main() -> int:
     parser.add_argument("--skip-openapi", action="store_true")
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args()
-    root = args.root.resolve()
-    shared = ["--root", str(root)]
-    shrink = ["--prune"] if args.prune else []
-    checks = [
-        [sys.executable, SCRIPTS / "check_max_lines.py", *shared, *shrink],
-        ["node", SCRIPTS / "check_frontend_boundaries.mjs", *shared, *shrink],
-        [sys.executable, SCRIPTS / "check_package_boundaries.py", *shared],
-        [sys.executable, SCRIPTS / "check_ui_design.py", *shared, *shrink],
-    ]
-    if not args.skip_openapi and ((root / "packages/memcanvas-server").is_dir() or root == ROOT):
-        checks.append([sys.executable, SCRIPTS / "check_openapi_sync.py", *shared])
-    desktop = root / "apps/desktop"
-    if (desktop / "dist").is_dir():
-        checks.append(["node", desktop / "e2e/check-chat-bundle.mjs"])
-    elif args.require_dist:
-        parser.error("Missing apps/desktop/dist. Run npm --prefix apps/desktop run build first.")
-    else:
-        print("Skipping chat bundle audit (no apps/desktop/dist).", flush=True)
-    failed = []
-    for command in checks:
-        if subprocess.run(command, cwd=root, check=False).returncode:
-            failed.append(Path(command[1]).name)
-    if failed:
-        print("Failed: " + ", ".join(failed), file=sys.stderr)
-        return 1
-    print(f"Passed {len(checks)}/{len(checks)} architecture checks.")
-    return 0
+    return run_guards(
+        args.root,
+        prune=args.prune,
+        require_dist=args.require_dist,
+        skip_openapi=args.skip_openapi,
+        scripts_dir=SCRIPTS,
+    )
 
 
 if __name__ == "__main__":

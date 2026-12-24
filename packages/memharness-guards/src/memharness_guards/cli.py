@@ -3,38 +3,11 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
-import sys
 from pathlib import Path
 
+from .runner import run_guards
 
-def _repo_root(explicit: str | None) -> Path:
-    if explicit:
-        return Path(explicit).expanduser().resolve()
-    cwd = Path.cwd().resolve()
-    for candidate in (cwd, *cwd.parents):
-        if (candidate / "scripts" / "ratchets" / "run_all.py").is_file():
-            return candidate
-    return Path(__file__).resolve().parents[4]
-
-
-def run_guards(
-    root: Path | None = None,
-    *,
-    prune: bool = False,
-    require_dist: bool = False,
-) -> int:
-    repo = root.expanduser().resolve() if root else _repo_root(None)
-    script = repo / "scripts" / "ratchets" / "run_all.py"
-    if not script.is_file():
-        print(f"No ratchet suite found at {script}", file=sys.stderr)
-        return 2
-    cmd = [sys.executable, str(script)]
-    if prune:
-        cmd.append("--prune")
-    if require_dist:
-        cmd.append("--require-dist")
-    return subprocess.run(cmd, cwd=str(repo), check=False).returncode
+__all__ = ["main", "run_guards"]
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -42,7 +15,7 @@ def main(argv: list[str] | None = None) -> None:
         prog="memharness-guards",
         description="Run MemHarness deterministic static architecture ratchets.",
     )
-    parser.add_argument("--root", default=None, help="Repository root containing scripts/ratchets.")
+    parser.add_argument("--root", default=None, help="Repository root to inspect.")
     parser.add_argument(
         "--prune",
         action="store_true",
@@ -51,12 +24,18 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--require-dist", action="store_true", help="Require desktop dist/ bundle audit."
     )
+    parser.add_argument(
+        "--skip-openapi",
+        action="store_true",
+        help="Skip OpenAPI schema sync check when present.",
+    )
     args = parser.parse_args(argv)
     raise SystemExit(
         run_guards(
             Path(args.root) if args.root else None,
             prune=args.prune,
             require_dist=args.require_dist,
+            skip_openapi=args.skip_openapi,
         )
     )
 

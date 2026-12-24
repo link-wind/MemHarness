@@ -1,74 +1,28 @@
-"""Prevent reverse imports from product packages, including function-local imports."""
+"""Prevent reverse and private-symbol imports from product packages."""
+
+from __future__ import annotations
 
 import argparse
-import ast
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RESEARCH = {
-    "fastembed",
-    "numpy",
-    "sklearn",
-    "scikit-learn",
-    "scikit_learn",
-    "umap",
-    "memcanvas_eval",
-    "research",
-    "benchmarks",
-    "experiments",
-}
-FORBIDDEN = {
-    "memharness-memory": RESEARCH | {"memcanvas_server", "fastapi", "uvicorn"},
-    "memharness-guards": RESEARCH | {"memcanvas_server", "memcanvas", "fastapi", "uvicorn"},
-    "memharness-cli": RESEARCH,
-    "memcanvas-server": RESEARCH | {"memharness_cli", "memharness_guards"},
-}
+_GUARDS_SRC = str(ROOT / "packages" / "memharness-guards" / "src")
+try:
+    import memharness_guards  # noqa: F401
+except ModuleNotFoundError:
+    if _GUARDS_SRC not in sys.path:
+        sys.path.insert(0, _GUARDS_SRC)
 
+from memharness_guards import package_boundaries as _impl  # noqa: E402
 
-def imports(tree: ast.Module):
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                yield node.lineno, alias.name
-        elif isinstance(node, ast.ImportFrom) and not node.level:
-            yield node.lineno, node.module
-        elif isinstance(node, ast.Call) and node.args:
-            # Also check literal dynamic imports, e.g. importlib.import_module("numpy").
-            name = (
-                ast.unparse(node.func) if isinstance(node.func, (ast.Name, ast.Attribute)) else ""
-            )
-            arg = node.args[0]
-            if (
-                name in {"import_module", "importlib.import_module", "__import__"}
-                and isinstance(arg, ast.Constant)
-                and isinstance(arg.value, str)
-            ):
-                yield node.lineno, arg.value
+RESEARCH = _impl.RESEARCH
+FORBIDDEN = _impl.FORBIDDEN
+PRIVATE_BOUNDARY_PACKAGES = _impl.PRIVATE_BOUNDARY_PACKAGES
 
-
-def check(root: Path) -> int:
-    errors = 0
-    scanned = 0
-    for package, forbidden in FORBIDDEN.items():
-        for path in sorted((root / "packages" / package / "src").rglob("*.py")):
-            scanned += 1
-            try:
-                tree = ast.parse(path.read_bytes(), filename=str(path))
-            except SyntaxError as exc:
-                print(f"{path.relative_to(root)}:{exc.lineno}: {exc.msg}", file=sys.stderr)
-                errors += 1
-                continue
-            for line, module in imports(tree):
-                if module.partition(".")[0] in forbidden:
-                    print(
-                        f"{path.relative_to(root)}:{line}: {package} must not import {module}. "
-                        "Move the dependency to the consumer or inject it.",
-                        file=sys.stderr,
-                    )
-                    errors += 1
-    print(f"package boundaries: {scanned} files, {errors} errors")
-    return int(bool(errors))
+imports = _impl.imports
+import_entries = _impl.import_entries
+check = _impl.check
 
 
 if __name__ == "__main__":
