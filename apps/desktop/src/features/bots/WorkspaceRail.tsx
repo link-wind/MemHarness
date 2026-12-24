@@ -6,18 +6,8 @@ import { useModalStore } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { useState } from "react";
 import {
-  ArrowLeft,
-  ChevronDown,
-  GitBranch,
-  Home,
-  ListChecks,
-  MessagesSquare,
-  Network,
-  PanelLeft,
-  Plus,
-  Search,
-  Settings,
-  SunMoon,
+  ArrowLeft, ChevronDown, Command, GitBranch, Home, ListChecks,
+  MessagesSquare, Network, PanelLeft, Plus, Search, Settings, SunMoon,
 } from "lucide-react";
 import { SelectMenu } from "../../components/ui";
 import { ActionMenu } from "../../components/ui/ActionMenu";
@@ -42,20 +32,8 @@ function BotUnreadDot({ botId, zh }: { botId: string; zh: boolean }) {
 
 export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
   const {
-    view,
-    request,
-    deskTool,
-    showDeskTool,
-    zh,
-    t,
-    bot,
-    workers,
-    independent,
-    dual,
-    homeLabel,
-    show,
-    back,
-    busy,
+    view, request, deskTool, showDeskTool, zh, t, bot, workers,
+    independent, dual, homeLabel, show, back, busy,
   } = desk;
   const { byBot, related, forBot, mine, count, ordered, matchesState } = desk.model;
   const { setActivePage, wsConnected, repoStatus, toggleThemeQuick } = useWorkspaceStore(
@@ -64,24 +42,14 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
       repoStatus: s.repoStatus, toggleThemeQuick: s.toggleThemeQuick,
     })),
   );
-  const { openWorkspaceModal, openSettingsModal } = useModalStore.getState();
+  const { openWorkspaceModal, openSettingsModal, openCommandPalette } = useModalStore.getState();
   const [filter, setFilter] = useState(false);
   const [taskState, setTaskState] = useState("");
   const [ownerId, setOwnerId] = useState("");
 
   const {
-    directory,
-    setDirectory,
-    showDirectory,
-    query,
-    setQuery,
-    left,
-    setLeft,
-    setRight,
-    setResource,
-    searchBox,
-    search,
-    match,
+    directory, setDirectory, showDirectory, query, setQuery,
+    left, setLeft, setRight, setResource, searchBox, search, match,
   } = desk.layout;
   const { taskSource, activeTaskId, jump } = desk.plan;
   const { tools, active, main, openSession, chooseBot } = desk.tabs;
@@ -110,6 +78,9 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
     <div className="desk-tools">
       <Icon label={t("设置", "Settings")} onClick={() => openSettingsModal()}>
         <Settings />
+      </Icon>
+      <Icon label={t("命令面板 (⌘⇧K)", "Command palette (⌘⇧K)")} onClick={() => openCommandPalette()}>
+        <Command />
       </Icon>
       {(!wsConnected || busy > 0) && (
         <span className="desk-live-chip" role="status">
@@ -280,25 +251,13 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
                 </div>
                 {visibleBots.map((b) => (
                   <div key={b.id}>
-                    <ActionMenu
-                      items={[
-                        { label: dual, run: () => startWatch(b) },
-                        {
-                          label: t("编辑 Bot", "Edit bot"),
-                          disabled: !!b.archived,
-                          run: () => show("edit", b),
-                        },
-                        {
-                          label: t("关联独立会话", "Link a session"),
-                          disabled: !!b.archived,
-                          run: () => show("link", b),
-                        },
-                        {
-                          label: t("归档 Bot", "Archive bot"),
-                          disabled: !!b.coordinator || !!b.archived,
-                          run: () => show("archive", b),
-                        },
-                      ]}
+                      <ActionMenu
+                        items={[
+                          { label: dual, run: () => startWatch(b) },
+                          { label: t("编辑 Bot", "Edit bot"), disabled: !!b.archived, run: () => show("edit", b) },
+                          { label: t("关联独立会话", "Link a session"), disabled: !!b.archived, run: () => show("link", b) },
+                          { label: t("归档 Bot", "Archive bot"), disabled: !!b.coordinator || !!b.archived, run: () => show("archive", b) },
+                        ]}
                       trigger={
                         <button
                           className="desk-bot"

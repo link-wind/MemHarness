@@ -292,7 +292,6 @@ describe("C3 stream polish, trays, docked prompt, and multi-CLI controls", () =>
         request={request}
         change={vi.fn()}
         watch={vi.fn()}
-        actions={[]}
         startPlan={vi.fn()}
         openSession={vi.fn()}
       />,

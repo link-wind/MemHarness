@@ -1,5 +1,6 @@
 import { useShallow } from "zustand/react/shallow";
 import { PatrolButton, SuggestionsCard } from "./SuggestionsCard";
+import { useModalStore } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import {
   ChevronDown,
@@ -79,7 +80,7 @@ export function ResourcePanel({ desk }: { desk: DeskNavigation }) {
               <Pencil />
             </Icon>
           )}
-          <Icon label={t("更多操作", "Actions")} onClick={() => show("commands")}>
+          <Icon label={t("更多操作", "Actions")} onClick={() => useModalStore.getState().openCommandPalette()}>
             <Ellipsis />
           </Icon>
         </div>

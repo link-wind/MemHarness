@@ -93,7 +93,7 @@ it("prefills a role and submits edited SOUL, boundaries and selected local skill
   } as unknown as MemCanvasApiClient });
   const request = vi.fn().mockResolvedValue({ bot_id: "new" });
   render(<DeskDialog sheet={{ kind: "create", bot }} zh sessions={[]} independent={[]}
-    close={vi.fn()} request={request} change={vi.fn()} watch={vi.fn()} actions={[]}
+    close={vi.fn()} request={request} change={vi.fn()} watch={vi.fn()}
     startPlan={vi.fn()} openSession={vi.fn()} />);
   fireEvent.click(await screen.findByRole("button", { name: "代码审查" }));
   expect(screen.getByLabelText("名称")).toHaveValue("代码审查");

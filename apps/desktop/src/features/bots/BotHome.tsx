@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Patrol, usePatrol } from "./SuggestionsCard";
 import { ComposerBots, ComposerCommands } from "../chat/composer/ComposerAutocompleteMenu";
 import { useComposerMediaStore } from "../chat/composer/useComposerMediaStore";
@@ -8,6 +9,7 @@ import { ResizablePaneShell } from "../../components/ui";
 import { isMacTauri } from "../../platform/bridge";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useAttentionSync } from "../../stores/useAttentionStore";
+import { useCommandRegistry } from "../../stores/useCommandRegistry";
 import { useModalStore } from "../../stores/useModalStore";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
@@ -113,6 +115,53 @@ function Desktop({ view, request }: { view: BotView; request: Request }) {
       { name: "deep-patrol", label: t("深度巡检", "Deep patrol"), run: () => void patrol.run("deep") },
     ] : []),
   ];
+  const registryRef = useRef({ actions, openSession });
+  registryRef.current = { actions, openSession };
+  const deskGroup = t("当前工作台", "Desk");
+  const memoryLabel = t("项目记忆", "Project memory");
+  const commandSpecs = actions
+    .filter((a, idx, list) => a.name !== "new" && list.findIndex((x) => x.label === a.label) === idx)
+    .map((a) => ({ id: `desk-${a.name ?? a.label}`, label: a.label, keywords: a.name, group: deskGroup }));
+  const seenSessionIds = new Set<string>();
+  const sessionEntries: Array<{ id: string; title: string }> = [];
+  const pushSession = (id: string | undefined, title: string) => {
+    if (!id || seenSessionIds.has(id)) return;
+    seenSessionIds.add(id);
+    sessionEntries.push({ id, title: title || id });
+  };
+  const homeSession = desk.sessionsById[bot.home_session_id];
+  if (homeSession && !homeSession.archived) {
+    pushSession(homeSession.id, homeSession.title || `${bot.name} · ${desk.homeLabel}`);
+  }
+  for (const s of [...workers, ...independent]) {
+    if (!s.archived) pushSession(s.id, s.title || s.id);
+  }
+  const commandSig = commandSpecs.map((c) => `${c.id}:${c.label}`).join("|");
+  const sessionSig = sessionEntries.map((s) => `${s.id}:${s.title}`).join("|");
+  useEffect(() => {
+    const commands = [
+      ...commandSpecs.map((spec) => ({
+        ...spec,
+        run: () => {
+          registryRef.current.actions.find((a) => `desk-${a.name ?? a.label}` === spec.id)?.run();
+        },
+      })),
+      {
+        id: "desk-memory",
+        label: memoryLabel,
+        keywords: "memory canvas graph 记忆 图谱",
+        group: deskGroup,
+        run: () => useWorkspaceStore.getState().openProjectMemoryList(),
+      },
+    ];
+    const sessions = sessionEntries.map((s) => ({
+      id: s.id,
+      title: s.title,
+      open: () => void registryRef.current.openSession(s.id),
+    }));
+    useCommandRegistry.getState().setDeskContext(commands, sessions);
+  }, [commandSig, sessionSig, deskGroup, memoryLabel]);
+  useEffect(() => () => useCommandRegistry.getState().clearDeskContext(), []);
   const hasLeft = left || showDirectory;
   const hasRight = showInspector || (right && !monitor && !deskTool);
   const rightSlot = showInspector ? (
@@ -181,7 +230,6 @@ function Desktop({ view, request }: { view: BotView; request: Request }) {
           request={request}
           change={(kind) => show(kind, sheet.bot)}
           watch={watch}
-          actions={actions}
           startPlan={(ids) => {
             setActiveTaskId("new");
             setDraftSeedNodes(ids);

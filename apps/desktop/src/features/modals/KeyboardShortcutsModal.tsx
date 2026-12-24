@@ -14,7 +14,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     titleEn: "Global & Layout",
     items: [
       { keys: ["⌘", "K"], zh: "搜索任务和会话，独立页面打开命令面板", en: "Search chats and tasks, or commands on separate pages" },
-      { keys: ["⌘", "⇧", "K"], zh: "打开命令面板与跨画布搜索", en: "Open Command Palette & Search" },
+      { keys: ["⌘", "⇧", "K"], zh: "打开统一命令面板（工作台操作、会话与跨画布搜索）", en: "Open Unified Command Palette (Desk, Sessions & Canvas Search)" },
       { keys: ["⌘", ","], zh: "打开设置", en: "Open settings" },
       { keys: ["["], zh: "展开 / 折叠左侧边栏", en: "Toggle Left Sidebar" },
       { keys: ["]"], zh: "展开 / 折叠右侧面板", en: "Toggle Right Inspector" },

@@ -1,14 +1,13 @@
 import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemCanvasApiClient } from "../../api/client";
-import type { RepoFile, WorkbenchBot } from "../../api/types";
+import type { RepoFile } from "../../api/types";
 import { runtimeSync } from "../../runtime/runtimeSync";
 import { requestSwitch, SwitchCancelledError, useSwitchGuard } from "../../runtime/switchGuard";
 import { useWorkspaceRuntime } from "../../runtime/useWorkspaceRuntime";
 import { useRepoStore } from "../../stores/useRepoStore";
 import { useStreamingTextStore } from "../../stores/useStreamingTextStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { DeskDialog } from "../bots/DeskDialog";
 import { RepoPage } from "../repo/RepoPage";
 
 afterEach(() => {
@@ -120,36 +119,6 @@ describe("Wave 6B frontend regression fixes", () => {
 
     await expect(promise).rejects.toBeInstanceOf(SwitchCancelledError);
     expect(useSwitchGuard.getState().pending).toBeUndefined();
-  });
-
-  it("renders unique command items in DeskDialog without duplicating 新建独立会话", () => {
-    const bot = {
-      id: "b1", canvas_id: "c1", name: "Bot", home_session_id: "s1",
-    } as WorkbenchBot;
-    const warnSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    render(
-      <DeskDialog
-        sheet={{ kind: "commands", bot }}
-        close={vi.fn()}
-        zh
-        sessions={[]}
-        independent={[]}
-        request={vi.fn()}
-        change={vi.fn()}
-        watch={vi.fn()}
-        startPlan={vi.fn()}
-        openSession={vi.fn()}
-        actions={[
-          { name: "session", label: "新建独立会话", run: vi.fn() },
-          { name: "new", label: "新建独立会话", run: vi.fn() },
-          { name: "plan", label: "新建目标分工", run: vi.fn() },
-        ]}
-      />,
-    );
-    expect(screen.getAllByRole("button", { name: "新建独立会话" })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "新建目标分工" })).toBeVisible();
-    const keyErrors = warnSpy.mock.calls.filter((args) => String(args[0]).includes("same key"));
-    expect(keyErrors).toHaveLength(0);
   });
 
   it("does not notify Zustand subscribers when reasoning has already hit the 32768-char cap", () => {

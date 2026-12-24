@@ -17,7 +17,6 @@ export type Sheet =
   | "archive"
   | "link"
   | "plan"
-  | "commands"
   | "watch"
   | "session";
 export type SheetState = { kind: Sheet; bot: WorkbenchBot };
@@ -31,7 +30,6 @@ export function DeskDialog({
   request,
   change,
   watch,
-  actions,
   startPlan,
   openSession,
 }: {
@@ -43,7 +41,6 @@ export function DeskDialog({
   request: (data: Omit<BotRequest, "workspace_dir">) => Promise<BotView | undefined>;
   change: (kind: Sheet) => void;
   watch: (pair: Pair) => void;
-  actions: { name?: string; label: string; run: () => void }[];
   startPlan: (ids: string[]) => void;
   openSession: (id: string) => void;
 }) {
@@ -54,7 +51,6 @@ export function DeskDialog({
     edit: t("编辑 Bot", "Edit bot"),
     archive: t("归档 Bot", "Archive bot"),
     link: t("关联独立会话", "Link a session"),
-    commands: t("命令", "Commands"),
     watch: t("选择两个会话", "Choose two sessions"),
     plan: t("选择分工节点", "Choose plan nodes"),
     session: t("新建独立会话", "New independent session"),
@@ -226,21 +222,6 @@ export function DeskDialog({
             {t("会话不足，先新建会话", "Create another session first")}
           </Button>
         )}
-        {kind === "commands" &&
-          actions
-            .filter((a, idx, list) => a.name !== "new" && list.findIndex((x) => x.label === a.label) === idx)
-            .map((a) => (
-              <button
-                key={a.name ?? a.label}
-                className="block w-full rounded-md p-2 text-left hover:bg-surface-muted"
-                onClick={() => {
-                  close();
-                  a.run();
-                }}
-              >
-                {a.label}
-              </button>
-            ))}
         {kind === "link" && (
           <div>
             <Hint label={t("创建一条新的独立会话", "Start an independent session")}>
