@@ -11,13 +11,12 @@ from fastapi import (
 from fastapi.responses import JSONResponse
 from memcanvas.engine.export_backup import export_canvas_markdown
 from memcanvas.engine.repo_sync import (
-    analyze_canvas_drift,
     init_canvas_from_repo,
     refresh_canvas_code_refs,
     trace_bound_canvas_node_impact,
 )
 
-from memcanvas_server.contracts import artifacts, memory, modules, workspace
+from memcanvas_server.contracts import artifacts, modules, workspace
 from memcanvas_server.contracts import canvas as canvas_schema
 from memcanvas_server.orchestration.memory_cycle import (
     GenerateCandidatesRequest,
@@ -31,14 +30,11 @@ from memcanvas_server.orchestration.memory_cycle import (
 )
 from memcanvas_server.routers.common import (
     _ensure_canvas_role,
-    _try_get_hybrid_embedder,
 )
 from memcanvas_server.schemas import (
     CreateCanvasRequest,
     ExpandCapsuleRequest,
     InitFromRepoRequest,
-    ProposeMemoryRequest,
-    ReviewProposalRequest,
     SyncDriftRequest,
     TraceImpactRequest,
 )
@@ -53,7 +49,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     api.include_router(memory_items.router(state))
     api.include_router(canvas.router(state))
     api.include_router(snapshots.router(state))
-    api.include_router(corpus.router(state))
+    api.include_router(corpus.router(state, workspace_change_lock))
 
     @api.get(
         "/api/canvases",
@@ -124,11 +120,9 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         with state.repo_workspace() as (ws, directory):
             if req.action == "analyze":
                 _ensure_canvas_role(ws, req.actor_id, canvas_id, "read")
-                return analyze_canvas_drift(
-                    ws,
-                    directory,
-                    req.actor_id,
-                    canvas_id,
+                return state.memory_provider(ws, directory).analyze_drift(
+                    canvas_id=canvas_id,
+                    actor_id=req.actor_id,
                     base_ref=req.base_ref,
                     head_ref=req.head_ref,
                     changed_files=req.changed_files,
@@ -238,59 +232,6 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
             )
             return result
 
-    @api.get(
-        "/api/canvases/{canvas_id}/proposals",
-        response_model=None,
-        responses={200: {"model": memory.ProposalList}},
-    )
-    def list_canvas_proposals(canvas_id: str, actor_id: str = "human") -> dict[str, Any]:
-        ws = state.workspace
-        _ensure_canvas_role(ws, actor_id, canvas_id, "read")
-        proposals = ws.service.list_proposals(actor_id, canvas_id)
-        return {
-            "canvas_id": canvas_id,
-            "proposals": [p.model_dump(mode="json") for p in proposals],
-        }
-
-    @api.post("/api/canvases/{canvas_id}/proposals")
-    def propose_canvas_memory(canvas_id: str, req: ProposeMemoryRequest) -> dict[str, Any]:
-        ws = state.workspace
-        _ensure_canvas_role(ws, req.actor_id, canvas_id, "write")
-        embedder = _try_get_hybrid_embedder(state)
-        proposal = ws.service.propose_memory(
-            req.actor_id,
-            canvas_id,
-            [item.model_dump() for item in req.items],
-            expected_rev=req.expected_rev,
-            embedder=embedder,
-        )
-        return proposal.model_dump(mode="json")
-
-    @api.post("/api/canvases/{canvas_id}/proposals/{proposal_id}/review")
-    def review_canvas_proposal(
-        canvas_id: str, proposal_id: str, req: ReviewProposalRequest
-    ) -> dict[str, Any]:
-        ws = state.workspace
-        _ensure_canvas_role(ws, req.actor_id, canvas_id, "write")
-        return ws.service.review_proposal(
-            req.actor_id,
-            canvas_id,
-            proposal_id,
-            decision=req.decision,
-            expected_rev=req.expected_rev,
-        )
-
-    @api.get(
-        "/api/canvases/{canvas_id}/maintenance",
-        response_model=None,
-        responses={200: {"model": memory.MemoryMaintenanceReport}},
-    )
-    def canvas_maintenance(canvas_id: str, actor_id: str = "human") -> dict[str, Any]:
-        with state.repo_workspace() as (ws, directory):
-            _ensure_canvas_role(ws, actor_id, canvas_id, "read")
-            report = ws.service.maintenance_report(actor_id, canvas_id, base_dir=directory)
-            return report.model_dump(mode="json")
-
     @api.post(
         "/api/canvases/{canvas_id}/trace-impact",
         response_model=None,
@@ -302,8 +243,8 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
             _ensure_canvas_role(ws, req.actor_id, canvas_id, "read")
             nodes = ws.canvas.list_working_nodes(req.actor_id, canvas_id)
             edges = ws.canvas.list_working_edges(req.actor_id, canvas_id)
-            affected_canvases = ws.composition.trace_impact(
-                canvas_id,
+            affected_canvases = state.memory_provider(ws, directory).trace_impact(
+                canvas_id=canvas_id,
                 include_source=req.include_source_canvas,
             )
             impact = trace_bound_canvas_node_impact(directory, nodes, edges, canvas_id, req.node_id)
@@ -330,7 +271,9 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
 
     @api.get("/api/canvases/{canvas_id}/events")
     def list_canvas_events(canvas_id: str, since_seq: int = 0) -> list[dict[str, Any]]:
-        events = state.workspace.store.list_events(canvas_id=canvas_id, since_seq=since_seq)
+        ws = state.workspace
+        _ensure_canvas_role(ws, "human", canvas_id, "read")
+        events = ws.store.list_events(canvas_id=canvas_id, since_seq=since_seq)
         return [e.model_dump(mode="json") for e in events[-100:]]
 
     @api.get(
@@ -340,6 +283,14 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     )
     def list_capsules() -> list[dict[str, Any]]:
         return [c.model_dump(mode="json") for c in state.workspace.store.list_capsules()]
+
+    @api.get(
+        "/api/capsules/{capsule_id}",
+        response_model=None,
+        responses={200: {"model": canvas_schema.CapsuleDetail}},
+    )
+    def get_capsule(capsule_id: str) -> dict[str, Any]:
+        return snapshots.capsule_detail(state.workspace, capsule_id)
 
     @api.post(
         "/api/capsules/{capsule_id}/expand",

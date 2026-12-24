@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -69,9 +70,14 @@ def _private_file(directory, data):
 def exec_stdio(path):
     """Forward only this MCP child's env, including keys shared by different servers."""
     server = json.loads(Path(path).read_bytes())
-    os.execvpe(
-        server["command"], [server["command"], *server["args"]], {**os.environ, **server["env"]}
-    )
+    argv = [server["command"], *server.get("args", [])]
+    env = {**os.environ, **server.get("env", {})}
+    cwd = server.get("cwd")
+    if os.name == "nt":
+        sys.exit(subprocess.run(argv, cwd=cwd, env=env, check=False).returncode)
+    if cwd:
+        os.chdir(cwd)
+    os.execvpe(argv[0], argv, env)
 
 
 def _codex_exec(argv, servers, environment, directory):
@@ -123,14 +129,17 @@ def redactor(resolved):
         for server in resolved.deliverable.values()
         for key in ("headers", "env")
         for value in server.get(key, {}).values()
-        if value
+        if isinstance(value, str) and len(value.strip()) >= 6
+        and value.strip().lower() not in {"enabled", "disabled", "default"}
     }
 
+    secrets = sorted(values, key=len, reverse=True)
+
     def redact(value):
-        if not values:
+        if not secrets:
             return value
         if isinstance(value, str):
-            for secret in values:
+            for secret in secrets:
                 value = value.replace(secret, "[redacted]")
         elif isinstance(value, dict):
             return {k: redact(v) for k, v in value.items()}

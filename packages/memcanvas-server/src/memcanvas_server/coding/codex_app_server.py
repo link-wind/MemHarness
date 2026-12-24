@@ -17,6 +17,7 @@ from .context_handoff import inject
 from .context_usage import codex_context_usage
 from .dialects.codex_interactions import Pending, handle_request, remove, reply
 from .dialects.codex_policy import AUTO, start_thread, start_turn
+from .events import read_json_frame
 from .host_mcp_wire import CodexRpcError
 
 if TYPE_CHECKING:
@@ -119,7 +120,7 @@ class CodexAppServer:
         future.set_result(True)
 
     async def _read(self) -> Frame:
-        read = asyncio.create_task(self.reader.readline())
+        read = asyncio.create_task(read_json_frame(self.reader))
         try:
             while True:
                 done, _ = await asyncio.wait(
@@ -129,12 +130,9 @@ class CodexAppServer:
                 if self.stop in done or self.active.cancel_event.is_set():
                     raise asyncio.CancelledError
                 if read in done:
-                    line = read.result()
-                    if not line:
+                    msg = read.result()
+                    if msg is None:
                         raise RuntimeError("Codex app-server disconnected before turn completion")
-                    msg = json.loads(line)
-                    if not isinstance(msg, dict):
-                        raise ValueError("Invalid Codex JSON-RPC frame")
                     return msg
                 for rid, req in list(self.pending.items()):
                     if req.future in done:
@@ -168,7 +166,7 @@ class CodexAppServer:
             1,
             "initialize",
             {
-                "clientInfo": {"name": "memcanvas", "title": "MemCanvas", "version": "0.3.0"},
+                "clientInfo": {"name": "memcanvas", "title": "MemCanvas", "version": "0.7.0"},
             },
         )
         await self.send(method="initialized", params={})
@@ -352,8 +350,7 @@ class CodexAppServer:
                             method="turn/interrupt",
                             params={"threadId": self.thread_id, "turnId": self.turn_id},
                         )
-                        while line := await self.reader.readline():
-                            msg = json.loads(line)
+                        while (msg := await read_json_frame(self.reader)) is not None:
                             if msg.get("id") == 4 or msg.get("method") == "turn/completed":
                                 break
             raise

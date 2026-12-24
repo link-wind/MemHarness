@@ -51,6 +51,7 @@ class RunCheckouts(RunRecords):
             return True
 
     def create_checkout(self, record: ExecutionCheckout) -> None:
+        project_id = self._store.resolve_project_id(record.canvas_id)
         with self._store.transaction() as conn:
             run = self.get_run(record.run_id) if record.run_id else None
             session = self.get_session(record.session_id)
@@ -65,7 +66,7 @@ class RunCheckouts(RunRecords):
                 raise RunConflictError("Checkout session does not match canvas.")
             data = record.model_dump()
             data["candidate_verified"] = int(bool(record.candidate_verified))
-            data["project_id"] = self._store.resolve_project_id(record.canvas_id)
+            data["project_id"] = project_id
             conn.execute(
                 """INSERT INTO execution_checkouts
                    (id, canvas_id, project_id, session_id, run_id, initial_run_id,

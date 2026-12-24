@@ -42,7 +42,7 @@ def page(text, offset, limit):
 
 def thread_read(ws, actor_id, arguments):
     args = ThreadRead.model_validate(arguments)
-    with ws.dual_transaction() as (mem_db, _):
+    with ws.dual_read() as (mem_db, _):
         session = ws.runs.get_session(args.session_id)
         pid = current_project.get()
         if pid and ownership(mem_db, session.canvas_id) != pid:

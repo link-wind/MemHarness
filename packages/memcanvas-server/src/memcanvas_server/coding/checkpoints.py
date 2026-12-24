@@ -24,6 +24,38 @@ def _ref(scope, ordinal):
     return f"refs/memcanvas/checkpoints/{scope}/ordinal/{ordinal}"
 
 
+MAX_CHECKPOINTS_PER_SCOPE = 50
+
+
+def prune_scope_checkpoints(path: Path, scope: str, keep: int = MAX_CHECKPOINTS_PER_SCOPE) -> int:
+    """Keep only the newest ``keep`` ordinal checkpoints (and their index refs) for ``scope``."""
+    prefix = f"refs/memcanvas/checkpoints/{scope}/ordinal/"
+    raw = _git(path, "for-each-ref", "--format=%(refname)", prefix) or ""
+    entries: list[tuple[int, str]] = []
+    for ref in raw.splitlines():
+        ref = ref.strip()
+        if ref.startswith(prefix) and (suffix := ref[len(prefix) :]).isdigit():
+            entries.append((int(suffix), ref))
+    if len(entries) <= keep:
+        return 0
+    entries.sort(key=lambda item: item[0])
+    stale = [ref for _, ref in entries[:-keep]]
+    index_prefix = f"refs/memcanvas/indexes/{scope}/ordinal/"
+    existing_indexes = {
+        r.strip()
+        for r in (_git(path, "for-each-ref", "--format=%(refname)", index_prefix) or "").splitlines()
+        if r.strip()
+    }
+    updates = []
+    for ref in stale:
+        updates.append(f"delete {ref}")
+        idx_ref = ref.replace("/checkpoints/", "/indexes/", 1)
+        if idx_ref in existing_indexes:
+            updates.append(f"delete {idx_ref}")
+    result = _git_result(path, "update-ref", "--stdin", input_text="\n".join(updates) + "\n", timeout=10)
+    return len(stale) if result.returncode == 0 else 0
+
+
 def snapshot(path, ref, message, *, save_index=False, seconds=8):
     deadline = time.monotonic() + seconds
     with TemporaryDirectory() as directory:
@@ -104,6 +136,7 @@ def capture_turn(ws, env, sid, rowid, *, post=False):
                 f"memcanvas checkpoint {env.run_id}",
                 save_index=not post,
             )
+            prune_scope_checkpoints(env.workdir, scope)
         if post:
             previous = ws.runs.get_run(env.run_id).config.get("checkpoint", {})
             update["checkpoint"] = {**previous, "post_ref": ref}

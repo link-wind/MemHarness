@@ -28,6 +28,7 @@ class MemoryProvider(Protocol):
         attachments_section: str = "",
         focused_node_id: str | None = None,
         working_budget: int = 1600,
+        workdir: Path | None = None,
         read_only: bool = False,
         read_only_folder: Path | None = None,
     ) -> CodingTaskPacket: ...
@@ -58,10 +59,15 @@ class MemoryProvider(Protocol):
         *,
         canvas_id: str,
         actor_id: str,
+        base_ref: str | None = None,
+        head_ref: str | None = None,
         changed_files: list[str] | None = None,
+        checkout_root: Path | None = None,
     ) -> dict[str, Any]: ...
 
-    def trace_impact(self, *, canvas_id: str) -> list[dict[str, Any]]: ...
+    def trace_impact(
+        self, *, canvas_id: str, include_source: bool = True
+    ) -> list[str]: ...
 
     def preview_tidy(
         self, *, canvas_id: str, owner_names: Sequence[str] = ()

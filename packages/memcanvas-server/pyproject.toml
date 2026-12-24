@@ -4,12 +4,15 @@ build-backend = "hatchling.build"
 
 [project]
 name = "memcanvas-server"
-version = "0.3.0"
+version = "0.7.0"
 description = "FastAPI local daemon and Tauri v2 sidecar for MemCanvas"
 requires-python = ">=3.12"
 dependencies = [
     "memcanvas-core",
+    "memcanvas-mcp>=0.4.0",
+    "memharness-memory",
     "fastapi>=0.115.0",
+    "pydantic>=2.0.0",
     "pypdf>=5.0.0",
     "python-multipart>=0.0.18",
     "uvicorn[standard]>=0.32.0",

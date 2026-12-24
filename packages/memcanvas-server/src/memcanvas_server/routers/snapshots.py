@@ -9,8 +9,8 @@ from fastapi import (
     HTTPException,
 )
 from memcanvas.compiler import CompilerConfig
-from memcanvas.domain.errors import NotFoundError
-from memcanvas.domain.models import CanvasSnapshot
+from memcanvas.domain.errors import InvalidReferenceError, NotFoundError
+from memcanvas.domain.models import CanvasSnapshot, NodeRef
 from memcanvas.engine.compaction import compact_subcanvas
 
 from memcanvas_server.contracts import canvas, memory
@@ -28,6 +28,25 @@ from memcanvas_server.schemas import (
     ValidateCompositionRequest,
 )
 from memcanvas_server.state import ServerState
+
+
+def capsule_detail(ws, capsule_id: str) -> dict[str, Any]:
+    capsule = ws.store.get_capsule(capsule_id)
+    _ensure_canvas_role(ws, "human", capsule.source_canvas_id, "read")
+    snapshot = ws.store.get_snapshot(capsule.source_canvas_id, capsule.source_version)
+    titles = {}
+    for uri in capsule.system_caveat_refs:
+        try:
+            ref = NodeRef.parse(uri)
+            if ws.scope.has_role("human", ref.canvas_id, "read"):
+                titles[uri] = ws.store.resolve_node_ref(uri).title
+        except (InvalidReferenceError, NotFoundError):
+            continue
+    return {
+        "capsule": capsule.model_dump(mode="json"),
+        "snapshot": {"nodes": [node.model_dump(mode="json") for node in snapshot.nodes]},
+        "caveat_titles": titles,
+    }
 
 
 def router(state: ServerState) -> APIRouter:

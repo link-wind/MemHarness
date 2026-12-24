@@ -10,7 +10,7 @@ from typing import Any, NoReturn
 
 from memcanvas.domain.errors import InvalidReferenceError, NotFoundError, RunConflictError
 from memcanvas.engine.artifacts import load_workspace_repo_root
-from memcanvas.engine.repo_sync import analyze_canvas_drift, inspect_git_diff
+from memcanvas.engine.repo_sync import inspect_git_diff
 
 from memcanvas_server.coding.checkout import (
     ExecutionEnv,
@@ -299,54 +299,6 @@ def _merge_heads(root: Path, path: Path, record: ExecutionCheckout) -> tuple[str
     if not source or not target or source in (target, record.base_sha):
         _reject("no_commits", "Create a new commit in the worktree before merging.")
     return target, source
-
-
-def merge_checkout(ws: HarnessWorkspace, directory: Path, checkout_id: str) -> dict[str, Any]:
-    root = load_workspace_repo_root(directory)
-    if root is None:
-        raise InvalidReferenceError("No bound repository.")
-    with lock_repository(root):
-        record = checkout_for(ws, directory, checkout_id, write=True)
-        if record.status == "merged":
-            _reject("already_merged", "Checkout already merged. Review and clean it up.")
-        path = Path(record.worktree_path)
-        target, source = _merge_heads(root, path, record)
-        preview = _git(root, "merge-tree", "--write-tree", target, source)
-        if _git(root, "merge-base", "--is-ancestor", target, source) is None:
-            _reject(
-                "non_fast_forward",
-                "Branches diverged. Reconcile them manually first.",
-                preflight_failed=preview is None,
-            )
-        if preview is None:
-            _reject("preflight_failed", "Git merge-tree failed. Check Git support and conflicts.")
-        validate_checkout(directory, record)
-        if _merge_heads(root, path, record) != (target, source):
-            _reject("head_changed", "A branch moved during preflight. Refresh and retry.")
-        if (
-            _git(
-                root,
-                "merge",
-                "--ff-only",
-                "--no-squash",
-                "--no-autostash",
-                "--no-overwrite-ignore",
-                source,
-                timeout=60,
-            )
-            is None
-            or _head(root) != source
-        ):
-            _reject("merge_failed", "Git refused the fast-forward. Inspect the target checkout.")
-        ws.runs.update_checkout_status(record, "merged", merged_sha=source)
-    try:
-        report = analyze_canvas_drift(
-            ws, directory, "human", record.canvas_id, base_ref=target, head_ref=source
-        )
-    except Exception as exc:
-        # Git has already advanced. Do not present a drift read failure as a failed merge.
-        report = {"error": str(exc)}
-    return {"status": "merged", "head_sha": source, "drift_report": report}
 
 
 def discard_checkout(

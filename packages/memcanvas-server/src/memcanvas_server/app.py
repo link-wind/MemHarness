@@ -28,7 +28,6 @@ from memcanvas.domain.errors import (
 from memcanvas.storage.project_repo import project_scope
 
 from memcanvas_server.contracts.stream import register_stream_contracts
-from memcanvas_server.demo import seed_media_app_demo, seed_scientific_demo
 from memcanvas_server.orchestration.coordinator import Coordinator
 from memcanvas_server.project_context import request_project
 from memcanvas_server.routers import (
@@ -80,15 +79,19 @@ def create_app(
     )
     if auto_seed_demo and not state.workspace.store.list_canvases():
         if demo_template == "media_app":
+            from memcanvas_server.demo_media_app import seed_media_app_demo
+
             seed_media_app_demo(state.workspace, state.workspace_dir)
         else:
+            from memcanvas_server.demo_scientific import seed_scientific_demo
+
             seed_scientific_demo(state.workspace)
 
     coordinator = Coordinator(state)
 
     workspace_change_lock = asyncio.Lock()
     lifespan = workspace_lifespan(state, coordinator, workspace_change_lock, event_poll_interval)
-    app = FastAPI(title="MemCanvas Local Server", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="MemCanvas Local Server", version="0.7.0", lifespan=lifespan)
     app.state.memcanvas = state
 
     @app.middleware("http")
@@ -112,7 +115,7 @@ def create_app(
                     content={"code": "UNAUTHORIZED", "message": "Invalid session bearer token"},
                 )
         try:
-            pid = request_project(state, request)
+            pid = await asyncio.to_thread(request_project, state, request)
         except HTTPException as exc:
             return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
         with project_scope(pid):

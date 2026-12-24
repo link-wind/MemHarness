@@ -66,6 +66,12 @@ class HarnessWorkspace(MemCanvasWorkspace):
         with self.store.transaction() as mem_db, self.harness_store.transaction() as harness_db:
             yield mem_db, harness_db
 
+    @contextmanager
+    def dual_read(self) -> Iterator[tuple[Any, Any]]:
+        """Acquire memory.db then harness.db locks without starting BEGIN IMMEDIATE."""
+        with self.store._lock, self.harness_store._lock:
+            yield self.store._conn, self.harness_store._conn
+
     def close(self) -> None:
         try:
             self.harness_store.close()

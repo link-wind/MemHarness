@@ -39,7 +39,7 @@ class Item(Strict):
     node_refs:list[str|dict]=[]
     executor:CodingAgentId=Field("codex", validation_alias=AliasChoices("executor","coding_agent"))
     reasoning_effort:str|None=None
-    transport:Literal["auto","app-server","stream-json"]="auto"
+    transport:Literal["auto","app-server","stream-json","acp"]="auto"
     provider:str=""
     model:str=""
     max_steps:int=Field(32,ge=1,le=256)

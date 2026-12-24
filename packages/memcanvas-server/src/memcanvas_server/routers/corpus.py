@@ -3,7 +3,9 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import mimetypes
+import os
 import uuid
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from math import sumprod
 from pathlib import Path
@@ -34,7 +36,28 @@ from memcanvas_server.schemas import (
 from memcanvas_server.state import ServerState
 
 
-def router(state: ServerState) -> APIRouter:
+def _write_artifact_exclusive(artifacts_dir: Path, filename: str, raw: bytes) -> tuple[str, Path]:
+    artifacts_dir.mkdir(parents=True, exist_ok=True)
+    stem, suffix = Path(filename).stem, Path(filename).suffix
+    candidate_name = filename
+    for _ in range(16):
+        target = artifacts_dir / candidate_name
+        try:
+            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            candidate_name = f"{stem}_{uuid.uuid4().hex[:6]}{suffix}"
+            continue
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(raw)
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+        return candidate_name, target
+    raise HTTPException(status_code=409, detail="Could not allocate a unique artifact filename")
+
+
+def router(state: ServerState, workspace_change_lock: asyncio.Lock | None = None) -> APIRouter:
     api = APIRouter()
 
     @api.get(
@@ -91,13 +114,10 @@ def router(state: ServerState) -> APIRouter:
     async def upload_workspace_artifact(file: Annotated[UploadFile, File()]) -> dict[str, Any]:
         raw = await _read_upload_limited(file, _MAX_UPLOAD_BYTES)
         artifacts_dir = state.workspace_dir / "artifacts"
-        artifacts_dir.mkdir(parents=True, exist_ok=True)
         filename = sanitize_artifact_filename(file.filename or "artifact.bin", default_ext="")
-        target = artifacts_dir / filename
-        if target.exists():
-            filename = f"{target.stem}_{uuid.uuid4().hex[:6]}{target.suffix}"
-            target = artifacts_dir / filename
-        target.write_bytes(raw)
+        filename, target = await asyncio.to_thread(
+            _write_artifact_exclusive, artifacts_dir, filename, raw
+        )
         sha256 = hashlib.sha256(raw).hexdigest()
         mime, _ = mimetypes.guess_type(filename)
         mime_type = file.content_type or mime or "application/octet-stream"
@@ -139,7 +159,14 @@ def router(state: ServerState) -> APIRouter:
     @api.get("/api/artifacts/raw/{filename:path}")
     def serve_workspace_artifact(filename: str) -> FileResponse:
         artifacts_root = (state.workspace_dir / "artifacts").resolve()
-        candidate = (artifacts_root / filename).resolve()
+        unresolved = artifacts_root / filename
+        if any(
+            part.is_symlink()
+            for part in (unresolved, *unresolved.parents)
+            if part.is_relative_to(artifacts_root)
+        ):
+            raise HTTPException(status_code=404, detail=f"Artifact '{filename}' not found")
+        candidate = unresolved.resolve()
         if not candidate.is_relative_to(artifacts_root) or not candidate.is_file():
             raise HTTPException(status_code=404, detail=f"Artifact '{filename}' not found")
         mime, _ = mimetypes.guess_type(candidate.name)
@@ -171,7 +198,7 @@ def router(state: ServerState) -> APIRouter:
                 req.uri,
                 line_start=req.line_start,
                 line_end=req.line_end,
-                base_dir=state.workspace_dir,
+                base_dir=state.project_dir,
                 allowed_roots=state.allowed_code_roots(),
             )
         except PermissionError as exc:
@@ -230,27 +257,29 @@ def router(state: ServerState) -> APIRouter:
     async def upload_document(file: Annotated[UploadFile, File()]) -> dict[str, Any]:
         filename = file.filename or "document.txt"
         raw = await _read_upload_limited(file, _MAX_UPLOAD_BYTES)
-        corpus_dir = state.workspace_dir / "corpus"
-        lower = filename.lower()
-        if lower.endswith(".pdf"):
-            doc, chunks = await asyncio.to_thread(
-                ingest_pdf_bytes,
-                state.workspace.store,
-                corpus_dir,
-                filename=filename,
-                raw_bytes=raw,
-            )
-        else:
-            text = raw.decode("utf-8", errors="replace")
-            doc, chunks = await asyncio.to_thread(
-                ingest_markdown_text,
-                state.workspace.store,
-                corpus_dir,
-                title=Path(filename).stem,
-                text=text,
-                source_type="markdown" if lower.endswith(".md") else "text",
-                filename=filename,
-            )
+        guard = workspace_change_lock if workspace_change_lock is not None else nullcontext()
+        async with guard:
+            corpus_dir = state.workspace_dir / "corpus"
+            lower = filename.lower()
+            if lower.endswith(".pdf"):
+                doc, chunks = await asyncio.to_thread(
+                    ingest_pdf_bytes,
+                    state.workspace.store,
+                    corpus_dir,
+                    filename=filename,
+                    raw_bytes=raw,
+                )
+            else:
+                text = raw.decode("utf-8", errors="replace")
+                doc, chunks = await asyncio.to_thread(
+                    ingest_markdown_text,
+                    state.workspace.store,
+                    corpus_dir,
+                    title=Path(filename).stem,
+                    text=text,
+                    source_type="markdown" if lower.endswith(".md") else "text",
+                    filename=filename,
+                )
         return {
             "document": doc.model_dump(mode="json"),
             "chunk_count": len(chunks),

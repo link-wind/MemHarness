@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any, Literal
 
 from memcanvas.engine.artifacts import load_workspace_repo_root
-from memcanvas.engine.repo_sync import analyze_canvas_drift, checkout_environment
+from memcanvas.engine.repo_sync import checkout_environment
 from memcanvas.workspace import MemCanvasWorkspace
+from memharness_memory import MemCanvasProvider
 
 from memcanvas_server.coding.acp import run_acp_session
 from memcanvas_server.coding.checkout import ExecutionEnv, collect_execution_diff
@@ -301,11 +302,9 @@ async def stream_coding_run(
                 drift_report = {"error": "Workspace repository binding changed during the run."}
             else:
                 drift_report = await asyncio.to_thread(
-                    analyze_canvas_drift,
-                    workspace,
-                    workspace_dir,
-                    actor_id,
-                    packet.canvas_id,
+                    MemCanvasProvider(workspace, workspace_dir).analyze_drift,
+                    canvas_id=packet.canvas_id,
+                    actor_id=actor_id,
                     base_ref=env.base_head,
                     head_ref=diff.get("head_sha"),
                     changed_files=diff["changed_files"],

@@ -127,7 +127,7 @@ def _answer(memory_store, repo, task, req, live):
 def relay(state, tid, req):
     repo = state.workspace.coordination
     manager = state.run_manager
-    with repo.store.transaction():
+    with state.workspace.dual_transaction():
         task = task_for(state, tid, True)
         attempt = inbox.bound(repo, task, req)
         run = attempt["run_id"]

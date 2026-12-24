@@ -20,6 +20,8 @@ from .probes.codex import discover_codex
 from .probes.process import Listing, ProbeError
 
 _PROBES = {"codex": discover_codex, "claude": discover_claude, "agy": discover_agy}
+_MAX_OBSERVED = 128
+_UNSET = object()
 
 
 def _command(driver):
@@ -65,9 +67,18 @@ class AgentModelCatalog:
     def _commit(self, entry, *, observation=None, ttl=None, notify=True):
         self.revision += 1
         entry = entry.model_copy(update={"revision": self.revision})
-        expires = time.monotonic() + (self.ttl if ttl is None else ttl)
+        now = time.monotonic()
+        expires = now + (self.ttl if ttl is None else ttl)
+        for scope, (until, _) in list(self._observed.items()):
+            if until <= now:
+                del self._observed[scope]
         if observation:
             self._observed[observation] = expires, entry
+            if len(self._observed) > _MAX_OBSERVED:
+                for scope, _ in sorted(self._observed.items(), key=lambda i: i[1][0])[
+                    : len(self._observed) - _MAX_OBSERVED
+                ]:
+                    del self._observed[scope]
         else:
             self._cache[entry.provider_instance_id] = expires, entry
         if self.publish and notify:
@@ -105,9 +116,9 @@ class AgentModelCatalog:
             if scope[2] == key:
                 del self._observed[scope]
 
-    def _identify(self, driver, command):
+    def _identify(self, driver, command, *, identity=None):
         key = driver.provider_instance_id
-        identity = catalog_identity(driver, command)
+        identity = catalog_identity(driver, command) if identity is None else identity
         if self._identities.get(key) != identity:
             # Late probes can finish, but their generation must never be committed.
             self.forget_instance(key, cancel=False)
@@ -171,7 +182,7 @@ class AgentModelCatalog:
             if generation != self._generation[key]:
                 return
             current = _command(driver)
-            if catalog_identity(driver, current) != identity:
+            if (await asyncio.to_thread(catalog_identity, driver, current)) != identity:
                 self._get(driver)
                 return
             entry = self._commit(result)
@@ -190,8 +201,9 @@ class AgentModelCatalog:
             if self._pending.get(key) is asyncio.current_task():
                 del self._pending[key]
 
-    def _hydrate(self, driver, identity):
-        metadata = persistence.load(identity)
+    def _hydrate(self, driver, identity, *, metadata=_UNSET):
+        if metadata is _UNSET:
+            metadata = persistence.load(identity)
         if not metadata:
             return
         age = (datetime.now(UTC) - datetime.fromisoformat(metadata.updated_at)).total_seconds()
@@ -205,7 +217,10 @@ class AgentModelCatalog:
             entry.status = "loading"
         self._commit(entry, ttl=max(0, self.ttl - age))
 
-    def _get(self, driver, force=False, *, workspace_id=None, project_id=None, transport=None):
+    def _get(
+        self, driver, force=False, *, workspace_id=None, project_id=None,
+        transport=None, preloaded_identity=None, preloaded_metadata=_UNSET,
+    ):
         key = driver.provider_instance_id
         command = _command(driver)
         if driver.cli_override is not None or (driver.id not in _PROBES and driver.id != "gemini"):
@@ -214,7 +229,7 @@ class AgentModelCatalog:
             entry = self._entry(driver, bool(command), error=error)
             entry.revision = self.revision
             return entry, None
-        identity = self._identify(driver, command)
+        identity = self._identify(driver, command, identity=preloaded_identity)
         now = time.monotonic()
         expired = False
         matches = []
@@ -231,7 +246,7 @@ class AgentModelCatalog:
         if matches:
             return max(matches, key=lambda row: row.revision), None
         if key not in self._cache and command and driver.id in _PROBES and not force:
-            self._hydrate(driver, identity)
+            self._hydrate(driver, identity, metadata=preloaded_metadata)
         expires, cached = self._cache.get(key, (0, None))
         if key in self._pending or (not force and expires > time.monotonic()):
             if expired:
@@ -253,6 +268,28 @@ class AgentModelCatalog:
         task.add_done_callback(self._tasks.discard)
         return entry, task
 
+    async def _preload(self, driver, force=False):
+        command = _command(driver)
+        if driver.cli_override is not None or (driver.id not in _PROBES and driver.id != "gemini"):
+            return None, _UNSET
+        identity = await asyncio.to_thread(catalog_identity, driver, command)
+        metadata = _UNSET
+        if (
+            driver.provider_instance_id not in self._cache
+            and command and driver.id in _PROBES and not force
+        ):
+            metadata = await asyncio.to_thread(persistence.load, identity)
+        return identity, metadata
+
+    def _drivers(self, overrides, agent, provider_instance_id=None, registry=None):
+        if provider_instance_id:
+            agent = agent or provider_instance_id.partition(":")[0]
+        registry = registry or Registry()
+        return [
+            registry.bind(get_dialect(key, overrides), provider_instance_id)
+            for key in ([agent] if agent else list_dialects())
+        ]
+
     def _rows(
         self,
         overrides,
@@ -263,16 +300,11 @@ class AgentModelCatalog:
         registry=None,
         **scope,
     ):
-        if provider_instance_id:
-            agent = agent or provider_instance_id.partition(":")[0]
-        registry = registry or Registry()
         if project is not None:
             scope["project_id"] = project
         return [
-            self._get(
-                registry.bind(get_dialect(key, overrides), provider_instance_id), force, **scope
-            )
-            for key in ([agent] if agent else list_dialects())
+            self._get(driver, force, **scope)
+            for driver in self._drivers(overrides, agent, provider_instance_id, registry)
         ]
 
     def snapshot(self, overrides, agent=None, **scope) -> list[AgentModelCatalogEntry]:
@@ -281,7 +313,23 @@ class AgentModelCatalog:
     async def read(self, overrides, agent=None, *, wait_ms=0, force=False, **scope):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + min(wait_ms, 4000) / 1000
-        rows = self._rows(overrides, agent, force, **scope)
+        project = scope.pop("project", None)
+        provider_instance_id = scope.pop("provider_instance_id", None)
+        registry = scope.pop("registry", None)
+        if project is not None:
+            scope["project_id"] = project
+        drivers = self._drivers(overrides, agent, provider_instance_id, registry)
+        if force:
+            for d in drivers:
+                _, cached = self._cache.get(d.provider_instance_id, (0, None))
+                if d.cli_override is None and d.id in _PROBES and cached and cached.models:
+                    update = {"source": "cached", "stale": True, "status": "loading"}
+                    self._commit(cached.model_copy(update=update), notify=False)
+        preloaded = await asyncio.gather(*(self._preload(d, force) for d in drivers))
+        rows = [
+            self._get(d, force, preloaded_identity=ident, preloaded_metadata=meta, **scope)
+            for d, (ident, meta) in zip(drivers, preloaded, strict=True)
+        ]
         tasks = [task for _, task in rows if task]
         if not tasks or not (wait_ms or force):
             return [entry for entry, _ in rows]
@@ -293,7 +341,10 @@ class AgentModelCatalog:
                 await asyncio.wait_for(pending, max(0, deadline - loop.time()))
             except TimeoutError:
                 pass
-        return self.snapshot(overrides, agent, **scope)
+        return [
+            self._get(d, False, preloaded_identity=ident, preloaded_metadata=meta, **scope)[0]
+            for d, (ident, meta) in zip(drivers, preloaded, strict=True)
+        ]
 
     async def refresh(self, overrides, agent=None, **scope):
         return await self.read(overrides, agent, force=True, **scope)
@@ -306,7 +357,8 @@ class AgentModelCatalog:
             async with limit:
                 driver = get_dialect(key)
                 if epoch == self.epoch and _command(driver):
-                    _, task = self._get(driver)
+                    ident, meta = await self._preload(driver, False)
+                    _, task = self._get(driver, preloaded_identity=ident, preloaded_metadata=meta)
                     if task:
                         await asyncio.shield(task)
 

@@ -31,4 +31,4 @@ class DshAdapter(AgentDriver):
             "MEMCANVAS_DSH_READONLY_PROFILE" if mode == "read-only" else ("MEMCANVAS_DSH_PROFILE")
         )
         profile = (os.environ.get(profile_key) or "").strip() or "headless"
-        return [*base, "--profile", profile, prompt], None
+        return [*base, "--profile", profile, "--", prompt], None

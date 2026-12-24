@@ -98,7 +98,19 @@ async def _finish_process(
         if graceful:
             with suppress(TimeoutError):
                 await asyncio.wait_for(process.wait(), timeout=0.3)
-        await _terminate_group(process)
+        try:
+            await _terminate_group(process)
+        except PermissionError:
+            # On macOS killpg can fail with EPERM; fall back to direct child signals
+            # and reap the process so it is never left as a zombie.
+            with suppress(ProcessLookupError, PermissionError, OSError):
+                process.terminate()
+            try:
+                await asyncio.wait_for(process.wait(), timeout=1.0)
+            except TimeoutError:
+                with suppress(ProcessLookupError, PermissionError, OSError):
+                    process.kill()
+                await process.wait()
         if stdin_task is not None:
             await asyncio.gather(stdin_task, return_exceptions=True)
         else:

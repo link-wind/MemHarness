@@ -32,11 +32,16 @@ class HostMcpTracker:
                 self._sessions.popitem(last=False)
 
     def status(self, sid):
+        return self.scoped_status(sid)[1]
+
+    def scoped_status(self, sid: str) -> tuple[str | None, SessionMcpStatus]:
+        """Snapshot ownership and delivery together, including non-persisted sessions."""
         with self._lock:
             if sid in self._sessions:
                 self._sessions.move_to_end(sid)
-                return self._sessions[sid][1].model_copy(deep=True)
-            return SessionMcpStatus(
+                canvas_id, status = self._sessions[sid]
+                return canvas_id, status.model_copy(deep=True)
+            return None, SessionMcpStatus(
                 session_id=sid, delivered={}, shadowed=[], ignored=False, changed_since_launch={}
             )
 

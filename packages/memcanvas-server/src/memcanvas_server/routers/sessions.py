@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-import hmac
 import json
 from collections.abc import AsyncIterator
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from memcanvas.domain.errors import NotFoundError
 from memcanvas.engine.artifacts import load_workspace_repo_root
@@ -24,7 +23,8 @@ from memcanvas_server.contracts.skills import ComposerSkill
 from memcanvas_server.orchestration.inbox import unified
 from memcanvas_server.routers import look_around
 from memcanvas_server.routers.attachments import router as attachments_router
-from memcanvas_server.routers.common import _ensure_canvas_role, _is_allowed_ws_origin
+from memcanvas_server.routers.common import _ensure_canvas_role
+from memcanvas_server.routers.event_stream import register_event_stream
 from memcanvas_server.routers.queue import router as queue_router
 from memcanvas_server.routers.session_history import router as history_router
 from memcanvas_server.runtime.session_options import patch_session_options
@@ -75,7 +75,12 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
             _ensure_canvas_role(ws, "human", canvas_id, "read")
             rev = state.hub.current_rev
             result = bot_home(
-                ws, canvas_id, req, state.run_manager.inbox(), prefs=state.coding_preferences()
+                ws,
+                canvas_id,
+                req,
+                state.run_manager.inbox(),
+                prefs=state.coding_preferences(),
+                on_archive=state.run_manager.turn_queue.clear_session,
             )
             if req.action != "open":
                 rev = state.hub.publish_raw(
@@ -119,7 +124,10 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         responses={200: {"model": sessions.AgentSession}},
     )
     async def get_session(session_id: str) -> dict[str, Any]:
-        return state.workspace.runs.get_session(session_id).model_dump()
+        ws = state.workspace
+        session = ws.runs.get_session(session_id)
+        _ensure_canvas_role(ws, "human", session.canvas_id, "read")
+        return session.model_dump()
 
     @api.patch(
         "/api/agent/sessions/{session_id}",
@@ -134,7 +142,10 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
                         "SELECT 1 FROM workbench_bots WHERE home_session_id=?", (session_id,)
                     ).fetchone():
                         raise HTTPException(409, "Archive the bot from its home instead")
-            return changed(patch_session_options(state, session_id, req))
+            session = patch_session_options(state, session_id, req)
+            if req.archived:
+                state.run_manager.turn_queue.clear_session(session_id)
+            return changed(session)
 
     def changed(session):
         state.hub.publish_raw(
@@ -158,16 +169,6 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     async def project_sessions(project_id: str, include_archived: bool = False):
         return await list_sessions(state.default_canvas(project_id), include_archived)
 
-    @api.post("/api/projects/{project_id}/sessions", response_model=None,
-              responses={200: {"model": sessions.AgentSession}})
-    async def project_session(project_id: str, req: SessionCreate):
-        return await create_session(state.default_canvas(project_id), req)
-
-    @api.post("/api/projects/{project_id}/coding/runs", response_model=None,
-              responses={200: {"model": runs.RunLaunch}})
-    async def project_run(project_id: str, req: CodingRunRequest):
-        return await launch_coding_run(state.default_canvas(project_id), req)
-
     def _launch_response(run_id: str) -> dict[str, Any]:
         run = state.workspace.runs.get_run(run_id)
         return {
@@ -178,9 +179,15 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
             **{k: run.config[k] for k in ("handoff", "model_switch") if k in run.config},
         }
 
+    def checked_run(run_id, role):
+        ws = state.workspace
+        run = ws.runs.get_run(run_id)
+        _ensure_canvas_role(ws, "human", run.canvas_id, role)
+        return run
+
     @api.get("/api/agent/runs/{run_id}/events")
     async def run_events(run_id: str, after_seq: int = Query(0, ge=0)) -> StreamingResponse:
-        state.workspace.runs.get_run(run_id)
+        checked_run(run_id, "read")
         return _sse_run(run_id, after_seq, resumable=True)
 
     @api.get(
@@ -260,8 +267,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
         responses={200: {"model": runs.AgentRunDetail}},
     )
     async def get_agent_run_detail(run_id: str) -> dict[str, Any]:
-        run = state.workspace.runs.get_run(run_id)
-        _ensure_canvas_role(state.workspace, "human", run.canvas_id, "read")
+        run = checked_run(run_id, "read")
         spans = state.workspace.runs.list_spans(run_id)
         record = run.model_dump(mode="json")
         if (
@@ -283,17 +289,18 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     @api.get("/api/agent/runs/{run_id}/otlp")
     def export_agent_run_otlp(run_id: str) -> dict[str, Any]:
         """Export durable run & span tree as standard OpenTelemetry OTLP/JSON."""
+        checked_run(run_id, "read")
         return state.workspace.runs.export_otlp_json(run_id)
 
     @api.post("/api/agent/runs/{run_id}/cancel")
     async def cancel_agent_run(run_id: str) -> dict[str, Any]:
+        checked_run(run_id, "write")
         cancelled = state.run_manager.cancel_run(run_id)
         return {"run_id": run_id, "cancelled": cancelled}
 
     @api.post("/api/agent/runs/{run_id}/steer", response_model=sessions.SteerReceipt)
     async def steer_turn(run_id: str, req: CodexSteerRequest) -> dict[str, Any]:
-        run = state.workspace.runs.get_run(run_id)
-        _ensure_canvas_role(state.workspace, "human", run.canvas_id, "write")
+        checked_run(run_id, "write")
         try:
             await state.run_manager.steer(run_id, **req.model_dump())
         except ValueError as exc:
@@ -302,6 +309,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
 
     @api.post("/api/agent/runs/{run_id}/approve")
     async def approve_agent_tool(run_id: str, req: ApproveToolRequest) -> dict[str, Any]:
+        checked_run(run_id, "write")
         resolved = state.run_manager.resolve_approval(
             run_id,
             req.approval_id,
@@ -324,7 +332,8 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     @api.post("/api/agent/runs/{run_id}/answer")
     async def answer_agent_question(run_id: str, req: AnswerQuestionRequest) -> dict[str, Any]:
         with state.repo_workspace() as (_, ws_dir):
-            files = resolve_attachments(ws_dir, req.attachments)
+            run = checked_run(run_id, "write")
+            files = resolve_attachments(ws_dir, req.attachments, canvas_id=run.canvas_id)
         resolved = state.run_manager.resolve_question(
             run_id,
             req.question_id,
@@ -343,45 +352,5 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
             "skipped": req.skipped,
         }
 
-    # ------------------------------------------------------------------
-    # Real-Time WebSocket Event Stream
-    # ------------------------------------------------------------------
-
-    @api.websocket("/ws/events")
-    async def ws_events(
-        websocket: WebSocket,
-        token: str | None = None,
-        since_seq: int | None = None,
-        since_rev: int | None = None,
-    ) -> None:
-        if not _is_allowed_ws_origin(
-            websocket.headers.get("origin"), websocket.headers.get("host")
-        ):
-            await websocket.close(code=4403)
-            return
-        if state.auth_token and (token is None or not hmac.compare_digest(token, state.auth_token)):
-            await websocket.close(code=4401)
-            return
-        replay_events = (
-            state.workspace.store.list_events(since_seq=since_seq, limit=500)
-            if since_seq is not None and since_rev is None
-            else None
-        )
-        await state.hub.connect(
-            websocket,
-            replay_events=replay_events,
-            since_seq=since_seq if since_rev is None else None,
-            since_rev=since_rev,
-        )
-        try:
-            while True:
-                # Keepalive receive loop (client can send "ping").
-                msg = await websocket.receive_text()
-                if msg == "ping":
-                    await websocket.send_text('{"event_type":"pong"}')
-        except WebSocketDisconnect:
-            pass
-        finally:
-            state.hub.disconnect(websocket)
-
+    register_event_stream(api, state)
     return api

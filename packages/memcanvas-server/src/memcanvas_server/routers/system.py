@@ -21,7 +21,6 @@ from memcanvas_server.coding.adapters import list_coding_agents
 from memcanvas_server.coding.catalog import AgentModelCatalogEntry
 from memcanvas_server.coding.instances import ProviderInstanceId, Registry
 from memcanvas_server.contracts import sessions
-from memcanvas_server.demo import seed_media_app_demo, seed_scientific_demo
 from memcanvas_server.routers.common import (
     _ensure_canvas_role,
     _is_valid_bearer_header,
@@ -34,7 +33,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
 
     @api.get("/api/health")
     def health(request: Request) -> dict[str, Any]:
-        payload: dict[str, Any] = {"status": "ok", "version": "0.3.0"}
+        payload: dict[str, Any] = {"status": "ok", "version": "0.7.0"}
         if _is_valid_bearer_header(request.headers.get("Authorization"), state.auth_token):
             payload["workspace"] = state.workspace_info()
         return payload
@@ -42,7 +41,11 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
     @api.post("/api/demo/seed")
     def seed_demo(template: Literal["scientific", "media_app"] = "scientific") -> dict[str, str]:
         if template == "media_app":
+            from memcanvas_server.demo_media_app import seed_media_app_demo
+
             return seed_media_app_demo(state.workspace, state.workspace_dir)
+        from memcanvas_server.demo_scientific import seed_scientific_demo
+
         return seed_scientific_demo(state.workspace)
 
     @api.get("/api/canvases/{canvas_id}/plans")

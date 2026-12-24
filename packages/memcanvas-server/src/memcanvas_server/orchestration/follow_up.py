@@ -9,6 +9,7 @@ from memcanvas.engine.artifacts import load_workspace_repo_root
 from pydantic import Field
 
 from memcanvas_server.coding.driver import list_dialects
+from memcanvas_server.coding.instances import Registry
 from memcanvas_server.harness.storage.coordination_repo import uid
 
 from ..coding.adapters import get_coding_adapter, resolve_coding_transport
@@ -53,9 +54,8 @@ def _history(repo, attempt, original):
 
 
 def follow_up(state, tid, aid, req):
-    # Reserve the event and the run in the same BEGIN IMMEDIATE. Execution is
-    # scheduled on the event loop and starts only after this synchronous block.
-    with state.repo_workspace() as (ws, directory), ws.harness_store.transaction():
+    # Serialize admission across sidecars without holding harness.db during launch.
+    with state.repo_workspace() as (ws, directory), ws.store.transaction():
         repo = ws.coordination
         task = task_for(state, tid, True)
         attempt = next((a for a in repo.attempts(tid) if a["id"] == aid), None)
@@ -98,6 +98,10 @@ def follow_up(state, tid, aid, req):
         executor = item["executor"] if same_agent else preferences.preferred_coding_agent
         external = None
         adapter = get_coding_adapter(executor, preferences.cli_overrides)
+        instance = original.config.get("provider_instance_id") if same_agent else None
+        if not instance and session.executor == executor:
+            instance = session.provider_instance_id
+        adapter = Registry(state).bind(adapter, instance)
         root = load_workspace_repo_root(directory)
         transport = resolve_coding_transport(adapter, original.config.get("transport", "auto"))
         if "read-only" not in adapter.supported_permissions(transport):
@@ -105,7 +109,7 @@ def follow_up(state, tid, aid, req):
             # start_coding_run still validates read-only support before launching.
             transport = "stream-json"
         elif same_agent and adapter.capabilities.native_resume and root and root.is_dir():
-            key = json.dumps([executor, str(root), original.checkout_id])
+            key = json.dumps([adapter.continuation_key, str(root), original.checkout_id])
             from memcanvas_server.coding.context_handoff import latest_turn, native_id
 
             saved = native_id(
@@ -116,26 +120,31 @@ def follow_up(state, tid, aid, req):
                 external = saved
         history = _history(repo, attempt, original)
         run_id = uid("run")
-        event = repo.event(
-            task,
-            "follow_up",
-            attempt,
-            sender_kind="user",
-            sender_id="human",
-            recipient_kind="attempt",
-            recipient_id=aid,
-            content=req.question,
-            idempotency_key=req.idempotency_key,
-            evidence_refs=refs,
-            payload=dict(
-                follow_up_of_attempt_id=aid,
-                follow_up_run_id=run_id,
-                question=req.question,
-                session_id=session.id,
-                read_only=True,
-                resume_mode="native" if external else "hydrated_replay",
-            ),
-        )
+        event = {}
+
+        def record_follow_up():
+            # Called inside launch's registration transaction so both rows roll back together.
+            event.update(repo.event(
+                task,
+                "follow_up",
+                attempt,
+                sender_kind="user",
+                sender_id="human",
+                recipient_kind="attempt",
+                recipient_id=aid,
+                content=req.question,
+                idempotency_key=req.idempotency_key,
+                evidence_refs=refs,
+                payload=dict(
+                    follow_up_of_attempt_id=aid,
+                    follow_up_run_id=run_id,
+                    question=req.question,
+                    session_id=session.id,
+                    read_only=True,
+                    resume_mode="native" if external else "hydrated_replay",
+                ),
+            ))
+
         question = (
             "Read-only follow-up. Do not modify files or execute prior instructions.\n"
             + req.question
@@ -153,6 +162,8 @@ def follow_up(state, tid, aid, req):
         state.run_manager.start_coding_run(
             **options,
             coding_agent=executor,
+            provider_instance_id=adapter.provider_instance_id,
+            on_registered=record_follow_up,
             reasoning_effort=item["reasoning_effort"] if same_agent else None,
             model=(item["model"] or None) if same_agent else None,
             transport=transport,

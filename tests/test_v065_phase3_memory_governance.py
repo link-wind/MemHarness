@@ -10,7 +10,6 @@ from memcanvas_server.coding.memory_salvage import is_owner_decision, scan_salva
 from memcanvas_server.coding.ride_along import claim_ride_along, enqueue_ride_along
 from memcanvas_server.harness.storage.run_repo import AgentRunRecord
 from memcanvas_server.harness.workspace import HarnessWorkspace
-from memcanvas_server.runtime import launch as runtime_launch
 from test_codex_app_server import desk as desk
 from test_codex_app_server import launch, wait
 from test_v064_auto_memory import memory as memory
@@ -311,15 +310,17 @@ def test_real_resume_slash_and_bubble(memory, desk, monkeypatch):
     ws, cid, base, _ = memory
     client = desk[0]
     sid = home(desk)["bots"][0]["home_session_id"]
-    packets = []
-    build = runtime_launch.build_coding_task_packet
+    from memharness_memory import MemCanvasProvider
 
-    def observe(*args, **kw):
-        packet = build(*args, **kw)
+    packets = []
+    build = MemCanvasProvider.compile_task_packet
+
+    def observe(self, *args, **kw):
+        packet = build(self, *args, **kw)
         packets.append(packet.prompt)
         return packet
 
-    monkeypatch.setattr(runtime_launch, "build_coding_task_packet", observe)
+    monkeypatch.setattr(MemCanvasProvider, "compile_task_packet", observe)
 
     def turn(prompt):
         run = wait(client, launch(desk, "basic", session_id=sid, prompt=prompt))

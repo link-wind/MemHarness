@@ -16,6 +16,7 @@ from memcanvas_server.contracts.host_mcp import (
     SessionMcpStatus,
 )
 from memcanvas_server.file_lock import lock_exclusive
+from memcanvas_server.routers.common import _ensure_canvas_role
 
 
 class PrivateRoute(APIRoute):
@@ -134,6 +135,11 @@ def router(state):
 
     @api.get("/agent/sessions/{session_id}/mcp-status")
     def status(session_id: str) -> SessionMcpStatus:
-        return tracker.status(session_id)
+        ws = state.workspace
+        canvas_id, snapshot = tracker.scoped_status(session_id)
+        if canvas_id is None:
+            canvas_id = ws.runs.get_session(session_id).canvas_id
+        _ensure_canvas_role(ws, "human", canvas_id, "read")
+        return snapshot
 
     return api

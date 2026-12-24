@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import uuid4
 
-from memcanvas.domain.errors import NotFoundError, RunConflictError
+from memcanvas.domain.errors import InvalidReferenceError, NotFoundError, RunConflictError
 from memcanvas.storage.project_repo import project_scope
 from pydantic import BaseModel, Field, field_validator
 
@@ -82,6 +82,10 @@ class TurnQueue:
         self._queues.clear()
         self._sending.clear()
         self._deferred.clear()
+
+    def clear_session(self, sid: str) -> None:
+        self._queues.pop(sid, None)
+        self._deferred.pop(sid, None)
 
     def items(self, sid):
         return list(self._queues.get(sid, ()))
@@ -215,15 +219,27 @@ class TurnQueue:
         self._publish(item)
         return QueueDelivery(run_id=run_id, session_id=sid, steered=False)
 
-    async def send_now(self, sid, key, steer):
+    async def send_now(self, sid, key, steer, *, lock=None):
         item = self._find(sid, key)
         active = self.manager.active_for_session(sid)
         if not active:
-            return self._launch(item)
+            if lock is not None:
+                async with lock:
+                    item = self._find(sid, key)
+                    active = self.manager.active_for_session(sid)
+                    if not active:
+                        return self._launch(item)
+            else:
+                return self._launch(item)
         if item.reset_context:
             raise RunConflictError("Context reset requires a new turn.")
         if not steer:
             raise RunConflictError("Session busy. Keep this turn queued or request steer.")
+        if item.attachments:
+            raise InvalidReferenceError(
+                "Queued attachments cannot be steered into an active turn. "
+                "Wait for the turn to finish or remove the attachments."
+            )
         turn = active.turn
         self._sending[sid] = key
         delivered = False

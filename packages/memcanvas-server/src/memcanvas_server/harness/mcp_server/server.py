@@ -38,7 +38,7 @@ class HarnessMCPServer:
             raise InvalidReferenceError(f"Unknown tool: {name}")
         ws = self.workspace
         pid = arguments.get("project_id", current_project.get())
-        with ws.scope.as_local_owner(self.actor_id), ws.harness_store.transaction() as db:
+        with ws.scope.as_local_owner(self.actor_id), ws.store.transaction() as db:
             if pid is not None:
                 if not isinstance(pid, str) or not pid:
                     raise InvalidReferenceError("Invalid project_id")
@@ -72,7 +72,7 @@ class HarnessMCPServer:
             result = {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "memharness-mcp", "version": "0.3.0"},
+                "serverInfo": {"name": "memharness-mcp", "version": "0.7.0"},
             }
         elif method == "ping":
             result = {}

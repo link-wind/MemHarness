@@ -56,6 +56,8 @@ def default_path(*, home=None, env=None):
     )
     if override:
         return Path(override)
+    if directory := source.get("MEMHARNESS_HOME"):
+        return Path(directory).expanduser() / "mcp_servers.json"
     base = Path(home or Path.home())
     primary = base / ".memharness/mcp_servers.json"
     legacy = base / ".memcanvas/mcp_servers.json"

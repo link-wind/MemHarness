@@ -35,7 +35,7 @@ def router(state):
         manager = state.run_manager
         if signing_in(instance_id) or any(
             not run.done and run.provider_instance_id == instance_id
-            for run in manager._active.values()
+            for run in manager.active_runs()
         ):
             raise HTTPException(409, "This account is still in use")
         Registry(state).change(instance_id, None)

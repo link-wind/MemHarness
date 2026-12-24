@@ -195,3 +195,129 @@ def test_headless_cli_and_cross_repo_shared_memory_interop(tmp_path: Path, capsy
         [sys.executable, str(guards_script)], capture_output=True, text=True, check=False
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_server_routes_lifecycle_through_memcanvas_provider(tmp_path: Path, monkeypatch) -> None:
+    from unittest.mock import MagicMock
+
+    from memcanvas_server.app import create_app
+    from memcanvas_server.coding import memory_ops, memory_salvage
+    from memcanvas_server.harness.mcp_server.server import HarnessMCPServer
+    from memcanvas_server.orchestration import ambient
+
+    ws_dir = tmp_path / "srv_ws"
+    state = ServerState(ws_dir, workspaces_root=tmp_path, allow_any_workspace=True)
+    try:
+        provider = state.memory_provider()
+        assert isinstance(provider, MemCanvasProvider)
+        assert isinstance(provider, MemoryProvider)
+        cid = state.workspace.canvas.create_canvas("human", "Provider Wired").id
+
+        calls: list[str] = []
+        orig_recall = MemCanvasProvider.recall_ambient
+        orig_preview = MemCanvasProvider.preview_tidy
+        orig_scan = MemCanvasProvider.scan_salvage
+        orig_drift = MemCanvasProvider.analyze_drift
+        orig_trace = MemCanvasProvider.trace_impact
+
+        def spy(name, fn):
+            def wrapper(self, *args, **kwargs):
+                calls.append(name)
+                return fn(self, *args, **kwargs)
+            return wrapper
+
+        monkeypatch.setattr(MemCanvasProvider, "recall_ambient", spy("recall_ambient", orig_recall))
+        monkeypatch.setattr(MemCanvasProvider, "preview_tidy", spy("preview_tidy", orig_preview))
+        monkeypatch.setattr(MemCanvasProvider, "scan_salvage", spy("scan_salvage", orig_scan))
+        monkeypatch.setattr(MemCanvasProvider, "analyze_drift", spy("analyze_drift", orig_drift))
+        monkeypatch.setattr(MemCanvasProvider, "trace_impact", spy("trace_impact", orig_trace))
+
+        ambient.project_memory(state.workspace, ws_dir, cid, "rules")
+        memory_ops.propose_deterministic_tidy_ops(state.workspace, ws_dir, cid)
+        memory_salvage.scan_salvage_candidates(state.workspace, cid, ws_dir=ws_dir)
+        state.memory_provider().analyze_drift(canvas_id=cid, actor_id="human")
+        state.memory_provider().trace_impact(canvas_id=cid)
+        assert set(calls) == {
+            "recall_ambient",
+            "preview_tidy",
+            "scan_salvage",
+            "analyze_drift",
+            "trace_impact",
+        }
+    finally:
+        state.close()
+
+    # Verify version alignment for memcanvas-server and memharness-mcp
+    app = create_app(tmp_path / "ver_ws", workspaces_root=tmp_path)
+    try:
+        assert app.version == "0.7.0"
+    finally:
+        app.state.memcanvas.close()
+
+    mcp_srv = HarnessMCPServer(MagicMock())
+    init_resp = mcp_srv.handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    assert init_resp["result"]["serverInfo"]["name"] == "memharness-mcp"
+    assert init_resp["result"]["serverInfo"]["version"] == "0.7.0"
+
+
+def test_headless_cli_non_git_folder_uses_folder_command(tmp_path: Path, monkeypatch, capsys) -> None:
+    ws_dir = tmp_path / "ws"
+    plain_dir = tmp_path / "plain_folder"
+    plain_dir.mkdir()
+    with HarnessWorkspace(ws_dir / "memcanvas.db", local_owner_id="human") as ws:
+        ws.canvas.create_canvas("human", "Plain Folder")
+
+    # Dry-run flags non_git accurately
+    try:
+        memharness_cli_main(
+            [
+                "run",
+                "--driver",
+                "codex",
+                "--workspace",
+                str(ws_dir),
+                "--cwd",
+                str(plain_dir),
+                "--prompt",
+                "Inspect folder",
+                "--dry-run",
+            ]
+        )
+    except SystemExit as exc:
+        assert exc.code == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["non_git"] is True
+
+    # Non-dry-run routes argv through adapter.folder_command (adds --skip-git-repo-check for codex)
+    captured: dict[str, list[str]] = {}
+    monkeypatch.setenv("MEMCANVAS_CODEX_BIN", sys.executable)
+
+    class _FakeProc:
+        returncode = 0
+
+    real_run = subprocess.run
+
+    def _fake_run(argv, **kwargs):
+        if argv and Path(argv[0]).name == "git":
+            return real_run(argv, **kwargs)
+        captured["argv"] = argv
+        return _FakeProc()
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    try:
+        memharness_cli_main(
+            [
+                "run",
+                "--driver",
+                "codex",
+                "--workspace",
+                str(ws_dir),
+                "--cwd",
+                str(plain_dir),
+                "--prompt",
+                "Inspect folder",
+            ]
+        )
+    except SystemExit as exc:
+        assert exc.code == 0
+    assert "--skip-git-repo-check" in captured["argv"]

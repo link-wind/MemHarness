@@ -4,6 +4,7 @@ import asyncio
 import secrets
 import threading
 from collections import deque
+from contextlib import suppress
 from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -130,7 +131,10 @@ class WebSocketEventHub:
             event = _envelope(data, self._clock.next())
             self._history.append(event)
             if self._clients and self._loop and not self._loop.is_closed():
-                self._loop.call_soon_threadsafe(self._deliver, tuple(self._clients.values()), event)
+                with suppress(RuntimeError):
+                    self._loop.call_soon_threadsafe(
+                        self._deliver, tuple(self._clients.values()), event
+                    )
             return event
 
     @staticmethod
@@ -164,12 +168,19 @@ class WebSocketEventHub:
         with self._lock:
             self.bind_loop(asyncio.get_running_loop())
             if since_rev is not None:
-                for event in self.replay(since_rev):
-                    queue.put_nowait(event)
+                replayed = self.replay(since_rev)
+                if len(replayed) > queue.maxsize:
+                    queue.put_nowait(_envelope({"event_type": "sync.reset"}, self.current_rev))
+                else:
+                    for event in replayed:
+                        queue.put_nowait(event)
             elif replay_events:
                 # Legacy clients order these durable records by SQLite seq.
-                for raw in durable:
-                    queue.put_nowait(_envelope(raw, self.current_rev))
+                if len(durable) > queue.maxsize:
+                    queue.put_nowait(_envelope({"event_type": "sync.reset"}, self.current_rev))
+                else:
+                    for raw in durable:
+                        queue.put_nowait(_envelope(raw, self.current_rev))
             self._clients[ws] = queue
             self._writers[ws] = asyncio.create_task(self._write(ws, queue, since_seq))
 

@@ -18,7 +18,8 @@ from pydantic import BaseModel, Field
 AttachmentKind = Literal["image", "text", "file"]
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
-MAX_FILE_BYTES = 25 * 1024 * 1024
+MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+MAX_FILE_BYTES = MAX_ATTACHMENT_BYTES
 INLINE_TEXT_LIMIT = 16 * 1024
 PREVIEW_TEXT_LIMIT = 2000
 
@@ -136,7 +137,7 @@ def store_attachment(
     ext = _safe_ext(filename or "", media_type)
     name = _sanitize_name(filename, ext)
     attachment_id = f"att_{uuid.uuid4().hex[:16]}"
-    stored_name = f"{attachment_id}{ext}"
+    stored_name = f"{attachment_id}.blob{ext}"
     directory = _attachments_dir(ws_dir)
     blob_path = (directory / stored_name).resolve()
     if not blob_path.is_relative_to(directory):
@@ -153,6 +154,7 @@ def store_attachment(
     created_at = datetime.now(UTC).isoformat()
     meta = {
         "id": attachment_id,
+        "canvas_id": canvas_id,
         "name": name,
         "media_type": media_type,
         "size_bytes": len(data),
@@ -179,13 +181,22 @@ def store_attachment(
     )
 
 
-def load_attachment(ws_dir: Path, attachment_id: str) -> ResolvedAttachment:
+def _metadata(path: Path, canvas_id: str | None) -> dict[str, Any]:
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    if canvas_id is not None and meta.get("canvas_id", canvas_id) != canvas_id:
+        raise NotFoundError(f"Composer attachment '{path.stem}' not found.")
+    return meta
+
+
+def load_attachment(
+    ws_dir: Path, attachment_id: str, *, canvas_id: str | None = None
+) -> ResolvedAttachment:
     aid = _validate_id(attachment_id)
     directory = _attachments_dir(ws_dir)
     meta_path = (directory / f"{aid}.json").resolve()
     if not meta_path.is_relative_to(directory) or not meta_path.is_file():
         raise NotFoundError(f"Composer attachment '{aid}' not found.")
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta = _metadata(meta_path, canvas_id)
     blob_path = (directory / str(meta["stored_name"])).resolve()
     if not blob_path.is_relative_to(directory) or not blob_path.is_file():
         raise NotFoundError(f"Composer attachment file for '{aid}' is missing.")
@@ -201,24 +212,22 @@ def load_attachment(ws_dir: Path, attachment_id: str) -> ResolvedAttachment:
     )
 
 
-def delete_attachment(ws_dir: Path, attachment_id: str) -> bool:
+def delete_attachment(ws_dir: Path, attachment_id: str, *, canvas_id: str) -> bool:
     aid = _validate_id(attachment_id)
     directory = _attachments_dir(ws_dir)
     meta_path = (directory / f"{aid}.json").resolve()
     if not meta_path.is_relative_to(directory) or not meta_path.is_file():
         return False
-    try:
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        blob_path = (directory / str(meta.get("stored_name", ""))).resolve()
-        if blob_path.is_relative_to(directory) and blob_path.is_file():
-            blob_path.unlink(missing_ok=True)
-    finally:
-        meta_path.unlink(missing_ok=True)
+    meta = _metadata(meta_path, canvas_id)
+    blob_path = (directory / str(meta["stored_name"])).resolve()
+    if blob_path.is_relative_to(directory) and blob_path.is_file():
+        blob_path.unlink(missing_ok=True)
+    meta_path.unlink(missing_ok=True)
     return True
 
 
 def resolve_attachments(
-    ws_dir: Path, refs: list[ComposerAttachmentRef | dict[str, Any]] | None
+    ws_dir: Path, refs: list[ComposerAttachmentRef | dict[str, Any]] | None, *, canvas_id: str
 ) -> list[ResolvedAttachment]:
     if not refs:
         return []
@@ -229,7 +238,7 @@ def resolve_attachments(
         if aid in seen:
             continue
         seen.add(aid)
-        resolved.append(load_attachment(ws_dir, aid))
+        resolved.append(load_attachment(ws_dir, aid, canvas_id=canvas_id))
     return resolved
 
 
@@ -301,7 +310,7 @@ def restored_attachments(directory: Path, run) -> list[dict[str, Any]]:
     result = []
     for ref in run.config.get("attachments") or []:
         try:
-            item = load_attachment(directory, ref["id"])
+            item = load_attachment(directory, ref["id"], canvas_id=run.canvas_id)
             if item.path.stat().st_size != item.size_bytes:
                 continue
             metadata = _attachments_dir(directory) / f"{item.id}.json"

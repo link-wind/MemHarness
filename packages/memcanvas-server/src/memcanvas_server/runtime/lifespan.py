@@ -27,30 +27,33 @@ def workspace_lifespan(
             await asyncio.sleep(event_poll_interval)
             try:
                 async with workspace_change_lock:
-                    coordinator.poll()
+                    await asyncio.to_thread(coordinator.poll)
             except Exception:
                 _LOGGER.exception("Plan reconciliation failed")
-            # Preserve events written before the first client connects.
-            if state.hub.has_clients:
-                try:
-                    await asyncio.to_thread(state.poll_external_events)
-                except sqlite3.Error:
-                    _LOGGER.exception("Failed to poll workspace events")
+            # Always poll and bridge external memory.db events even without WS clients.
+            try:
+                await asyncio.to_thread(state.poll_external_events, publish_ws=state.hub.has_clients)
+            except sqlite3.Error:
+                _LOGGER.exception("Failed to poll workspace events")
+
+    def _load_prewarm_inputs():
+        prefs = state.coding_preferences()
+        # The schema default alone does not indicate user intent.
+        agents = (
+            [prefs.preferred_coding_agent]
+            if "preferred_coding_agent" in prefs.model_fields_set
+            else []
+        )
+        recent = state.workspace.harness_store._conn.execute(
+            "SELECT executor FROM agent_sessions WHERE archived=0 AND turn_count>0 "
+            "ORDER BY updated_at DESC LIMIT 12"
+        ).fetchall()
+        agents.extend(row[0] for row in recent)
+        return prefs, agents
 
     async def prewarm():
         try:
-            prefs = state.coding_preferences()
-            # The schema default alone does not indicate user intent.
-            agents = (
-                [prefs.preferred_coding_agent]
-                if "preferred_coding_agent" in prefs.model_fields_set
-                else []
-            )
-            recent = state.workspace.harness_store._conn.execute(
-                "SELECT executor FROM agent_sessions WHERE archived=0 AND turn_count>0 "
-                "ORDER BY updated_at DESC LIMIT 12"
-            ).fetchall()
-            agents.extend(row[0] for row in recent)
+            prefs, agents = await asyncio.to_thread(_load_prewarm_inputs)
             await state.run_manager.catalog.prewarm(prefs.cli_overrides, agents)
         except Exception:
             _LOGGER.warning("Skipping optional catalog prewarm")

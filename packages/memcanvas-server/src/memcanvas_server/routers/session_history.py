@@ -23,7 +23,7 @@ def router(state, lock):
     def apply(sid, req, preview):
         ws = state.workspace
         # Keep the repository lock and recovery context until SQLite has committed.
-        with ExitStack() as disk, ws.harness_store.transaction() as conn:
+        with ExitStack() as disk, ws.dual_transaction() as (_, conn):
             source = ws.runs.get_session(sid)
             _ensure_canvas_role(ws, "human", source.canvas_id, "write")
             bot = owning_bot(conn, sid)

@@ -145,7 +145,7 @@ def register_reviews(api, state, lock, snapshot, notify):
             async with lock:
                 if ws is not state.workspace:
                     conflict("Workspace changed")
-                with ws.harness_store.transaction():
+                with state.repo_workspace(), ws.dual_transaction():
                     snap, _ = prepare(task_id, req)
                     event = repo.event(
                         snap["task"],

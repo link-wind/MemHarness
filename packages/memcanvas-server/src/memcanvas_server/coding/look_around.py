@@ -9,7 +9,7 @@ from memcanvas.domain.models import utc_now
 from memcanvas.engine.artifacts import load_workspace_repo_root
 from memcanvas.engine.composition import extract_terms
 from memcanvas.engine.repo_git import _is_git_repo
-from memcanvas.engine.repo_sync import analyze_canvas_drift
+from memharness_memory import MemCanvasProvider
 
 from .auto_memory import normalized, unsafe
 from .memory_salvage import scan_salvage_candidates
@@ -48,7 +48,7 @@ def _drift(ws, directory, cid):
     root = load_workspace_repo_root(directory)
     if not root or not _is_git_repo(root):
         return
-    report = analyze_canvas_drift(ws, directory, "human", cid)
+    report = MemCanvasProvider(ws, directory).analyze_drift(canvas_id=cid, actor_id="human")
     active = {
         r[0]
         for r in ws.store._conn.execute(

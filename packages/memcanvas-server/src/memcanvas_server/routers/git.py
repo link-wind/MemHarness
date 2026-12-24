@@ -21,6 +21,7 @@ from memcanvas.engine.repo_sync import (
     inspect_git_status,
     inspect_repo_files,
 )
+from memcanvas.storage.project_repo import current_project, project
 
 from memcanvas_server.coding.checkout import lock_repository
 from memcanvas_server.coding.integration import (
@@ -154,12 +155,10 @@ def router(
     async def merge_worktree(
         checkout_id: str, req: MergeWorktreeRequest | None = None
     ) -> dict[str, Any]:
-        async with workspace_change_lock:
+        def _merge() -> dict[str, Any]:
             with state.repo_workspace() as (ws, directory):
                 result = merge_checkout_safe(
-                    ws,
-                    directory,
-                    checkout_id,
+                    ws, directory, checkout_id,
                     expected_source_sha=req.expected_source_sha if req else None,
                     expected_target_sha=req.expected_target_sha if req else None,
                 )
@@ -168,6 +167,9 @@ def router(
             )
             coordinator.poll()
             return result
+
+        async with workspace_change_lock:
+            return await asyncio.to_thread(_merge)
 
     @api.post("/api/checkouts/{checkout_id}/reuse")
     def reuse_worktree(checkout_id: str, req: ReuseCheckoutRequest) -> dict[str, Any]:
@@ -187,24 +189,16 @@ def router(
 
     @api.post("/api/checkouts/{checkout_id}/feedback")
     async def checkout_line_feedback(checkout_id: str, req: LineFeedbackRequest) -> dict[str, Any]:
-        async with workspace_change_lock:
+        def _feedback() -> dict[str, Any]:
             result = send_line_feedback(state, checkout_id, req)
+            cid = state.workspace.coordination.get("coordination_tasks", req.task_id)["canvas_id"]
             state.hub.publish_raw(
-                {
-                    "event_type": "task.updated",
-                    "canvas_id": state.workspace.coordination.get(
-                        "coordination_tasks", req.task_id
-                    )["canvas_id"],
-                    "payload": {"task_id": req.task_id},
-                }
+                {"event_type": "task.updated", "canvas_id": cid, "payload": {"task_id": req.task_id}}
             )
             return result
 
-    @api.get("/api/checkouts/{checkout_id}/operations")
-    def checkout_operations(checkout_id: str) -> list[dict[str, Any]]:
-        with state.repo_workspace() as (ws, directory):
-            checkout_for(ws, directory, checkout_id)
-            return ws.runs.list_git_operations(checkout_id)
+        async with workspace_change_lock:
+            return await asyncio.to_thread(_feedback)
 
     @api.post("/api/git-operations/{op_id}/reconcile")
     def reconcile_operation(op_id: str) -> dict[str, Any]:
@@ -319,17 +313,29 @@ def router(
             )
             return result
 
+    def require_git_read(ws, canvas_id, owner=None):
+        if owner is not None and canvas_id is not None and owner != canvas_id:
+            raise HTTPException(404, "Resource unavailable on this canvas")
+        cid = owner if owner is not None else canvas_id
+        if cid is None:
+            # The desktop also inspects a new repository before its first canvas exists.
+            cid = project(ws.store._conn, current_project.get())["default_canvas_id"]
+        if cid is not None:
+            _ensure_canvas_role(ws, "human", cid, "read")
+
     @api.get("/api/repo/git/status", response_model=None, responses={200: {"model": git.GitStatus}})
-    def git_status(checkout_id: str | None = None) -> dict[str, Any]:
+    def git_status(checkout_id: str | None = None, canvas_id: str | None = None) -> dict[str, Any]:
         with state.repo_workspace() as (ws, directory):
             if checkout_id is not None:
                 record = checkout_for(ws, directory, checkout_id)
+                require_git_read(ws, canvas_id, record.canvas_id)
                 return inspect_git_status(
                     directory,
                     checkout_root=Path(record.worktree_path),
                     base_sha=record.base_sha,
                     checkout_id=record.id,
                 )
+            require_git_read(ws, canvas_id)
             return inspect_git_status(directory)
 
     @api.get("/api/repo/git/diff", response_model=None, responses={200: {"model": git.GitDiff}})
@@ -339,16 +345,20 @@ def router(
         staged: bool = False,
         checkout_id: str | None = None,
         compare: str | None = None,
+        canvas_id: str | None = None,
     ) -> dict[str, Any]:
         with state.repo_workspace() as (ws, directory):
             if run_id:
                 from memcanvas_server.coding.turn_diff import turn_diff
 
+                require_git_read(ws, canvas_id, ws.runs.get_run(run_id).canvas_id)
                 return turn_diff(ws, directory, run_id, path, checkout_id, state.run_manager)
             if checkout_id is not None:
                 record = checkout_for(ws, directory, checkout_id)
+                require_git_read(ws, canvas_id, record.canvas_id)
                 eff_compare = compare or ("staged" if staged else "working")
                 return checkout_diff(record, path, compare=eff_compare)
+            require_git_read(ws, canvas_id)
             return inspect_git_diff(directory, path, staged, compare=compare)
 
     return api

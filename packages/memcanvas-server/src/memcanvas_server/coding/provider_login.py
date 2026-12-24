@@ -13,6 +13,7 @@ from memcanvas.domain.errors import InvalidReferenceError
 from .account_utils import _PROBE_ERRORS
 from .catalog.identity import probe_env
 from .catalog.probes.process import isolated
+from .process_group import _PROCESS_GROUPS
 from .runner import _terminate_group
 
 _LOGIN = {"codex": ["login"], "agy": ["login"], "claude": ["auth", "login"], "gemini": []}
@@ -112,6 +113,7 @@ async def _capture(driver, ready):
             stderr=asyncio.subprocess.STDOUT,
             start_new_session=os.name == "posix",
         )
+        _PROCESS_GROUPS.add(process.pid)
         try:
             async with asyncio.timeout(12):
                 output = ""
@@ -141,7 +143,10 @@ async def _capture(driver, ready):
                     pass
                 await process.wait()
         finally:
-            await _terminate_group(process)
+            try:
+                await _terminate_group(process)
+            finally:
+                _PROCESS_GROUPS.discard(process.pid)
 
 
 def signing_in(key):

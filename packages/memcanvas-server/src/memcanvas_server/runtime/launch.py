@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
@@ -31,12 +31,12 @@ from memcanvas_server.coding.bot_templates import session_persona
 from memcanvas_server.coding.checkout import _is_git_root
 from memcanvas_server.coding.driver import default_permission, list_dialects
 from memcanvas_server.coding.instances import Registry
-from memcanvas_server.coding.packet import build_coding_task_packet
 from memcanvas_server.coding.ride_along import claim_ride_along
 from memcanvas_server.harness.storage.run_repo import AgentRunRecord
 from memcanvas_server.orchestration.ambient import turn_memory
 
 from .execution import execute_run
+from .launch_schedule import schedule_run_task
 from .session_runtime import ActiveRun
 
 if TYPE_CHECKING:
@@ -70,6 +70,7 @@ def launch(
     artifact_seed: dict[str, Any] | None = None,
     coordination_task_id: str | None = None,
     reserved_run_id: str | None = None,
+    on_registered: Callable[[], None] | None = None,
     follow_up_of_attempt_id: str | None = None,
     resume_session_id: str | None = None,
     replay_prompt: str | None = None,
@@ -146,13 +147,14 @@ def launch(
                 raise InvalidReferenceError("Code Mode requires a bound Git repository.")
             if root is None:
                 # Never give a CLI the sidecar working directory or the workspace database.
-                if ws_dir not in runtime._scratch:
-                    runtime._scratch[ws_dir] = TemporaryDirectory(prefix="memcanvas-chat-")
-                root = Path(runtime._scratch[ws_dir].name).resolve()
+                with runtime._active_lock:
+                    if ws_dir not in runtime._scratch:
+                        runtime._scratch[ws_dir] = TemporaryDirectory(prefix="memcanvas-chat-")
+                    root = Path(runtime._scratch[ws_dir].name).resolve()
             elif not root.is_dir():
                 raise InvalidReferenceError("The bound folder is unavailable.")
         latest = None if reset_context else context.latest_turn(ws, session)
-        resolved_attachments = context.carry_attachments(ws_dir, attachments, latest)
+        resolved_attachments = context.carry_attachments(ws_dir, attachments, latest, canvas_id)
         attachments_section = format_attachments_section(resolved_attachments)
         hits, rules = turn_memory(
             ws, ws_dir, canvas_id, prompt, session, focused_node_id, artifact_seed
@@ -185,11 +187,9 @@ def launch(
         bot_persona = session_persona(ws, canvas_id, session_id, root)
 
         def build_packet(outbound):
-            return build_coding_task_packet(
-                ws,
-                ws_dir,
-                actor_id,
-                canvas_id,
+            return state.memory_provider(ws, ws_dir).compile_task_packet(
+                canvas_id=canvas_id,
+                actor_id=actor_id,
                 prompt=outbound,
                 bot_persona=bot_persona,
                 ambient_rules=rules,
@@ -284,6 +284,8 @@ def launch(
                     created_at=datetime.now(UTC).isoformat(),
                 )
             )
+            if on_registered and registered.id == run_id:
+                on_registered()
         if registered.id != run_id:
             return registered.id
         if (
@@ -304,7 +306,8 @@ def launch(
             coordination_task_id=coordination_task_id,
             coordinated=bool((artifact_seed or {}).get("coordination_attempt_id")),
         )
-        runtime._active[run_id] = active
+        with runtime._active_lock:
+            runtime._active[run_id] = active
 
     task = execute_run(
         runtime,
@@ -328,5 +331,5 @@ def launch(
         replay_prompt=replay_prompt,
         create_worktree=create_worktree,
     )
-    active.task = asyncio.create_task(task, name=f"memcanvas-coding-{run_id}")
+    schedule_run_task(runtime, state, ws, active, run_id, task)
     return run_id

@@ -44,7 +44,9 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("--root", default=None, help="Repository root containing scripts/ratchets.")
     parser.add_argument(
-        "--prune", action="store_true", help="Fail if grandfathered budgets can shrink."
+        "--prune",
+        action="store_true",
+        help="Shrink grandfathered ratchet baselines down to current usage.",
     )
     parser.add_argument(
         "--require-dist", action="store_true", help="Require desktop dist/ bundle audit."

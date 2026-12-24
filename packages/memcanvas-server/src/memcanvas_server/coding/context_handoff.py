@@ -56,8 +56,8 @@ def native_id(saved, latest, key, requested=None):
     return None
 
 
-def carry_attachments(directory, attachments, latest):
-    by_id = {a.id: a for a in resolve_attachments(directory, attachments)}
+def carry_attachments(directory, attachments, latest, canvas_id):
+    by_id = {a.id: a for a in resolve_attachments(directory, attachments, canvas_id=canvas_id)}
     if latest:
         run = latest[1]
         if run.status in {"cancelled", "failed", "interrupted"} and not run.final_answer.strip():
@@ -65,7 +65,7 @@ def carry_attachments(directory, attachments, latest):
                 if not isinstance(ref, dict) or ref.get("id") in by_id:
                     continue
                 try:
-                    (item,) = resolve_attachments(directory, [ref])
+                    (item,) = resolve_attachments(directory, [ref], canvas_id=canvas_id)
                 except (InvalidReferenceError, NotFoundError, OSError, KeyError, ValueError):
                     continue
                 by_id[item.id] = item

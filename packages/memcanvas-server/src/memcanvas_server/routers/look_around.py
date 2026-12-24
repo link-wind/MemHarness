@@ -77,7 +77,7 @@ def router(state, *, project=False):
             with state.repo_workspace() as (current, path):
                 if current is not ws or path != directory:
                     raise HTTPException(409, "Workspace changed")
-                with ws.harness_store.transaction() as db:
+                with ws.dual_transaction() as (_, db):
                     engine.get_bot(ws, cid, bot_id, "write")
                     result, changed = engine.reconcile(db, cid, bot_id, local, extra)
                 if changed:
@@ -92,7 +92,7 @@ def router(state, *, project=False):
         bot_id: str, suggestion_id: str, req: SuggestionAction, cid: str = target
     ) -> SuggestionActionResponse:
         with state.repo_workspace() as (ws, _):
-            with ws.harness_store.transaction() as db:
+            with ws.dual_transaction() as (_, db):
                 engine.get_bot(ws, cid, bot_id, "write")
                 result = engine.act(db, cid, bot_id, suggestion_id, req.action)
             publish(cid, bot_id)

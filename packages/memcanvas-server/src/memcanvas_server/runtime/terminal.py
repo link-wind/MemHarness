@@ -2,7 +2,8 @@
 import asyncio
 import logging
 
-from memcanvas_server.coding.auto_memory import capture_turn_memory
+from memharness_memory import MemCanvasProvider
+
 from memcanvas_server.coding.ride_along import enqueue_turn_updates
 from memcanvas_server.orchestration.artifacts import takeaways
 
@@ -26,8 +27,11 @@ async def finish_turn(runtime, ws, ws_dir, active, env, registered, event):
         try:
             summary = result["coding_summary"]
             summary["memory_updates"] = await asyncio.to_thread(
-                capture_turn_memory, ws, ws_dir, canvas_id=canvas_id,
-                actor_id=actor_id, run_id=run_id, prompt=prompt,
+                MemCanvasProvider(ws, ws_dir).capture_turn,
+                canvas_id=canvas_id,
+                actor_id=actor_id,
+                run_id=run_id,
+                prompt=prompt,
                 final_answer=result["final_answer"],
                 changed_files=summary.get("changed_files", []),
             )

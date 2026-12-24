@@ -170,12 +170,13 @@ def _coordination(ws, cid, pending):
 
 
 def bot_home(
-    ws: HarnessWorkspace, cid: str, req: HomeRequest, live=(), *, prefs: CodingPreferences
+    ws: HarnessWorkspace, cid: str, req: HomeRequest, live=(), *,
+    prefs: CodingPreferences, on_archive=None,
 ) -> dict[str, Any]:
     from memcanvas_server.orchestration.inbox import unified
     from memcanvas_server.orchestration.work_items import annotate_tasks, annotate_timeline
 
-    with ws.harness_store.transaction() as conn:
+    with ws.dual_transaction() as (_, conn):
         writable = ws.scope.has_role("human", cid, "write")
         identity = conn.execute("SELECT workspace_id FROM workbench_identity").fetchone()
         if not identity:
@@ -285,6 +286,8 @@ def bot_home(
                 raise HTTPException(409, "Active tasks / runs: " + ", ".join(busy))
             conn.execute("UPDATE workbench_bots SET archived=1 WHERE id=?", (selected,))
             ws.runs.update_session(home, archived=True)
+            if on_archive is not None:
+                on_archive(home)
             catalog = bots()
 
         # A run cursor is scoped to the project. Never return unrelated prompts or traces.

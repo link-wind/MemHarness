@@ -150,6 +150,8 @@ class WorkspaceTransfer:
 
     def restore_target(self, name: str | None, overwrite_current: bool) -> Path:
         if overwrite_current:
+            if self.workspace_dir.is_symlink():
+                raise PermissionDeniedError(message="Cannot overwrite a symlink workspace target.")
             if self.workspaces_root.is_relative_to(self.workspace_dir):
                 raise PermissionDeniedError(message="Cannot overwrite the workspaces root.")
             return self.workspace_dir
@@ -195,7 +197,10 @@ class WorkspaceTransfer:
         with self._switch_lock:
             old, old_dir = self.workspace, self.workspace_dir
             old_seq = self._last_synced_seq
+            old_bridged_seq = self._last_bridged_seq
+            old_local_seqs = set(self._local_seqs)
             previous = None
+            self.run_manager.cancel_all_runs(clear_finished=True)
             if overwrite_current:
                 old.close()
             for sidecar in (
@@ -229,14 +234,20 @@ class WorkspaceTransfer:
                         previous.rename(target)
                     self.workspace = self._open_workspace(old_dir)
                 self._last_synced_seq = old_seq
+                self._last_bridged_seq = old_bridged_seq
+                self._local_seqs = old_local_seqs
                 raise
 
             self.workspace, self.workspace_dir = opened, target
             self._hybrid_embedder = None
-            self.run_manager.cancel_all_runs(clear_finished=True)
+            self._remember_recent_workspace(target)
             if not overwrite_current:
                 old.close()
             if previous is not None:
                 shutil.rmtree(previous, ignore_errors=True)
+            from .routers.project_api import open_project
+
+            open_project(self)
+            info = self.workspace_info()
             self.hub.publish_raw({"event_type": "workspace.switched", "payload": info})
             return info

@@ -298,6 +298,7 @@ def router(state: ServerState) -> APIRouter:
     def save_view_state(canvas_id: str, req: SaveViewStateRequest) -> dict[str, Any]:
         """Persist pure UI node coordinates/pinning without incrementing semantic working_rev."""
         ws = state.workspace
+        _ensure_canvas_role(ws, req.actor_id, canvas_id, "write")
         existing_vs = {v.node_id: v for v in ws.store.list_view_states(canvas_id)}
         saved: list[dict[str, Any]] = []
         for item in req.items:

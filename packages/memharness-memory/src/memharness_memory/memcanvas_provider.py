@@ -40,6 +40,7 @@ class MemCanvasProvider:
         attachments_section: str = "",
         focused_node_id: str | None = None,
         working_budget: int = 1600,
+        workdir: Path | None = None,
         read_only: bool = False,
         read_only_folder: Path | None = None,
     ) -> CodingTaskPacket:
@@ -54,6 +55,7 @@ class MemCanvasProvider:
             attachments_section=attachments_section,
             focused_node_id=focused_node_id,
             working_budget=working_budget,
+            workdir=workdir,
             read_only=read_only,
             read_only_folder=read_only_folder,
         )
@@ -103,18 +105,28 @@ class MemCanvasProvider:
         *,
         canvas_id: str,
         actor_id: str,
+        base_ref: str | None = None,
+        head_ref: str | None = None,
         changed_files: list[str] | None = None,
+        checkout_root: Path | None = None,
     ) -> dict[str, Any]:
         return analyze_canvas_drift(
             self.workspace,
             self.workspace_dir,
             actor_id,
             canvas_id,
+            base_ref=base_ref,
+            head_ref=head_ref,
             changed_files=changed_files,
+            checkout_root=checkout_root,
         )
 
-    def trace_impact(self, *, canvas_id: str) -> list[dict[str, Any]]:
-        return self.workspace.composition.trace_impact(canvas_id)
+    def trace_impact(
+        self, *, canvas_id: str, include_source: bool = True
+    ) -> list[str]:
+        return self.workspace.composition.trace_impact(
+            canvas_id, include_source=include_source
+        )
 
     def preview_tidy(self, *, canvas_id: str, owner_names: Sequence[str] = ()) -> dict[str, Any]:
         return propose_deterministic_tidy_ops(

@@ -33,7 +33,8 @@ class RunManager(SessionRuntime):
         return super().cancel_all_runs(clear_finished=clear_finished)
 
     def _finish(self, active: ActiveRun) -> None:
-        current = self._active.get(active.run_id) is active
+        with self._active_lock:
+            current = self._active.get(active.run_id) is active
         super()._finish(active)
         if current:
             status = "cancelled" if active.cancel_event.is_set() else active.terminal_status
@@ -94,7 +95,7 @@ class RunManager(SessionRuntime):
         """List only jobs this instance will stop when leaving its workspace."""
         ws = self._state.workspace
         activity = {}
-        for run in self._active.values():
+        for run in self.active_runs():
             if not run.done:
                 session = ws.runs.get_session(run.session_id)
                 activity[run.run_id] = session.title or run.run_id

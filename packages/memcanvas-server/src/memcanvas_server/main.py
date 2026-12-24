@@ -122,19 +122,22 @@ class HandshakeServer(uvicorn.Server):
             print(json.dumps(frame), flush=True)
 
 
-def main() -> None:
-    if sys.argv[1:2] == ["--mcp-stdio"]:
+def main(argv: list[str] | None = None) -> None:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["--mcp-stdio"]:
         from memcanvas_server.coding.host_mcp_wire import exec_stdio
 
-        return exec_stdio(sys.argv[2])
-    if sys.argv[1:2] == ["--harness-mcp"]:
+        if len(argv) != 2:
+            raise SystemExit("Expected --mcp-stdio CONFIG")
+        return exec_stdio(argv[1])
+    if argv[:1] == ["--harness-mcp"]:
         from memcanvas_server.harness.mcp_server.cli import main as harness_main
 
-        return harness_main(sys.argv[2:])
-    if sys.argv[1:2] == ["--mcp"]:
+        return harness_main(argv[1:])
+    if argv[:1] == ["--mcp"]:
         from memcanvas_mcp.cli import main as mcp_main
 
-        return mcp_main(sys.argv[2:])
+        return mcp_main(argv[1:])
     parser = argparse.ArgumentParser(description="MemCanvas FastAPI local server / Tauri sidecar.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765, help="Use 0 for OS-assigned free port.")
@@ -173,7 +176,7 @@ def main() -> None:
         default=os.environ.get("MEMCANVAS_WEB_DIST"),
         help="Optional path to built apps/desktop/dist directory to serve Web UI on the same port.",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     auth_token = None if args.dev else os.environ.get("MEMCANVAS_AUTH_TOKEN")
     try:

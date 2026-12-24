@@ -22,6 +22,16 @@ from memcanvas_server.harness.runtime.cost import CostSummary
 from memcanvas_server.harness.runtime.run_types import StepTrace
 from memcanvas_server.harness.storage.run_repo import AgentSpanRecord
 
+_MAX_SPAN_OUTPUT_CHARS = 256 * 1024
+
+
+def _cap_span_output(text: str) -> str:
+    if len(text) <= _MAX_SPAN_OUTPUT_CHARS:
+        return text
+    half = _MAX_SPAN_OUTPUT_CHARS // 2
+    omitted = len(text) - (2 * half)
+    return f"{text[:half]}\n...[truncated {omitted} chars]\n{text[-half:]}"
+
 
 class _Output:
     def __init__(self, run_id: str, on_span: Callable[[AgentSpanRecord], None]) -> None:
@@ -121,7 +131,7 @@ class _Output:
                 attributes={
                     "call_id": call_id,
                     "args": payload["args"],
-                    "output": item.output,
+                    "output": _cap_span_output(item.output),
                 },
                 error=error,
             )

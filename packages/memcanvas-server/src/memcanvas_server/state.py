@@ -20,6 +20,7 @@ from memcanvas.engine.repo_sync import (
     read_workspace_meta,
     write_workspace_meta,
 )
+from memharness_memory import MemCanvasProvider
 from pydantic import ValidationError
 
 from memcanvas_server.coding.adapters import CodingAgentId, validate_cli_override
@@ -28,18 +29,13 @@ from memcanvas_server.harness.event_bridge import bridge_external_memory_events
 from memcanvas_server.harness.workspace import HarnessWorkspace
 from memcanvas_server.run_manager import RunManager
 from memcanvas_server.runtime.event_bus import WebSocketEventHub
-from memcanvas_server.schemas import (
-    CodingPreferences,
-    UpdateCodingPreferencesRequest,
-)
+from memcanvas_server.runtime.event_cursor import poll_workspace_events, record_local_event
+from memcanvas_server.schemas import CodingPreferences, UpdateCodingPreferencesRequest
 
 from .project_context import ProjectContext
 from .workspace_transfer import WorkspaceTransfer
 
-_REPO_PREFERENCES = (
-    "preferred_coding_agent",
-    "auto_sync_drift_after_code_run",
-)
+_REPO_PREFERENCES = ("preferred_coding_agent", "auto_sync_drift_after_code_run")
 
 
 def _workspace_display_name(directory: Path) -> str:
@@ -132,6 +128,8 @@ class ServerState(ProjectContext, WorkspaceTransfer):
                 lambda owner: owner != self.instance_id and self.owner_alive(owner)
             )
             self._last_synced_seq = ws.store.latest_event_seq()
+            self._last_bridged_seq = self._last_synced_seq
+            self._local_seqs: set[int] = set()
         except Exception:
             ws.close()
             raise
@@ -142,25 +140,17 @@ class ServerState(ProjectContext, WorkspaceTransfer):
         with self._switch_lock:
             if self._closed or ws is not self.workspace:
                 return
-            # Only send the next contiguous event. The poller fills gaps in order,
-            # so the shared cursor also deduplicates callbacks that arrive after it.
-            if event.seq == self._last_synced_seq + 1:
-                self._last_synced_seq += 1
-                self.hub.publish_sync(event)
+            record_local_event(self, event)
 
-    def poll_external_events(self, limit: int = 200) -> list[EventRecord]:
-        """Forward committed events not already published by the local callback."""
+    def poll_external_events(self, limit: int = 200, *, publish_ws: bool = True) -> list[EventRecord]:
+        """Forward committed events to WS clients and bridge external memory writes."""
         with self._switch_lock:
-            if self._closed:
-                return []
-            events = self.workspace.store.list_events(since_seq=self._last_synced_seq, limit=limit)
-            for event in events:
-                self.hub.publish_sync(event)
-            if events:
-                assert events[-1].seq is not None
-                self._last_synced_seq = events[-1].seq
-                bridge_external_memory_events(self.workspace, events)
-            return events
+            return poll_workspace_events(
+                self,
+                limit,
+                publish_ws=publish_ws,
+                bridge_fn=bridge_external_memory_events,
+            )
 
     def resolve_workspace_target(self, new_dir: str | Path) -> Path:
         target = Path(new_dir).expanduser().resolve()
@@ -362,6 +352,9 @@ class ServerState(ProjectContext, WorkspaceTransfer):
             last_used_models={agent: model} if model else None,
             last_used_efforts={agent: effort} if effort else None,
         ))
+
+    def memory_provider(self, ws: HarnessWorkspace | None = None, directory: Path | None = None) -> MemCanvasProvider:
+        return MemCanvasProvider(ws or self.workspace, directory or self.project_dir)
 
     def allowed_code_roots(self) -> list[Path]:
         self._require_repo_in_scope(self.project_dir)

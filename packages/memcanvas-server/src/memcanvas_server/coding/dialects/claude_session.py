@@ -14,7 +14,7 @@ from ..context_usage import (
     claude_window_hint,
     nonneg_int,
 )
-from ..events import NormalizedStreamEvent, _conversation_frame, _object
+from ..events import NormalizedStreamEvent, _conversation_frame, _object, read_json_frame
 
 
 class UnsupportedControl(Exception):
@@ -115,8 +115,7 @@ class ClaudeSession:
                     request_id=rid,
                     request={"subtype": "initialize", "hooks": {}},
                 )
-                while line := await reader.readline():
-                    msg = _object(json.loads(line))
+                while (msg := await read_json_frame(reader)) is not None:
                     if msg.get("type") == "system":
                         if msg.get("subtype") == "init":
                             self.thread_id = msg.get("session_id") or self.thread_id
@@ -300,7 +299,7 @@ class ClaudeSession:
             self.interactions.publish("coding.phase", phase="waiting_first_token")
             if self.thread_id:
                 yield NormalizedStreamEvent(kind="session", session_id=self.thread_id)
-            read = asyncio.create_task(reader.readline())
+            read = asyncio.create_task(read_json_frame(reader))
             while True:
                 done, _ = await asyncio.wait(
                     [read, stop, *self.pending.values()], return_when=asyncio.FIRST_COMPLETED
@@ -313,14 +312,13 @@ class ClaudeSession:
                         task.result()
                 if read not in done:
                     continue
-                if not (line := read.result()):
+                if (frame := read.result()) is None:
                     raise RuntimeError("Claude closed stdout before result")
-                frame = _object(json.loads(line))
                 for event in self._events(frame):
                     yield event
                 if frame.get("type") == "result":
                     return
-                read = asyncio.create_task(reader.readline())
+                read = asyncio.create_task(read_json_frame(reader))
         except asyncio.CancelledError:
             self.active.cancel_event.set()
             raise

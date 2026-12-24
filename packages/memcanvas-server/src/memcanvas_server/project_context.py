@@ -23,33 +23,36 @@ def request_project(state, request):
     if path in ("/api/workspace/open", "/api/workspace/import-repo", "/api/workspace/restore"):
         return None
     pid = request.headers.get("X-MemCanvas-Project")
-    db = state.workspace.store._conn
-    hdb = state.workspace.harness_store._conn
-    cid = request.query_params.get("canvas_id")
-    if len(parts) > 2:
-        group, key = parts[1:3]
-        if group == "projects":
-            if pid and key != pid:
-                raise HTTPException(409, "Project changed")
-            pid = key
-        elif group == "canvases" and key != "init-from-repo":
-            cid = key
-        elif group in ENTITY_TABLES or (group == "agent" and len(parts) > 3):
-            if group == "agent":
-                group, key = parts[2:4]
-            if table := ENTITY_TABLES.get(group):
-                row = hdb.execute(f"SELECT canvas_id FROM {table} WHERE id=?", (key,)).fetchone()
-                if row:
-                    cid = row[0]
-    if cid and (owner := ownership(db, cid)):
-        if pid and pid != owner:
-            raise HTTPException(409, "Canvas does not belong to project")
-        pid = owner
-    if pid:
-        try:
-            project(db, pid)
-        except NotFoundError as exc:
-            raise HTTPException(404, "Project not found") from exc
+    with state._switch_lock:
+        if state._closed:
+            return None
+        db = state.workspace.store._conn
+        hdb = state.workspace.harness_store._conn
+        cid = request.query_params.get("canvas_id")
+        if len(parts) > 2:
+            group, key = parts[1:3]
+            if group == "projects":
+                if pid and key != pid:
+                    raise HTTPException(409, "Project changed")
+                pid = key
+            elif group == "canvases" and key != "init-from-repo":
+                cid = key
+            elif group in ENTITY_TABLES or (group == "agent" and len(parts) > 3):
+                if group == "agent":
+                    group, key = parts[2:4]
+                if table := ENTITY_TABLES.get(group):
+                    row = hdb.execute(f"SELECT canvas_id FROM {table} WHERE id=?", (key,)).fetchone()
+                    if row:
+                        cid = row[0]
+        if cid and (owner := ownership(db, cid)):
+            if pid and pid != owner:
+                raise HTTPException(409, "Canvas does not belong to project")
+            pid = owner
+        if pid:
+            try:
+                project(db, pid)
+            except NotFoundError as exc:
+                raise HTTPException(404, "Project not found") from exc
     return pid
 
 
@@ -59,7 +62,12 @@ class ProjectContext:
         return project_directory(self.workspace_dir, current_project.get())
 
     def canvas_project(self, cid):
-        return ownership(self.workspace.store._conn, cid) if cid else current_project.get()
+        if not cid:
+            return current_project.get()
+        with self._switch_lock:
+            if self._closed:
+                return current_project.get()
+            return ownership(self.workspace.store._conn, cid)
 
     def scoped_info(self, ws, directory):
         db = ws.store._conn

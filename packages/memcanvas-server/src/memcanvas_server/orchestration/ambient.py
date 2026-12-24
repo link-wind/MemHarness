@@ -1,12 +1,14 @@
 """Resolve coordination context before selecting redacted project memory."""
 
-from memcanvas.engine.ambient import project_memory as select_memory
+from memharness_memory import MemCanvasProvider
 
 from .handoff import redact
 
 
 def project_memory(ws, directory, cid, prompt, bound=(), *, omitted=()):
-    return select_memory(ws, directory, cid, prompt, bound, omitted=omitted, redact=redact)
+    return MemCanvasProvider(ws, directory).recall_ambient(
+        canvas_id=cid, prompt=prompt, bound=bound, omitted=omitted, redact=redact
+    )
 
 
 def turn_memory(ws, directory, cid, prompt, session, focus, seed):

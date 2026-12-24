@@ -58,9 +58,9 @@ def router(state, lock):
     ) -> QueueDelivery:
         async with lock:
             checked(session_id)
-        # No global workspace lock while waiting for the CLI to acknowledge input.
+        # Only hold the workspace lock for non-steer admission, never while awaiting CLI steer ack.
         try:
-            return await queue.send_now(session_id, item_id, bool(req and req.steer))
+            return await queue.send_now(session_id, item_id, bool(req and req.steer), lock=lock)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
 

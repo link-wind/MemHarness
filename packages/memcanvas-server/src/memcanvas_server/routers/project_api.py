@@ -1,4 +1,5 @@
 """Registration and opening share one SQLite transaction with the initial conversation."""
+import asyncio
 from pathlib import Path
 from typing import Literal
 
@@ -31,16 +32,6 @@ class Project(BaseModel):
     default_canvas_id: str | None
     created_at: str
     updated_at: str
-
-
-class AdoptAnswer(BaseModel):
-    run_id: str
-    content: str = Field(min_length=1, max_length=1200)
-
-
-class Receipt(BaseModel):
-    node_id: str
-    version: int
 
 
 class RegisterProject(BaseModel, extra="forbid"):
@@ -97,16 +88,12 @@ def router(state, lock):
     @api.post("")
     async def create_project(req: RegisterProject) -> Project:
         async with lock:
-            return open_project(state, registration=req)
-
-    @api.get("/{project_id}")
-    def detail(project_id: str) -> Project:
-        return project(state.workspace.store._conn, project_id)
+            return await asyncio.to_thread(open_project, state, registration=req)
 
     @api.post("/{project_id}/switch")
     async def switch(project_id: str) -> Project:
         async with lock:
-            return open_project(state, project_id)
+            return await asyncio.to_thread(open_project, state, project_id)
 
     @api.get("/{project_id}/canvases")
     def graphs(project_id: str) -> list[CanvasModel]:
@@ -126,36 +113,5 @@ def router(state, lock):
         nodes = [n for n in ws.store.context_nodes(cid) if n.status == "active"]
         return {"canvas": ws.store.get_canvas(cid), "nodes": nodes,
                 "edges": ws.store.context_edges(cid, {n.id for n in nodes})}
-
-    @api.post("/{project_id}/memory")
-    async def adopt(project_id: str, req: AdoptAnswer) -> Receipt:
-        """Explicit human acceptance of the displayed excerpt, never a hidden suffix."""
-        async with lock:
-            ws = state.workspace
-            with ws.store.transaction() as db:
-                run = ws.runs.get_run(req.run_id)
-                cid = run.canvas_id
-                ws.scope.require("human", cid, "write")
-                if ownership(db, cid) != project_id or run.status != "completed" or (
-                    not req.content.strip() or run.final_answer[:1200] != req.content
-                ):
-                    raise HTTPException(409, "Review the completed answer first")
-                prior = db.execute(
-                    "SELECT id,version FROM snapshot_nodes WHERE canvas_id=? "
-                    "AND json_extract(metadata_json,'$.adopted_run')=? ORDER BY version LIMIT 1",
-                    (cid, run.id),
-                ).fetchone()
-                if prior:
-                    return Receipt(node_id=prior[0], version=prior[1])
-                node, rev = ws.canvas.upsert_node(
-                    "human", cid, expected_rev=ws.store.get_canvas(cid).working_rev,
-                    kind="decision", title=req.content.strip().splitlines()[0][:80],
-                    content=req.content,
-                    metadata={"adopted_run": run.id, "provenance": "human_decision"},
-                )
-                snapshot, _ = ws.canvas.commit_snapshot(
-                    "human", cid, expected_rev=rev, commit_msg="Adopt reviewed answer"
-                )
-                return Receipt(node_id=node.id, version=snapshot.version)
 
     return api

@@ -82,7 +82,7 @@ def current(repo,task,a):
 
 def post_message(state,tid,req):
     repo=state.workspace.coordination
-    with repo.store.transaction():
+    with state.workspace.dual_transaction():
         task=task_for(state,tid,True)
         a=bound(repo,task,req) if req.attempt_id else None
         if not a:
@@ -142,7 +142,7 @@ def post_message(state,tid,req):
 
 def create_decision(state,tid,req,*,relay_payload=None,interaction=None,event_key=None):
     repo=state.workspace.coordination
-    with repo.store.transaction():
+    with state.workspace.dual_transaction():
         task=task_for(state,tid,True)
         editable(task)
         a=bound(repo,task,req)
@@ -175,7 +175,7 @@ def resolve(state,tid,key,req):
     if req.resolved_by!="human":
         raise HTTPException(403,"Only the user can resolve a decision")
     repo=state.workspace.coordination
-    with repo.store.transaction():
+    with state.workspace.dual_transaction():
         task=task_for(state,tid,True)
         d=repo.get("coordination_decisions",key)
         if d["task_id"]!=tid:

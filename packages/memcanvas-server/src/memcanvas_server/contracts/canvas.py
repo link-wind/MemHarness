@@ -146,6 +146,16 @@ class CapsuleModel(TypedDict):
     created_at: str
 
 
+class CapsuleSnapshot(TypedDict):
+    nodes: list[NodeModel]
+
+
+class CapsuleDetail(TypedDict):
+    capsule: CapsuleModel
+    snapshot: CapsuleSnapshot
+    caveat_titles: dict[str, str]
+
+
 class CanvasDetailResponseImportsItem(TypedDict):
     target_canvas_id: str
     target_node_id: str

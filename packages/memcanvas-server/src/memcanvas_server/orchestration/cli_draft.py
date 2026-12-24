@@ -11,6 +11,7 @@ from typing import Literal
 from memcanvas.engine.repo_sync import checkout_environment
 
 from memcanvas_server.coding.adapters import get_coding_adapter
+from memcanvas_server.coding.process_group import _PROCESS_GROUPS
 from memcanvas_server.coding.runner import _terminate_group
 
 from .handoff import digest
@@ -68,11 +69,14 @@ async def run_prompt(command, prompt):
             stderr=asyncio.subprocess.DEVNULL,
             start_new_session=os.name == "posix",
         )
+        _PROCESS_GROUPS.add(process.pid)
         try:
             stdout, _ = await asyncio.wait_for(process.communicate(prompt.encode()), 120)
         except BaseException:
             await _terminate_group(process)
             raise
+        finally:
+            _PROCESS_GROUPS.discard(process.pid)
         if process.returncode or not stdout.strip():
             raise RuntimeError("CLI returned no proposal")
         return stdout.decode().strip()

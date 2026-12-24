@@ -295,7 +295,7 @@ def test_dsh_defaults_and_explicit_npx(monkeypatch: pytest.MonkeyPatch, tmp_path
     with pytest.raises(InvalidReferenceError, match="does not support read-only"):
         DshAdapter().build_command(tmp_path, "text", permission_mode="read-only")
     assert DshAdapter().build_command(tmp_path, "text", permission_mode="auto") == (
-        ["/fake/npx", "--yes", "@deepseek-ai/dsh", "--profile", "headless", "text"],
+        ["/fake/npx", "--yes", "@deepseek-ai/dsh", "--profile", "headless", "--", "text"],
         None,
     )
 

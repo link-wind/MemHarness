@@ -80,7 +80,7 @@ def split_legacy_memory_db(
         is not None
     )
     if legacy_tables and not already_split:
-        with harness_store._lock:
+        with memory_store._lock, harness_store._lock:
             raw = harness_store._conn._raw
             raw.execute("PRAGMA foreign_keys = OFF;")
             raw.execute("ATTACH DATABASE ? AS legacy", (str(mem_path),))
@@ -165,6 +165,15 @@ def split_legacy_memory_db(
     memory_store._conn.execute("PRAGMA foreign_keys = OFF;")
     try:
         with memory_store.transaction() as db:
+            if "approved_memory_sources" in legacy_views:
+                db.execute("DROP VIEW approved_memory_sources")
+                legacy_views.remove("approved_memory_sources")
+                db.execute("""CREATE TABLE approved_memory_sources (
+                    canvas_id TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
+                    id TEXT NOT NULL,
+                    accepted_node_id TEXT,
+                    PRIMARY KEY (canvas_id, id)
+                )""")
             if "memory_candidates" in legacy_tables:
                 db.execute(
                     "INSERT OR IGNORE INTO approved_memory_sources "

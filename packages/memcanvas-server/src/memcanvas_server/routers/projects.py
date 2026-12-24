@@ -233,9 +233,18 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
                         extra_root_validators={"harness.db": validate_harness_database},
                     )
                     sanitized = await asyncio.to_thread(state.sanitize_restored_metadata, staged)
-                    for child in (staged / "projects").glob("prj_*"):
+                    projects_dir = staged / "projects"
+                    if projects_dir.is_symlink():
+                        raise HTTPException(
+                            status_code=400, detail="Restored backup contains a symlinked projects directory."
+                        )
+                    for child in projects_dir.glob("prj_*"):
+                        if child.is_symlink():
+                            raise HTTPException(
+                                status_code=400, detail="Restored backup contains a symlinked project directory."
+                            )
                         if child.is_dir():
-                            flags = state.sanitize_restored_metadata(child)
+                            flags = await asyncio.to_thread(state.sanitize_restored_metadata, child)
                             sanitized = {k: value or flags[k] for k, value in sanitized.items()}
                     await state.run_manager.stop_workspace_runs()
                     info = await asyncio.to_thread(

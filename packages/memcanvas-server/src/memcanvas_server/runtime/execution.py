@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
+from memharness_memory import MemCanvasProvider
+
 from memcanvas_server.coding import context_handoff as context
 from memcanvas_server.coding.attachments import ResolvedAttachment, codex_exec_image_args
 from memcanvas_server.coding.catalog.identity import catalog_identity
@@ -20,7 +22,7 @@ from memcanvas_server.coding.checkpoints import capture_turn
 from memcanvas_server.coding.driver import AgentDriver
 from memcanvas_server.coding.host_mcp import resolve_session_host_mcp
 from memcanvas_server.coding.interactions import Interactions
-from memcanvas_server.coding.packet import CodingTaskPacket, build_coding_task_packet
+from memcanvas_server.coding.packet import CodingTaskPacket
 from memcanvas_server.coding.runner import stream_coding_run
 from memcanvas_server.coding.worktree import check_prerequisites
 from memcanvas_server.harness.runtime import AgentEvent
@@ -86,11 +88,9 @@ async def execute_run(
             if isolated:
                 env = await asyncio.to_thread(create_worktree, ws, ws_dir, root, run_id)
                 packet = await asyncio.to_thread(
-                    build_coding_task_packet,
-                    ws,
-                    ws_dir,
-                    actor_id,
-                    canvas_id,
+                    MemCanvasProvider(ws, ws_dir).compile_task_packet,
+                    canvas_id=canvas_id,
+                    actor_id=actor_id,
                     prompt=prompt,
                     bot_persona=bot_persona,
                     ambient_rules=rules,
@@ -312,11 +312,9 @@ async def execute_run(
                         AND json_extract(payload_json,'$.follow_up_run_id')=?""",
                         (follow_up_of_attempt_id, run_id),
                     )
-                replay = build_coding_task_packet(
-                    ws,
-                    ws_dir,
-                    actor_id,
-                    canvas_id,
+                replay = MemCanvasProvider(ws, ws_dir).compile_task_packet(
+                    canvas_id=canvas_id,
+                    actor_id=actor_id,
                     prompt=replay_prompt,
                     bot_persona=bot_persona,
                     ambient_rules=rules,

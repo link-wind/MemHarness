@@ -30,6 +30,19 @@ class NormalizedStreamEvent(BaseModel):
     usage: dict[str, int] = Field(default_factory=dict)
 
 
+async def read_json_frame(reader: asyncio.StreamReader) -> dict[str, Any] | None:
+    """Skip CLI banners and diagnostics interleaved with protocol frames."""
+    while line := await reader.readline():
+        try:
+            frame = json.loads(line)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if not isinstance(frame, dict):
+            raise ValueError("Invalid JSON protocol frame")
+        return frame
+    return None
+
+
 def _object(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
@@ -160,12 +173,14 @@ async def _stream_json_output(
             text = line.decode("utf-8", errors="replace")
             if auth_failure is not None and not text.lstrip().startswith("{"):
                 if reason := adapter.login_error(text):
-                    auth_failure.set_result(reason)
+                    if not auth_failure.done():
+                        auth_failure.set_result(reason)
                     break
             for item in adapter.parse_line(text):
                 if item.kind == "error" and auth_failure is not None:
                     if reason := adapter.login_error(item.text):
-                        auth_failure.set_result(reason)
+                        if not auth_failure.done():
+                            auth_failure.set_result(reason)
                         return
                 yield item
             read_task = asyncio.create_task(process.stdout.readline())

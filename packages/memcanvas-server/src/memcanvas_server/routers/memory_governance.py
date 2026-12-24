@@ -54,8 +54,8 @@ def router(state, *, project=False):
 
     @api.post("/tidy/{run_id}/undo")
     def undo(run_id: str, cid: str = target) -> TidyUndo:
-        with access(cid, write=True) as (ws, _):
-            return memory_ops.undo_tidy_run(ws, cid, run_id)
+        with access(cid, write=True) as (ws, directory):
+            return memory_ops.undo_tidy_run(ws, cid, run_id, ws_dir=directory)
 
     @api.get("/tidy/latest")
     def latest(cid: str = target) -> TidyRun | None:
@@ -80,8 +80,11 @@ def router(state, *, project=False):
 
     @api.get("/salvage")
     def salvage(cid: str = target) -> SalvageList:
-        with access(cid) as (ws, _):
-            return dict(canvas_id=cid, candidates=memory_salvage.scan_salvage_candidates(ws, cid))
+        with access(cid) as (ws, directory):
+            return dict(
+                canvas_id=cid,
+                candidates=memory_salvage.scan_salvage_candidates(ws, cid, ws_dir=directory),
+            )
 
     @api.post("/salvage/{candidate_hash}/restore")
     def restore(candidate_hash: str, cid: str = target) -> RestoreResult:

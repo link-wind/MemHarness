@@ -130,6 +130,7 @@ class HarnessSQLiteStore:
                 "coordination_tasks",
                 "orchestration_plans",
                 "workbench_bots",
+                "git_operations",
                 "execution_checkouts",
                 "agent_runs",
                 "agent_sessions",

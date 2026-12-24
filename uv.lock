@@ -253,11 +253,14 @@ dependencies = [
 
 [[package]]
 name = "memcanvas-server"
-version = "0.3.0"
+version = "0.7.0"
 source = { editable = "packages/memcanvas-server" }
 dependencies = [
     { name = "fastapi" },
     { name = "memcanvas-core" },
+    { name = "memcanvas-mcp" },
+    { name = "memharness-memory" },
+    { name = "pydantic" },
     { name = "pypdf" },
     { name = "python-multipart" },
     { name = "uvicorn", extra = ["standard"] },
@@ -267,6 +270,9 @@ dependencies = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115.0" },
     { name = "memcanvas-core", git = "https://github.com/link-wind/MemCanvas.git?subdirectory=packages%2Fmemcanvas-core&tag=v0.4.0" },
+    { name = "memcanvas-mcp", git = "https://github.com/link-wind/MemCanvas.git?subdirectory=packages%2Fmemcanvas-mcp&tag=v0.4.0" },
+    { name = "memharness-memory", editable = "packages/memharness-memory" },
+    { name = "pydantic", specifier = ">=2.0.0" },
     { name = "pypdf", specifier = ">=5.0.0" },
     { name = "python-multipart", specifier = ">=0.0.18" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32.0" },

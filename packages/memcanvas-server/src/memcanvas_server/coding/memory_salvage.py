@@ -1,9 +1,11 @@
 """Provide completed conversation turns to the memory salvage engine."""
 
 from functools import partial
+from pathlib import Path
 
 from memcanvas.engine import memory_salvage as core
 from memcanvas.engine.memory_salvage import SalvageTurn
+from memharness_memory import MemCanvasProvider
 
 from .memory_ops import http_errors, notify
 
@@ -27,8 +29,11 @@ def _turns(ws, cid):
     ]
 
 
-def scan_salvage_candidates(ws, cid, owner_names=()):
-    return core.scan_salvage_candidates(ws, cid, owner_names, external_turns=_turns(ws, cid))
+def scan_salvage_candidates(ws, cid, owner_names=(), *, ws_dir=None):
+    base_dir = ws_dir if ws_dir is not None else Path(ws.store.db_path).parent
+    return MemCanvasProvider(ws, base_dir).scan_salvage(
+        canvas_id=cid, owner_names=owner_names, external_turns=_turns(ws, cid)
+    )
 
 
 def restore_salvage_candidate(ws, cid, candidate_hash, owner_names=()):
