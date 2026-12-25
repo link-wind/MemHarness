@@ -60,15 +60,15 @@ function savePreference(key: string, value: string) {
 
 const narrowWindow = () => typeof window !== "undefined" && window.innerWidth < SINGLE_SIDEBAR_WIDTH;
 
-export type WorkbenchPage = "bots" | "canvas" | "agents" | "files";
-export type DefaultEntryPage = "bots" | "canvas";
+export type WorkbenchPage = "memory" | "bots" | "canvas" | "agents" | "files";
+export type DefaultEntryPage = "memory" | "bots" | "canvas";
 
 export const DEFAULT_ENTRY_STORAGE_KEY = "mc:defaultEntry";
 
 export function readDefaultEntryPage(): DefaultEntryPage {
   try {
     const value = localStorage.getItem(DEFAULT_ENTRY_STORAGE_KEY);
-    if (value === "canvas" || value === "bots") return value;
+    if (value === "memory" || value === "canvas" || value === "bots") return value;
   } catch { /* Private browsing */ }
   return "bots";
 }
@@ -84,7 +84,7 @@ function rememberPage(dir: string | undefined, page: WorkbenchPage) {
 export function restoredEntry(dir: string, hasCanvas: boolean): Pick<WorkspaceState, "activePage" | "deskTool" | "sessionDirectoryOpen" | "memoryViewMode"> {
   const fallback = readDefaultEntryPage();
   const saved = readBoundedItem(PAGE_PREFIX + dir);
-  const page = saved === "bots" || saved === "canvas" || saved === "agents" || saved === "files" ? saved : fallback;
+  const page = saved === "memory" || saved === "bots" || saved === "canvas" || saved === "agents" || saved === "files" ? saved : fallback;
   const linked = hasCanvas && fallback === "bots";
   return {
     activePage: linked ? "bots" : page,

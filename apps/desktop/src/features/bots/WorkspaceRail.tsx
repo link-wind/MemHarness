@@ -6,7 +6,7 @@ import { useModalStore } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { useState } from "react";
 import {
-  ArrowLeft, ChevronDown, Command, GitBranch, Home, ListChecks,
+  ArrowLeft, BrainCircuit, ChevronDown, Command, GitBranch, Home, ListChecks,
   MessagesSquare, Network, PanelLeft, Plus, Search, Settings, SunMoon,
 } from "lucide-react";
 import { SelectMenu } from "../../components/ui";
@@ -102,32 +102,25 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
       {left && (
         <aside className="desk-side" hidden={showDirectory}>
           <div className="desk-bar desk-brand" data-tauri-drag-region="">
-            <strong data-tauri-drag-region="">MemCanvas</strong>
+            <strong data-tauri-drag-region="">MemHarness</strong>
             {sidebarToggle}
             <div className="ml-auto" />
             {(deskTool || monitor || activeTaskId || taskSource || !main || tools.length > 0) && (
-              <Icon label={t("返回", "Back")} onClick={back}>
-                <ArrowLeft />
-              </Icon>
+              <Icon label={t("返回", "Back")} onClick={back}><ArrowLeft /></Icon>
             )}
           </div>
           <ProjectPicker zh={zh} add={() => openWorkspaceModal()} />
           <label className="desk-search">
             <Search />
-            <input
-              ref={searchBox}
-              type="search"
-              value={query}
-              aria-label={t("搜索", "Search")}
-              placeholder={t("搜索任务、Bot 或会话", "Search tasks, bots or chats")}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+            <input ref={searchBox} type="search" value={query} aria-label={t("搜索", "Search")}
+              placeholder={t("搜索任务、Bot 或会话", "Search tasks, bots or chats")} onChange={(e) => setQuery(e.target.value)} />
           </label>
-          <button
-            className="desk-row"
-            aria-pressed={deskTool === "canvas"}
-            onClick={() => useWorkspaceStore.getState().openProjectMemoryList()}
-          >
+          <button className="desk-row font-medium" onClick={() => setActivePage("memory")}>
+            <BrainCircuit />
+            {t("时序记忆中枢", "Temporal Memory")}
+          </button>
+          <button className="desk-row" aria-pressed={deskTool === "canvas"}
+            onClick={() => useWorkspaceStore.getState().openProjectMemoryList()}>
             <Network />
             {t("项目记忆", "Project memory")}
           </button>

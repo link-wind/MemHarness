@@ -161,7 +161,7 @@ export function TopBar() {
                 className="h-6 w-6 shrink-0 rounded-[6px]"
               />
               <span className="hidden text-xs font-medium text-ink-muted sm:inline">
-                MemCanvas
+                MemHarness
               </span>
               <span className="max-w-[160px] truncate rounded-sm border border-border-subtle bg-surface-subtle px-2 py-0.5 text-xs font-semibold text-ink-primary">
                 {workspace?.name ?? "default_workspace"}
