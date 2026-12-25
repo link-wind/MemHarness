@@ -136,7 +136,13 @@ export interface LongMemEvalBaseline {
   label: BilingualText;
   overall_accuracy: number;
   recall_at_5: number;
+  all_recall_at_5?: number;
+  ndcg_at_5?: number;
+  ku_latest_top1?: number;
   avg_context_tokens: number;
+  window_tokens?: number;
+  compression_ratio?: number;
+  false_abstention_rate?: number;
   scores: Record<LongMemEvalAxis, number>;
 }
 
@@ -158,8 +164,14 @@ export interface LongMemEvalCaseComparison {
 export interface LongMemEvalReport {
   run_id: string;
   generated_at: string;
+  dataset?: string;
   dataset_label: BilingualText;
+  total_questions?: number;
+  eval_mode?: string;
   is_preview: boolean;
+  elapsed_seconds?: number;
+  avg_full_haystack_tokens?: number;
+  metric_definitions?: Record<string, string>;
   baselines: LongMemEvalBaseline[];
   cases: LongMemEvalCaseComparison[];
 }

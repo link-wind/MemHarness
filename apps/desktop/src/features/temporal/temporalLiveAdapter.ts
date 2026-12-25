@@ -3,6 +3,7 @@ import type {
   ConnectedToolStatus,
   EdgeRelation,
   EntityKind,
+  LongMemEvalReport,
   NamespaceNode,
   RetrievalBreakdownItem,
   RetrievalSimulationResult,
@@ -164,7 +165,10 @@ function mapFilterReason(reason: string | null): RetrievalBreakdownItem["filtere
   return "low_relevance";
 }
 
-export function adaptLiveSnapshot(api: ApiTemporalSnapshot): TemporalHubSnapshot {
+export function adaptLiveSnapshot(
+  api: ApiTemporalSnapshot,
+  evalReport?: LongMemEvalReport | null,
+): TemporalHubSnapshot {
   const positions = layoutEntities(api.entities);
   const edgeIdsByEp = new Map<string, string[]>();
   const edgeNsByEntity = new Map<string, string>();
@@ -243,7 +247,7 @@ export function adaptLiveSnapshot(api: ApiTemporalSnapshot): TemporalHubSnapshot
     episodes,
     namespaces: api.namespaces.map(mapNamespace),
     tools,
-    evalReport: MOCK_EVAL_REPORT,
+    evalReport: evalReport ?? MOCK_EVAL_REPORT,
   };
 }
 

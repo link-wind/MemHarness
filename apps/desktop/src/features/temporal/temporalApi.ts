@@ -1,6 +1,6 @@
 import type { ServerConnection } from "../../platform/bridge";
 import type { ApiTemporalSearchResponse, ApiTemporalSnapshot } from "./temporalLiveAdapter";
-import type { ToolSource } from "./temporalTypes";
+import type { LongMemEvalReport, ToolSource } from "./temporalTypes";
 
 function buildHeaders(conn: ServerConnection, hasBody: boolean): Record<string, string> {
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -53,6 +53,20 @@ export async function getLiveTemporalSnapshot(
   });
   if (!res.ok) return null;
   return (await res.json()) as ApiTemporalSnapshot;
+}
+
+export async function getLongMemEvalReport(conn: ServerConnection): Promise<LongMemEvalReport | null> {
+  try {
+    const res = await fetch(apiUrl(conn, "/api/temporal/eval"), {
+      headers: buildHeaders(conn, false),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as LongMemEvalReport;
+    if (!data || !Array.isArray(data.baselines) || !Array.isArray(data.cases)) return null;
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 export async function ingestTemporalEpisode(

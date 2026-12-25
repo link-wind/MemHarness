@@ -251,3 +251,58 @@ it("separates parallel curved edge labels in TemporalGraphCanvas so they do not 
   const dist = Math.hypot(coords[1].x - coords[0].x, coords[1].y - coords[0].y);
   expect(dist).toBeGreaterThan(60);
 });
+
+it("renders verified live LongMemEval_S badge and real metrics when /api/temporal/eval responds", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.endsWith("/api/temporal/eval")) {
+      return new Response(
+        JSON.stringify({
+          run_id: "longmemeval-s-500-live",
+          generated_at: "2026-12-25T08:45:00Z",
+          dataset: "xiaowu0162/longmemeval-cleaned",
+          dataset_label: {
+            zh: "官方 LongMemEval_S · 500 题真实检索与双时态评测",
+            en: "Official LongMemEval_S · 500 Questions (Retrieval + Bi-Temporal Eval)",
+          },
+          total_questions: 500,
+          eval_mode: "retrieval_bitemporal",
+          is_preview: false,
+          avg_full_haystack_tokens: 112000,
+          baselines: [
+            {
+              id: "full_context",
+              label: { zh: "Recency Window (4k) / Full Ref", en: "Recency Window (4k) / Full Ref" },
+              overall_accuracy: 10.0,
+              recall_at_5: 12.0,
+              avg_context_tokens: 112000,
+              scores: { info_extraction: 10, multi_session: 5, knowledge_updates: 8, temporal_reasoning: 9, abstention: 0 },
+            },
+            {
+              id: "memharness_bitemporal",
+              label: { zh: "MemHarness Bi-Temporal", en: "MemHarness Bi-Temporal" },
+              overall_accuracy: 81.2,
+              recall_at_5: 88.5,
+              avg_context_tokens: 920,
+              scores: { info_extraction: 89, multi_session: 74, knowledge_updates: 84, temporal_reasoning: 80, abstention: 67 },
+            },
+          ],
+          cases: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    return new Response("{}", { status: 404 });
+  });
+
+  const client = new MemCanvasApiClient({ mode: "web", baseUrl: "http://127.0.0.1:8765", token: "tok-eval" });
+  useWorkspaceStore.setState({ locale: "en", client });
+  render(<MemoryHubPage />);
+  fireEvent.click(screen.getByRole("tab", { name: "LongMemEval" }));
+
+  await waitFor(() => {
+    expect(screen.getByText("Verified Official LongMemEval_S · 500 Questions")).toBeVisible();
+  });
+  expect(screen.getByText("81.2%")).toBeVisible();
+  expect(screen.getByText("920")).toBeVisible();
+});

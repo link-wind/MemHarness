@@ -1,0 +1,232 @@
+{
+  "run_id": "longmemeval-s-500-20261225T084555Z",
+  "generated_at": "2026-12-25T08:45:55Z",
+  "dataset": "xiaowu0162/longmemeval-cleaned (longmemeval_s_cleaned.json)",
+  "dataset_label": {
+    "zh": "官方 LongMemEval_S · 500 题真实检索与双时态评测",
+    "en": "Official LongMemEval_S · 500 Questions (Retrieval + Bi-Temporal Eval)"
+  },
+  "total_questions": 500,
+  "eval_mode": "retrieval_bitemporal",
+  "is_preview": false,
+  "elapsed_seconds": 75.86,
+  "avg_full_haystack_tokens": 130019,
+  "metric_definitions": {
+    "info_extraction": "Mean Recall@5 over single-session user/assistant/preference questions",
+    "multi_session": "Mean All-Recall@5 (1.0 iff ALL gold sessions appear in top-5)",
+    "knowledge_updates": "Mean latest-weighted NDCG@5 (latest gold session relevance=2, older=1)",
+    "temporal_reasoning": "Mean Recall@5 over temporal-reasoning questions",
+    "abstention": "Abstention Accuracy on _abs unanswerable questions (paired with false_abstention_rate)",
+    "overall_accuracy": "Weighted mean axis_score across all evaluated questions (0-100%)"
+  },
+  "baselines": [
+    {
+      "id": "full_context",
+      "label": {
+        "zh": "Recency Window (4k) / Full Ref",
+        "en": "Recency Window (4k) / Full Ref"
+      },
+      "overall_accuracy": 3.1,
+      "recall_at_5": 3.3,
+      "all_recall_at_5": 2.3,
+      "ndcg_at_5": 3.5,
+      "ku_latest_top1": 5.6,
+      "avg_context_tokens": 130019,
+      "window_tokens": 3074,
+      "compression_ratio": 1.0,
+      "false_abstention_rate": 0.0,
+      "scores": {
+        "info_extraction": 6.0,
+        "multi_session": 0.0,
+        "knowledge_updates": 4.6,
+        "temporal_reasoning": 2.6,
+        "abstention": 0.0
+      },
+      "axis_counts": {
+        "info_extraction": 150,
+        "multi_session": 121,
+        "knowledge_updates": 72,
+        "temporal_reasoning": 127,
+        "abstention": 30
+      }
+    },
+    {
+      "id": "flat_vector",
+      "label": {
+        "zh": "Flat Vector RAG",
+        "en": "Flat Vector RAG"
+      },
+      "overall_accuracy": 48.0,
+      "recall_at_5": 58.2,
+      "all_recall_at_5": 45.7,
+      "ndcg_at_5": 51.1,
+      "ku_latest_top1": 29.2,
+      "avg_context_tokens": 1500,
+      "window_tokens": 1500,
+      "compression_ratio": 86.7,
+      "false_abstention_rate": 0.0,
+      "scores": {
+        "info_extraction": 64.0,
+        "multi_session": 28.9,
+        "knowledge_updates": 56.4,
+        "temporal_reasoning": 53.7,
+        "abstention": 0.0
+      },
+      "axis_counts": {
+        "info_extraction": 150,
+        "multi_session": 121,
+        "knowledge_updates": 72,
+        "temporal_reasoning": 127,
+        "abstention": 30
+      }
+    },
+    {
+      "id": "bm25_vector",
+      "label": {
+        "zh": "BM25 + Vector",
+        "en": "BM25 + Vector"
+      },
+      "overall_accuracy": 69.3,
+      "recall_at_5": 79.7,
+      "all_recall_at_5": 69.4,
+      "ndcg_at_5": 72.9,
+      "ku_latest_top1": 44.4,
+      "avg_context_tokens": 1500,
+      "window_tokens": 1500,
+      "compression_ratio": 86.7,
+      "false_abstention_rate": 0.0,
+      "scores": {
+        "info_extraction": 86.0,
+        "multi_session": 55.4,
+        "knowledge_updates": 76.6,
+        "temporal_reasoning": 75.1,
+        "abstention": 0.0
+      },
+      "axis_counts": {
+        "info_extraction": 150,
+        "multi_session": 121,
+        "knowledge_updates": 72,
+        "temporal_reasoning": 127,
+        "abstention": 30
+      }
+    },
+    {
+      "id": "memharness_bitemporal",
+      "label": {
+        "zh": "MemHarness Bi-Temporal",
+        "en": "MemHarness Bi-Temporal"
+      },
+      "overall_accuracy": 80.8,
+      "recall_at_5": 88.3,
+      "all_recall_at_5": 83.6,
+      "ndcg_at_5": 83.4,
+      "ku_latest_top1": 59.7,
+      "avg_context_tokens": 542,
+      "window_tokens": 542,
+      "compression_ratio": 239.9,
+      "false_abstention_rate": 7.0,
+      "scores": {
+        "info_extraction": 92.0,
+        "multi_session": 71.9,
+        "knowledge_updates": 86.1,
+        "temporal_reasoning": 85.1,
+        "abstention": 30.0
+      },
+      "axis_counts": {
+        "info_extraction": 150,
+        "multi_session": 121,
+        "knowledge_updates": 72,
+        "temporal_reasoning": 127,
+        "abstention": 30
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "lme-08e075c7",
+      "axis": "knowledge_updates",
+      "question": {
+        "zh": "How long have I been using my Fitbit Charge 3?",
+        "en": "How long have I been using my Fitbit Charge 3?"
+      },
+      "as_of": "2023-09-04",
+      "ground_truth": {
+        "zh": "9 months",
+        "en": "9 months"
+      },
+      "flat_rag_answer": {
+        "zh": "Retrieved ['sharegpt_ggNonjT_0', 'a8ef396f_2'] (score 0.00). user: Summarize the following. Title: \"(2) A.I. Tries 20 Jobs | WIRED - YouTube\" Transcript: \"I'm a lawyer co…",
+        "en": "Retrieved ['sharegpt_ggNonjT_0', 'a8ef396f_2'] (score 0.00). user: Summarize the following. Title: \"(2) A.I. Tries 20 Jobs | WIRED - YouTube\" Transcript: \"I'm a lawyer co…"
+      },
+      "bitemporal_answer": {
+        "zh": "Retrieved ['answer_cdbe2250_2', 'answer_cdbe2250_1'] (score 1.00). I've already been working on establishing a consistent bedtime routine and creating a sleep-conducive environ…",
+        "en": "Retrieved ['answer_cdbe2250_2', 'answer_cdbe2250_1'] (score 1.00). I've already been working on establishing a consistent bedtime routine and creating a sleep-conducive environ…"
+      },
+      "flat_rag_correct": false,
+      "bitemporal_correct": true,
+      "flat_rag_tokens": 1500,
+      "bitemporal_tokens": 522,
+      "cited_edge_ids": [
+        "answer_cdbe2250_2",
+        "answer_cdbe2250_1",
+        "25b3e36c_1"
+      ]
+    },
+    {
+      "id": "lme-28dc39ac",
+      "axis": "multi_session",
+      "question": {
+        "zh": "How many hours have I spent playing games in total?",
+        "en": "How many hours have I spent playing games in total?"
+      },
+      "as_of": "2023-05-30",
+      "ground_truth": {
+        "zh": "140 hours",
+        "en": "140 hours"
+      },
+      "flat_rag_answer": {
+        "zh": "Retrieved ['answer_8d015d9d_5', 'answer_8d015d9d_1'] (score 0.00). user: I'm looking for some recommendations for indie games similar to Hyper Light Drifter, which took me 5 ho…",
+        "en": "Retrieved ['answer_8d015d9d_5', 'answer_8d015d9d_1'] (score 0.00). user: I'm looking for some recommendations for indie games similar to Hyper Light Drifter, which took me 5 ho…"
+      },
+      "bitemporal_answer": {
+        "zh": "Retrieved ['answer_8d015d9d_2', 'answer_8d015d9d_3'] (score 1.00). I'm looking for some recommendations on new games to play. I've been playing a lot of action-adventure games …",
+        "en": "Retrieved ['answer_8d015d9d_2', 'answer_8d015d9d_3'] (score 1.00). I'm looking for some recommendations on new games to play. I've been playing a lot of action-adventure games …"
+      },
+      "flat_rag_correct": false,
+      "bitemporal_correct": true,
+      "flat_rag_tokens": 1500,
+      "bitemporal_tokens": 450,
+      "cited_edge_ids": [
+        "answer_8d015d9d_2",
+        "answer_8d015d9d_3",
+        "answer_8d015d9d_4"
+      ]
+    },
+    {
+      "id": "lme-0862e8bf_abs",
+      "axis": "abstention",
+      "question": {
+        "zh": "What is the name of my hamster?",
+        "en": "What is the name of my hamster?"
+      },
+      "as_of": "2023-05-30",
+      "ground_truth": {
+        "zh": "You did not mention this information. You mentioned your cat Luna but not your hamster.",
+        "en": "You did not mention this information. You mentioned your cat Luna but not your hamster."
+      },
+      "flat_rag_answer": {
+        "zh": "Did not abstain (missed absence). Top hit: user: How was music used in African American communities during the era of slavery? assistant: Music played a vital rol…",
+        "en": "Did not abstain (missed absence). Top hit: user: How was music used in African American communities during the era of slavery? assistant: Music played a vital rol…"
+      },
+      "bitemporal_answer": {
+        "zh": "Abstained: distinctive query term(s) ['hamster'] absent from memory haystack.",
+        "en": "Abstained: distinctive query term(s) ['hamster'] absent from memory haystack."
+      },
+      "flat_rag_correct": false,
+      "bitemporal_correct": true,
+      "flat_rag_tokens": 1500,
+      "bitemporal_tokens": 28,
+      "cited_edge_ids": []
+    }
+  ]
+}

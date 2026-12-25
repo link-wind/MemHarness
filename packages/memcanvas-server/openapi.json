@@ -1380,6 +1380,24 @@
         "title": "AutomationRuleRecord",
         "type": "object"
       },
+      "BilingualTextOut": {
+        "properties": {
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "zh": {
+            "title": "Zh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zh",
+          "en"
+        ],
+        "title": "BilingualTextOut",
+        "type": "object"
+      },
       "BindRepoRequest": {
         "properties": {
           "auto_sync_drift_after_code_run": {
@@ -10785,6 +10803,259 @@
           "node_ids"
         ],
         "title": "LintWarning",
+        "type": "object"
+      },
+      "LongMemEvalAxisScoresOut": {
+        "properties": {
+          "abstention": {
+            "title": "Abstention",
+            "type": "number"
+          },
+          "info_extraction": {
+            "title": "Info Extraction",
+            "type": "number"
+          },
+          "knowledge_updates": {
+            "title": "Knowledge Updates",
+            "type": "number"
+          },
+          "multi_session": {
+            "title": "Multi Session",
+            "type": "number"
+          },
+          "temporal_reasoning": {
+            "title": "Temporal Reasoning",
+            "type": "number"
+          }
+        },
+        "required": [
+          "info_extraction",
+          "multi_session",
+          "knowledge_updates",
+          "temporal_reasoning",
+          "abstention"
+        ],
+        "title": "LongMemEvalAxisScoresOut",
+        "type": "object"
+      },
+      "LongMemEvalBaselineOut": {
+        "properties": {
+          "all_recall_at_5": {
+            "default": 0.0,
+            "title": "All Recall At 5",
+            "type": "number"
+          },
+          "avg_context_tokens": {
+            "title": "Avg Context Tokens",
+            "type": "integer"
+          },
+          "compression_ratio": {
+            "default": 1.0,
+            "title": "Compression Ratio",
+            "type": "number"
+          },
+          "false_abstention_rate": {
+            "default": 0.0,
+            "title": "False Abstention Rate",
+            "type": "number"
+          },
+          "id": {
+            "enum": [
+              "full_context",
+              "flat_vector",
+              "bm25_vector",
+              "memharness_bitemporal"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "ku_latest_top1": {
+            "default": 0.0,
+            "title": "Ku Latest Top1",
+            "type": "number"
+          },
+          "label": {
+            "$ref": "#/components/schemas/BilingualTextOut"
+          },
+          "ndcg_at_5": {
+            "default": 0.0,
+            "title": "Ndcg At 5",
+            "type": "number"
+          },
+          "overall_accuracy": {
+            "title": "Overall Accuracy",
+            "type": "number"
+          },
+          "recall_at_5": {
+            "title": "Recall At 5",
+            "type": "number"
+          },
+          "scores": {
+            "$ref": "#/components/schemas/LongMemEvalAxisScoresOut"
+          },
+          "window_tokens": {
+            "default": 0,
+            "title": "Window Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "overall_accuracy",
+          "recall_at_5",
+          "avg_context_tokens",
+          "scores"
+        ],
+        "title": "LongMemEvalBaselineOut",
+        "type": "object"
+      },
+      "LongMemEvalCaseOut": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "axis": {
+            "enum": [
+              "info_extraction",
+              "multi_session",
+              "knowledge_updates",
+              "temporal_reasoning",
+              "abstention"
+            ],
+            "title": "Axis",
+            "type": "string"
+          },
+          "bitemporal_answer": {
+            "$ref": "#/components/schemas/BilingualTextOut"
+          },
+          "bitemporal_correct": {
+            "title": "Bitemporal Correct",
+            "type": "boolean"
+          },
+          "bitemporal_tokens": {
+            "title": "Bitemporal Tokens",
+            "type": "integer"
+          },
+          "cited_edge_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cited Edge Ids",
+            "type": "array"
+          },
+          "flat_rag_answer": {
+            "$ref": "#/components/schemas/BilingualTextOut"
+          },
+          "flat_rag_correct": {
+            "title": "Flat Rag Correct",
+            "type": "boolean"
+          },
+          "flat_rag_tokens": {
+            "title": "Flat Rag Tokens",
+            "type": "integer"
+          },
+          "ground_truth": {
+            "$ref": "#/components/schemas/BilingualTextOut"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "$ref": "#/components/schemas/BilingualTextOut"
+          }
+        },
+        "required": [
+          "id",
+          "axis",
+          "question",
+          "as_of",
+          "ground_truth",
+          "flat_rag_answer",
+          "bitemporal_answer",
+          "flat_rag_correct",
+          "bitemporal_correct",
+          "flat_rag_tokens",
+          "bitemporal_tokens"
+        ],
+        "title": "LongMemEvalCaseOut",
+        "type": "object"
+      },
+      "LongMemEvalReportOut": {
+        "properties": {
+          "avg_full_haystack_tokens": {
+            "default": 0,
+            "title": "Avg Full Haystack Tokens",
+            "type": "integer"
+          },
+          "baselines": {
+            "items": {
+              "$ref": "#/components/schemas/LongMemEvalBaselineOut"
+            },
+            "title": "Baselines",
+            "type": "array"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/LongMemEvalCaseOut"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "dataset": {
+            "default": "",
+            "title": "Dataset",
+            "type": "string"
+          },
+          "dataset_label": {
+            "$ref": "#/components/schemas/BilingualTextOut"
+          },
+          "elapsed_seconds": {
+            "default": 0.0,
+            "title": "Elapsed Seconds",
+            "type": "number"
+          },
+          "eval_mode": {
+            "default": "retrieval_bitemporal",
+            "title": "Eval Mode",
+            "type": "string"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "is_preview": {
+            "default": false,
+            "title": "Is Preview",
+            "type": "boolean"
+          },
+          "metric_definitions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Metric Definitions",
+            "type": "object"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "total_questions": {
+            "default": 0,
+            "title": "Total Questions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "generated_at",
+          "dataset_label",
+          "baselines",
+          "cases"
+        ],
+        "title": "LongMemEvalReportOut",
         "type": "object"
       },
       "LookAroundRequest": {
@@ -28529,6 +28800,27 @@
           }
         },
         "summary": "Post Episode",
+        "tags": [
+          "temporal-memory"
+        ]
+      }
+    },
+    "/api/temporal/eval": {
+      "get": {
+        "operationId": "get_eval_report_api_temporal_eval_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LongMemEvalReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Eval Report",
         "tags": [
           "temporal-memory"
         ]

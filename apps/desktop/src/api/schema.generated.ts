@@ -27,6 +27,7 @@ export type AttemptAction = { attempt_id?: (string | null); expected_attempt: nu
 export type AutoMemoryUpdate = { action: "added" | "updated"; category: "decision" | "constraint" | "convention" | "architecture"; content: string; forgotten: boolean; kind: string; node_id: string; title: string };
 export type AutomationResultRecord = { action_type: "reminder" | "draft_memory_candidate"; artifact_ref: { [key: string]: unknown }; canvas_id: string; created_at: string; event_type: "attempt.failed" | "item.verified"; id: string; rule_id: string; rule_version: number; source_event_id: string; status: "created" | "skipped"; summary: string };
 export type AutomationRuleRecord = { action_type: "reminder" | "draft_memory_candidate"; canvas_id: string; created_at: string; enabled: boolean; event_type: "attempt.failed" | "item.verified"; id: string; name: string; recent_results: Array<AutomationResultRecord>; scope: { [key: string]: unknown }; updated_at: string; version: number };
+export type BilingualTextOut = { en: string; zh: string };
 export type BindRepoRequest = { auto_sync_drift_after_code_run?: (boolean | null); ignored_globs?: (Array<string> | null); preferred_coding_agent?: ("claude" | "codex" | "agy" | "dsh" | "custom" | "gemini" | null); repo_root?: (string | null) };
 export type Body_restore_workspace_api_workspace_restore_post = { file: string; overwrite_current?: boolean; target_name?: (string | null) };
 export type Body_upload_composer_attachment_api_canvases__canvas_id__composer_attachments_post = { file: string };
@@ -187,6 +188,10 @@ export type LineFeedbackRequest = { attempt_id: string; compare?: "working" | "s
 export type LineReference = { line: number; lineTextFingerprint: string; path: string; side: "add" | "del" | "context" };
 export type LinkEdgesRequest = { actor_id?: string; edges: Array<EdgeItemRequest>; expected_rev: number };
 export type LintWarning = { code: string; message: string; node_ids: Array<string>; severity: "warning" | "error" };
+export type LongMemEvalAxisScoresOut = { abstention: number; info_extraction: number; knowledge_updates: number; multi_session: number; temporal_reasoning: number };
+export type LongMemEvalBaselineOut = { all_recall_at_5?: number; avg_context_tokens: number; compression_ratio?: number; false_abstention_rate?: number; id: "full_context" | "flat_vector" | "bm25_vector" | "memharness_bitemporal"; ku_latest_top1?: number; label: BilingualTextOut; ndcg_at_5?: number; overall_accuracy: number; recall_at_5: number; scores: LongMemEvalAxisScoresOut; window_tokens?: number };
+export type LongMemEvalCaseOut = { as_of: string; axis: "info_extraction" | "multi_session" | "knowledge_updates" | "temporal_reasoning" | "abstention"; bitemporal_answer: BilingualTextOut; bitemporal_correct: boolean; bitemporal_tokens: number; cited_edge_ids?: Array<string>; flat_rag_answer: BilingualTextOut; flat_rag_correct: boolean; flat_rag_tokens: number; ground_truth: BilingualTextOut; id: string; question: BilingualTextOut };
+export type LongMemEvalReportOut = { avg_full_haystack_tokens?: number; baselines: Array<LongMemEvalBaselineOut>; cases: Array<LongMemEvalCaseOut>; dataset?: string; dataset_label: BilingualTextOut; elapsed_seconds?: number; eval_mode?: string; generated_at: string; is_preview?: boolean; metric_definitions?: { [key: string]: string }; run_id: string; total_questions?: number };
 export type LookAroundRequest = { mode?: "quick" | "deep" };
 export type LookAroundResponse = { added: number; last_patrol_at: string; open_count: number; quiet: boolean; suggestions: Array<BotSuggestion> };
 export type ManagedCheckout = { active_leases?: Array<ManagedCheckoutActiveLeasesItem>; attempt_link?: (ManagedCheckoutAttemptLink | null); base_sha?: string; branch_name: string; candidate_test_summary?: (string | null); candidate_tested_sha?: (string | null); candidate_verified?: boolean; canvas_id: string; commit_count?: number; dirty?: boolean; error?: string; head_sha?: (string | null); id: string; initial_run_id?: (string | null); merged_sha?: (string | null); node_titles?: Array<string>; origin_sha?: (string | null); parent_checkout_id?: (string | null); run_id: (string | null); running?: boolean; session_id: string; session_title?: string; status: "ready" | "merged" | "discarded" | "conflict"; target_branch: string; uncommitted_files?: Array<string>; worktree_path: string };
@@ -385,12 +390,13 @@ export interface Get {
   "/api/tasks": { body: never; result: Array<CoordinationTaskRecord> }; "/api/tasks/{task_id}/confirmations/{confirmation_key}": { body: never; result: TaskConfirmationResponse };
   "/api/tasks/{task_id}/messages": { body: never; result: TaskMessagesPage }; "/api/tasks/{task_id}/snapshot": { body: never; result: TaskSnapshot };
   "/api/tasks/{task_id}/{kind}": { body: never; result: TaskPacketResponse }; "/api/temporal/conflicts": { body: never; result: Array<ConflictAuditItemOut> };
-  "/api/temporal/namespaces": { body: never; result: Array<NamespaceNodeOut> }; "/api/temporal/snapshot": { body: never; result: TemporalSnapshotOut };
-  "/api/temporal/timeline": { body: never; result: EntityTimelineResponse }; "/api/temporal/tools": { body: never; result: Array<ConnectedToolStatusOut> };
-  "/api/workspace": { body: never; result: WorkspaceInfo }; "/api/workspace/activity": { body: never; result: { [key: string]: string } };
-  "/api/workspace/backup": { body: never; result: unknown }; "/api/workspace/code-symbols": { body: never; result: CodeSymbolsImpactResponse };
-  "/api/workspace/coding-preferences": { body: never; result: CodingPreferences }; "/api/workspace/memory": { body: never; result: WorkspaceMemory };
-  "/api/workspace/repo-status": { body: never; result: RepoStatusResponse }; "/api/workspace/tree": { body: never; result: WorkspaceTreeResponse };
+  "/api/temporal/eval": { body: never; result: LongMemEvalReportOut }; "/api/temporal/namespaces": { body: never; result: Array<NamespaceNodeOut> };
+  "/api/temporal/snapshot": { body: never; result: TemporalSnapshotOut }; "/api/temporal/timeline": { body: never; result: EntityTimelineResponse };
+  "/api/temporal/tools": { body: never; result: Array<ConnectedToolStatusOut> }; "/api/workspace": { body: never; result: WorkspaceInfo };
+  "/api/workspace/activity": { body: never; result: { [key: string]: string } }; "/api/workspace/backup": { body: never; result: unknown };
+  "/api/workspace/code-symbols": { body: never; result: CodeSymbolsImpactResponse }; "/api/workspace/coding-preferences": { body: never; result: CodingPreferences };
+  "/api/workspace/memory": { body: never; result: WorkspaceMemory }; "/api/workspace/repo-status": { body: never; result: RepoStatusResponse };
+  "/api/workspace/tree": { body: never; result: WorkspaceTreeResponse };
 }
 export interface Post {
   "/api/agent/runs/{run_id}/answer": { body: AnswerQuestionRequest; result: { [key: string]: unknown } }; "/api/agent/runs/{run_id}/approve": { body: ApproveToolRequest; result: { [key: string]: unknown } };

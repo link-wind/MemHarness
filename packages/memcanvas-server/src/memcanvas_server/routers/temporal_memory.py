@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from memharness_memory.temporal import (
@@ -21,6 +23,7 @@ from .temporal_schemas import (
     EntityTimelineResponse,
     IngestEpisodeRequest,
     IngestEpisodeResponse,
+    LongMemEvalReportOut,
     NamespaceNodeOut,
     SyncSessionsRequest,
     SyncSessionsResponse,
@@ -165,6 +168,29 @@ def _tools_sync(state: ServerState) -> list[ConnectedToolStatusOut]:
         return probe_connected_tools(store, state.workspace_dir)
 
 
+def _find_eval_report_path(workspace_dir: Path) -> Path | None:
+    candidates = [
+        workspace_dir / "eval" / "longmemeval_s.json",
+        workspace_dir / "longmemeval_s.json",
+        Path.cwd() / "benchmarks" / "results" / "longmemeval_s.json",
+    ]
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "benchmarks" / "results" / "longmemeval_s.json"
+        if candidate not in candidates:
+            candidates.append(candidate)
+    return next((p for p in candidates if p.is_file()), None)
+
+
+def _eval_sync(state: ServerState) -> LongMemEvalReportOut | None:
+    report_path = _find_eval_report_path(state.workspace_dir)
+    if report_path is None:
+        return None
+    raw = json.loads(report_path.read_text(encoding="utf-8"))
+    if isinstance(raw, dict):
+        raw = {**raw, "is_preview": False}
+    return LongMemEvalReportOut.model_validate(raw)
+
+
 def _sync_sessions_sync(state: ServerState, req: SyncSessionsRequest) -> SyncSessionsResponse:
     with get_temporal_store(state) as store:
         summary = sync_local_sessions(
@@ -236,5 +262,12 @@ def router(state: ServerState) -> APIRouter:
     @api.post("/sync-sessions", response_model=SyncSessionsResponse)
     async def post_sync_sessions(req: SyncSessionsRequest | None = None) -> SyncSessionsResponse:
         return await asyncio.to_thread(_sync_sessions_sync, state, req or SyncSessionsRequest())
+
+    @api.get("/eval", response_model=LongMemEvalReportOut)
+    async def get_eval_report() -> LongMemEvalReportOut:
+        report = await asyncio.to_thread(_eval_sync, state)
+        if report is None:
+            raise HTTPException(status_code=404, detail="No LongMemEval_S evaluation report found.")
+        return report
 
     return api

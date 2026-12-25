@@ -1,4 +1,4 @@
-import { getLiveTemporalSnapshot } from "./temporalApi";
+import { getLiveTemporalSnapshot, getLongMemEvalReport } from "./temporalApi";
 import { adaptLiveSnapshot } from "./temporalLiveAdapter";
 import { buildPreviewSnapshot } from "./temporalMockData";
 import type {
@@ -30,10 +30,17 @@ export function flattenNamespaces(nodes: NamespaceNode[]): NamespaceNode[] {
 
 export async function fetchTemporalSnapshot(baseUrl?: string, token?: string): Promise<TemporalHubSnapshot> {
   if (baseUrl) {
+    const conn = { mode: "web" as const, baseUrl, token: token ?? null };
     try {
-      const data = await getLiveTemporalSnapshot({ mode: "web", baseUrl, token: token ?? null });
+      const [data, evalReport] = await Promise.all([
+        getLiveTemporalSnapshot(conn),
+        getLongMemEvalReport(conn),
+      ]);
       if (data && Array.isArray(data.entities) && Array.isArray(data.edges)) {
-        return adaptLiveSnapshot(data);
+        return adaptLiveSnapshot(data, evalReport);
+      }
+      if (evalReport) {
+        return { ...buildPreviewSnapshot(), evalReport };
       }
     } catch {
       // Fall back cleanly to preview dataset when backend is offline or returns 404.

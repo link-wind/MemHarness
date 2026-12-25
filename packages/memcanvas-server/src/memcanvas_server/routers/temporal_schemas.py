@@ -176,3 +176,76 @@ class SyncSessionsResponse(BaseModel):
     created_edges: int
     errors: list[str]
     by_tool: dict[str, int]
+
+
+EvalAxisLiteral = Literal[
+    "info_extraction",
+    "multi_session",
+    "knowledge_updates",
+    "temporal_reasoning",
+    "abstention",
+]
+EvalBaselineId = Literal[
+    "full_context",
+    "flat_vector",
+    "bm25_vector",
+    "memharness_bitemporal",
+]
+
+
+class BilingualTextOut(BaseModel):
+    zh: str
+    en: str
+
+
+class LongMemEvalAxisScoresOut(BaseModel):
+    info_extraction: float
+    multi_session: float
+    knowledge_updates: float
+    temporal_reasoning: float
+    abstention: float
+
+
+class LongMemEvalBaselineOut(BaseModel):
+    id: EvalBaselineId
+    label: BilingualTextOut
+    overall_accuracy: float
+    recall_at_5: float
+    all_recall_at_5: float = 0.0
+    ndcg_at_5: float = 0.0
+    ku_latest_top1: float = 0.0
+    avg_context_tokens: int
+    window_tokens: int = 0
+    compression_ratio: float = 1.0
+    false_abstention_rate: float = 0.0
+    scores: LongMemEvalAxisScoresOut
+
+
+class LongMemEvalCaseOut(BaseModel):
+    id: str
+    axis: EvalAxisLiteral
+    question: BilingualTextOut
+    as_of: str
+    ground_truth: BilingualTextOut
+    flat_rag_answer: BilingualTextOut
+    bitemporal_answer: BilingualTextOut
+    flat_rag_correct: bool
+    bitemporal_correct: bool
+    flat_rag_tokens: int
+    bitemporal_tokens: int
+    cited_edge_ids: list[str] = Field(default_factory=list)
+
+
+class LongMemEvalReportOut(BaseModel):
+    run_id: str
+    generated_at: str
+    dataset: str = ""
+    dataset_label: BilingualTextOut
+    total_questions: int = 0
+    eval_mode: str = "retrieval_bitemporal"
+    is_preview: bool = False
+    elapsed_seconds: float = 0.0
+    avg_full_haystack_tokens: int = 0
+    metric_definitions: dict[str, str] = Field(default_factory=dict)
+    baselines: list[LongMemEvalBaselineOut]
+    cases: list[LongMemEvalCaseOut]

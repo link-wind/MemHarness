@@ -1,8 +1,8 @@
 # MemHarness
 
-**Flat `CLAUDE.md` files rot as codebases evolve, and unisolated coding agents silently regress cross-session invariants.** MemHarness replaces prompt-stuffing and manual policing with **code-anchored contractual memory** ([MemCanvas](https://github.com/link-wind/MemCanvas)), a **deterministic verification harness** (`init` / `audit` / `run --verify` / `memharness-guards`), and an **isolated multi-CLI execution runtime** (Codex, Claude Code, Gemini CLI, Antigravity).
+**Flat `CLAUDE.md` files rot as codebases evolve, and unisolated coding agents lose cross-tool memory or silently regress invariants.** MemHarness (`v0.8`) combines a **cross-tool bi-temporal memory hub** (`temporal_memory.db` with 3-way hybrid retrieval, soft-invalidation, and MCP integration for Claude Code, Codex CLI, Cursor, and T3 Code), **code-anchored contractual memory** ([MemCanvas](https://github.com/link-wind/MemCanvas)), a **deterministic verification harness** (`init` / `audit` / `run --verify` / `memharness-guards`), and an **isolated multi-CLI execution runtime**.
 
-> **Version:** `v0.7.1` · **Memory Engine:** `MemCanvas@v0.4.0` · **License:** Local-first / source-available workspace · **Deep-Dive:** [docs/engineering-deep-dive.md](docs/engineering-deep-dive.md)
+> **Version:** `v0.8.0` · **Memory Engine:** Bi-Temporal Graph (`temporal_memory.db`) + `MemCanvas@v0.4.0` · **License:** Local-first / source-available workspace · **Deep-Dive:** [docs/engineering-deep-dive.md](docs/engineering-deep-dive.md)
 
 ---
 
@@ -42,7 +42,54 @@ Three strictly separated layers keep portable project memory independent from ex
 
 ---
 
-## Multi-Session Benchmark & Ablation
+## Official `LongMemEval_S` Benchmark (500 Questions)
+
+Evaluated across all **500 real multi-session questions** from [`xiaowu0162/longmemeval-cleaned`](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned) (`longmemeval_s_cleaned.json`, avg 47.7 sessions / ~130k tokens per question) under a **strict information barrier** (retrievers see only `(haystack_sessions, haystack_dates, haystack_session_ids, question, question_date)`; `answer`, `answer_session_ids`, `question_type`, `question_id`, and turn-level `has_answer` are stripped before retrieval).
+
+*Mode: `retrieval_bitemporal` (offline Retrieval + Bi-Temporal Evaluation; optional `--mode qa --driver <cmd>` hook for end-to-end LLM grading) · Axes: `IE`=Recall@5 (150), `MS`=All-Recall@5 (121), `KU`=latest-weighted NDCG@5 (72), `TR`=Recall@5 (127), `AB`=Abstention Accuracy (30) · Full report: [`benchmarks/results/longmemeval_s.json`](benchmarks/results/longmemeval_s.json)*
+
+| Baseline | Overall | Recall@5 | NDCG@5 | Avg Tokens | IE | MS | KU | TR | AB | False Abst. |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `full_context` (4k recency window / full ref) | 3.1% | 3.3% | 3.5% | 130,019 | 6.0 | 0.0 | 4.6 | 2.6 | 0.0 | 0.0% |
+| `flat_vector` (session cosine top-5) | 48.0% | 58.2% | 51.1% | 1,500 | 64.0 | 28.9 | 56.4 | 53.7 | 0.0 | 0.0% |
+| `bm25_vector` (session FTS5 + cosine RRF) | 69.3% | 79.7% | 72.9% | 1,500 | 86.0 | 55.4 | 76.6 | 75.1 | 0.0 | 0.0% |
+| **`memharness_bitemporal`** (turn-level 3-way + guard) | **80.8%** | **88.3%** | **83.4%** | **542** | **92.0** | **71.9** | **86.1** | **85.1** | **30.0** | **7.0%** |
+
+> **Compression & Ordering:** `memharness_bitemporal` compresses avg context from `130,019` full-haystack tokens down to **`542` tokens (`239.9x` compression)** while ranking the latest gold session #1 on **`59.7%`** of `knowledge-update` questions (vs `44.4%` BM25+Vector, `29.2%` Flat Vector).
+
+Reproduce locally:
+
+```bash
+# Full 500-question official LongMemEval_S evaluation (auto-downloads with hf-mirror fallback)
+uv run python -m benchmarks.longmemeval.runner --output benchmarks/results/longmemeval_s.json
+
+# Stratified mini-sample or optional live LLM QA hook
+uv run python -m benchmarks.longmemeval.runner --limit 50
+uv run python -m benchmarks.longmemeval.runner --mode qa --driver codex
+```
+
+---
+
+## Cross-Tool Bi-Temporal Memory Hub CLI
+
+Share one isolated SQLite WAL bi-temporal graph (`temporal_memory.db`) across Claude Code, Codex CLI, Cursor, and T3 Code:
+
+```bash
+# Print or apply MCP server config for your coding tools (dry-run by default)
+uv run memharness mcp-install --target claude --apply
+uv run memharness mcp-install --target codex
+
+# Incrementally import local Claude Code & Codex CLI JSONL sessions (idempotent)
+uv run memharness sync-sessions --source all --limit 20
+
+# Ingest & recall bi-temporal memories from the terminal
+uv run memharness remember "WebSocket gateway switched from query token auth to first-frame JSON auth." --namespace mem://projects/memharness/auth
+uv run memharness recall "WebSocket auth" --as-of 2026-12-25 --budget 1024
+```
+
+---
+
+## Multi-Session Coding Benchmark & Ablation
 
 ![Multi-Session Ablation](docs/assets/benchmark-ablation.svg)
 

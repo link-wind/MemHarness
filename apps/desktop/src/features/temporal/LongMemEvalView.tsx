@@ -25,8 +25,10 @@ export function LongMemEvalView({ zh, report }: LongMemEvalViewProps) {
         </div>
         <Badge tone={report.is_preview ? "warning" : "success"} pill>
           {report.is_preview
-            ? (zh ? "Preview Benchmark Layout · 等待 Phase 4 实跑" : "Preview Benchmark Layout · Awaiting Phase 4 Live Run")
-            : (zh ? "Verified Live Run" : "Verified Live Run")}
+            ? (zh ? "Preview Benchmark Layout · 等待实跑数据" : "Preview Benchmark Layout · Offline Fallback")
+            : (zh
+                ? `Verified Official LongMemEval_S · ${report.total_questions || 500} 题实测`
+                : `Verified Official LongMemEval_S · ${report.total_questions || 500} Questions`)}
         </Badge>
       </div>
 
@@ -82,9 +84,13 @@ export function LongMemEvalView({ zh, report }: LongMemEvalViewProps) {
             </tbody>
           </table>
           <p className="text-[11px] text-ink-muted">
-            {zh
-              ? "注：将鼠标悬停于表格行或图例可高亮对应雷达多边形。真实 benchmark 数据将在 Phase 4 /api/temporal/eval 接入后自动替换。"
-              : "Hover rows or legend items to isolate a baseline on the radar chart. Live metrics replace this layout once Phase 4 /api/temporal/eval connects."}
+            {report.is_preview
+              ? (zh
+                  ? "注：将鼠标悬停于表格行或图例可高亮对应雷达多边形。后端 /api/temporal/eval 在线时自动替换为实测数据。"
+                  : "Hover rows or legend items to isolate a baseline on the radar chart. Live metrics replace this layout when /api/temporal/eval is reachable.")
+              : (zh
+                  ? `评测模式：${report.eval_mode ?? "retrieval_bitemporal"}（xiaowu0162/longmemeval-cleaned）。IE/TR=Recall@5，MS=All-Recall@5，KU=最新加权 NDCG@5，AB=拒答率；平均全量上下文约 ${(report.avg_full_haystack_tokens ?? 0).toLocaleString()} tok。`
+                  : `Mode: ${report.eval_mode ?? "retrieval_bitemporal"} (xiaowu0162/longmemeval-cleaned). IE/TR=Recall@5, MS=All-Recall@5, KU=latest-weighted NDCG@5, AB=Abstention Accuracy; full haystack avg ${(report.avg_full_haystack_tokens ?? 0).toLocaleString()} tok.`)}
           </p>
         </section>
       </div>
