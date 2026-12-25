@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MemCanvasApiClient } from "../../api/client";
 import type { BotView, CanvasModel, WorkbenchBot, WorkspaceInfo } from "../../api/types";
@@ -291,5 +291,92 @@ describe("Single-shell desk & zero-friction startup", () => {
     useWorkspaceStore.setState({ memoryViewMode: "graph", deskTool: "canvas" });
     rerender(<DeskTabs desk={makeDesk({ deskTool: "canvas" })} />);
     expect(screen.getByRole("button", { name: "Canvas" })).toBeVisible();
+  });
+
+  it("auto-collapses the wide sidebar into an Orca-style compact icon rail in tool views and restores it in chat", async () => {
+    const canvas: CanvasModel = { id: "c_auto", title: "My Repo" } as CanvasModel;
+    const client = {
+      botHome: vi.fn().mockResolvedValue(botView),
+      listCanvases: vi.fn().mockResolvedValue([canvas]),
+      getWorkspace: vi.fn().mockResolvedValue({ ...workspace, canvas_count: 1 }),
+      listCapsules: vi.fn().mockResolvedValue([]),
+      listArtifacts: vi.fn().mockResolvedValue([]),
+      listMemoryNodes: vi.fn().mockResolvedValue([]),
+      repoStatus: vi.fn().mockResolvedValue({
+        repo_root: "/tmp/empty-repo",
+        branch: "main",
+        dirty_files: [{ path: "a.ts", status: "M" }, { path: "b.ts", status: "M" }],
+        stale_code_ref_count: 1,
+        missing_code_ref_count: 0,
+      }),
+    } as unknown as MemCanvasApiClient;
+
+    vi.spyOn(useAgentThreadsStore.getState(), "loadSessions").mockResolvedValue(undefined);
+    useWorkspaceStore.setState({
+      locale: "en",
+      activePage: "bots",
+      deskTool: null,
+      client,
+      workspace: { ...workspace, canvas_count: 1 },
+      canvases: [canvas],
+      repoStatus: {
+        repo_root: "/tmp/empty-repo",
+        branch: "main",
+        dirty_files: [
+          { path: "a.ts", status: "M", staged: false, unstaged: true, untracked: false },
+          { path: "b.ts", status: "M", staged: false, unstaged: true, untracked: false },
+        ],
+        stale_code_ref_count: 1,
+        missing_code_ref_count: 0,
+      } as never,
+    });
+    useCanvasStore.setState({ activeCanvasId: "c_auto", loadingCanvas: false });
+
+    render(<BotHome />);
+
+    // Main chat starts with the full sidebar expanded and no compact rail
+    const collapseBtn = await screen.findByRole("button", { name: "Toggle sidebar" });
+    expect(collapseBtn).toBeVisible();
+    expect(screen.queryByRole("navigation", { name: "Workbench rail" })).toBeNull();
+
+    // Manually collapsing switches to the 48px compact icon rail
+    fireEvent.click(collapseBtn);
+    const rail = await screen.findByRole("navigation", { name: "Workbench rail" });
+    expect(rail).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
+
+    // Clicking Expand sidebar restores the full WorkspaceRail
+    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(await screen.findByRole("button", { name: "Toggle sidebar" })).toBeVisible();
+    expect(screen.queryByRole("navigation", { name: "Workbench rail" })).toBeNull();
+
+    // Entering Files & Git auto-collapses the sidebar into the compact icon rail
+    fireEvent.click(screen.getByRole("button", { name: "Files & Git" }));
+    const toolRail = await screen.findByRole("navigation", { name: "Workbench rail" });
+    expect(toolRail).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
+    expect(toolRail.querySelector(".desk-rail-badge")).toHaveTextContent("2");
+    expect(toolRail.querySelector(".desk-rail-dot.is-warn")).not.toBeNull();
+    expect(within(toolRail).getByRole("button", { name: "Files & Git" })).toHaveAttribute("aria-pressed", "true");
+
+    // Temporarily expanding inside Files & Git works, and switching to Memory re-collapses cleanly
+    fireEvent.click(within(toolRail).getByRole("button", { name: "Expand sidebar" }));
+    expect(await screen.findByRole("button", { name: "Toggle sidebar" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Memory" }));
+    const memoryRail = await screen.findByRole("navigation", { name: "Workbench rail" });
+    expect(memoryRail).toBeVisible();
+    expect(within(memoryRail).getByRole("button", { name: "Memory" })).toHaveAttribute("aria-pressed", "true");
+
+    // Pressing '[' in Memory list toggles the wide sidebar open and back closed
+    fireEvent.keyDown(window, { key: "[" });
+    expect(await screen.findByRole("button", { name: "Toggle sidebar" })).toBeVisible();
+    fireEvent.keyDown(window, { key: "[" });
+    const collapsedAgain = await screen.findByRole("navigation", { name: "Workbench rail" });
+    expect(collapsedAgain).toBeVisible();
+
+    // Clicking Chat on the compact rail returns to main chat and restores the expanded sidebar
+    fireEvent.click(within(collapsedAgain).getByRole("button", { name: "Chat" }));
+    expect(await screen.findByRole("button", { name: "Toggle sidebar" })).toBeVisible();
+    expect(screen.queryByRole("navigation", { name: "Workbench rail" })).toBeNull();
   });
 });

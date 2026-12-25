@@ -1,4 +1,4 @@
-import { BrainCircuit, Columns2, GitBranch, Network, PanelLeft, PanelRight, X } from "lucide-react";
+import { BrainCircuit, Columns2, GitBranch, Network, PanelRight, X } from "lucide-react";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { Avatar, Icon } from "./DeskControls";
 import type { DeskNavigation } from "./useDeskNavigation";
@@ -7,16 +7,11 @@ export function DeskTabs({ desk }: { desk: DeskNavigation }) {
   const memoryViewMode = useWorkspaceStore((s) => s.memoryViewMode);
   const { deskTool, showDeskTool, sessionsById, t, bot, dual } = desk;
   const { waiting } = desk.model;
-  const { showDirectory, showInspector, left, setLeft, right, setRight } = desk.layout;
+  const { showInspector, right, setRight } = desk.layout;
   const { taskId, taskSource, setTaskSource, activeTaskId, currentTask, setActiveTaskId, returnToTask } =
     desk.plan;
   const { tools, active, tabs, main, returnToOrigin, closeTool, select, openSession, closeTab } = desk.tabs;
   const { startWatch } = desk.watcher;
-  const sidebarToggle = (
-    <Icon label={t("切换侧栏", "Toggle sidebar")} onClick={() => setLeft(!left)}>
-      <PanelLeft />
-    </Icon>
-  );
   const resourceToggle = (
     <span className="desk-toggle-wrap">
       <Icon label={t("切换资源栏", "Toggle resources")} onClick={() => setRight(!right)}>
@@ -27,7 +22,6 @@ export function DeskTabs({ desk }: { desk: DeskNavigation }) {
   );
   return (
     <div className="desk-bar desk-tabs" data-tauri-drag-region="">
-      {!left && !showDirectory && sidebarToggle}
       <button
         className="desk-tab"
         aria-label={deskTool && main && !activeTaskId ? t("Bot 主页", "Bot Home") : undefined}

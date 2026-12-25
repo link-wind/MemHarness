@@ -17,6 +17,7 @@ import { CanvasOverlayHost } from "./CanvasOverlayHost";
 import { CanvasDetails } from "./CanvasPanels";
 import { BotOfferActions } from "./BotOfferCard";
 import { ChatHost } from "./ChatHost";
+import { CompactRail } from "./CompactRail";
 import "./desk.css";
 import { DeskDialog } from "./DeskDialog";
 import { DeskTabs } from "./DeskTabs";
@@ -250,6 +251,7 @@ function Desktop({ view, request }: { view: BotView; request: Request }) {
       <ComposerBots.Provider value={view}>
       <ComposerCommands.Provider value={actions}>
         <div className="desk-body">
+          {!hasLeft && <CompactRail desk={desk} />}
           <ResizablePaneShell
             storageId="mc:desk-shell"
             left={hasLeft ? <WorkspaceRail desk={desk} /> : undefined}
@@ -260,7 +262,6 @@ function Desktop({ view, request }: { view: BotView; request: Request }) {
             <div
               className={
                 "desk-main" +
-                (!hasLeft ? " desk-wide" : "") +
                 (hasRight ? " desk-has-right" : "")
               }
               hidden={!!monitor}

@@ -59,10 +59,19 @@ export function ActionMenu({ trigger, items }: { trigger: ReactElement; items: A
   );
 }
 
-export function Hint({ label, children }: { label: ReactNode; children: ReactElement }) {
+export function Hint({
+  label,
+  side,
+  children,
+}: {
+  label: ReactNode;
+  side?: "top" | "bottom" | "left" | "right";
+  children: ReactElement;
+}) {
   return (
     <Tooltip
       content={label}
+      side={side}
       delay={400}
       positionerClassName="z-[151]"
       popupClassName="rounded-md bg-ink-primary px-2 py-1 text-xs text-surface shadow-md"

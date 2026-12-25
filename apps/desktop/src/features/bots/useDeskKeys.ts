@@ -17,6 +17,7 @@ export function handleDeskKeyDown(
   e: KeyboardEvent,
   ctx: {
     deskTool: string | null;
+    inGraph: boolean;
     showDirectory: boolean;
     showInspector: boolean;
     memoryPanelOpen: boolean;
@@ -43,10 +44,10 @@ export function handleDeskKeyDown(
   ) {
     e.preventDefault();
     if (e.key === "?") useModalStore.getState().toggleShortcutsModal();
-    else if (ctx.deskTool === "canvas" && e.key === "[") ctx.setLeftSidebarOpen(!ctx.showDirectory);
-    else if (ctx.deskTool === "canvas") ctx.setRightSidebarOpen(!ctx.showInspector);
+    else if (ctx.inGraph && e.key === "[") ctx.setLeftSidebarOpen(!ctx.showDirectory);
+    else if (ctx.inGraph) ctx.setRightSidebarOpen(!ctx.showInspector);
     else if (e.key === "[") ctx.setLeft((v) => !v);
-    else if (!ctx.monitor) ctx.setRight((v) => !v);
+    else if (!ctx.monitor && !ctx.deskTool) ctx.setRight((v) => !v);
     return;
   }
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import type { BotView } from "../../api/types";
@@ -25,6 +25,7 @@ export function useDeskNavigation(view: BotView, request: Request) {
     activePage,
     deskTool,
     showDeskTool,
+    memoryViewMode,
     memoryPanelOpen,
     setMemoryPanelOpen,
     canvasDirectoryOpen,
@@ -44,6 +45,7 @@ export function useDeskNavigation(view: BotView, request: Request) {
     activePage: s.activePage,
     deskTool: s.deskTool,
     showDeskTool: s.showDeskTool,
+    memoryViewMode: s.memoryViewMode,
     memoryPanelOpen: s.memoryPanelOpen,
     setMemoryPanelOpen: s.setMemoryPanelOpen,
     canvasDirectoryOpen: s.canvasDirectoryOpen,
@@ -65,8 +67,9 @@ export function useDeskNavigation(view: BotView, request: Request) {
   const bot = view.bots.find((b) => b.id === view.bot_id)!;
   const cid = view.canvas_id;
   const boardId = useCanvasStore((s) => s.activeCanvasId) ?? cid;
-  const showDirectory = deskTool === "canvas" && canvasDirectoryOpen;
-  const showInspector = deskTool === "canvas" && canvasInspectorOpen;
+  const inGraph = deskTool === "canvas" && memoryViewMode === "graph";
+  const showDirectory = inGraph && canvasDirectoryOpen;
+  const showInspector = inGraph && canvasInspectorOpen;
   const sessions = Object.values(sessionsById);
   const home = sessionsById[bot.home_session_id];
   const workers = sessions.filter((s) => !view.bots.some((b) => b.home_session_id === s.id));
@@ -74,12 +77,25 @@ export function useDeskNavigation(view: BotView, request: Request) {
     (s) => !s.archived && !view.tasks.some((task) => task.session_ids.includes(s.id)),
   );
   const [query, setQuery] = useState("");
-  const [left, setLeft] = useState(true);
+  const [chatLeft, setChatLeft] = useState(true);
+  const [toolLeft, setToolLeft] = useState(false);
   const [right, setRight] = useState(false);
   const [resource, setResource] = useState<Resource>("home");
   const searchBox = useRef<HTMLInputElement>(null);
   const [sheet, setSheet] = useState<SheetState>();
   const [monitor, setMonitor] = useState<Pair>();
+  const autoCompact = Boolean(deskTool || monitor);
+  useEffect(() => {
+    setToolLeft(false);
+  }, [deskTool, monitor]);
+  const left = autoCompact ? toolLeft : chatLeft;
+  const setLeft = (next: boolean | ((prev: boolean) => boolean)) => {
+    if (autoCompact) {
+      setToolLeft((prev) => (typeof next === "function" ? next(prev) : next));
+    } else {
+      setChatLeft((prev) => (typeof next === "function" ? next(prev) : next));
+    }
+  };
   const [tools, setTools] = useState<DeskTool[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
@@ -204,7 +220,7 @@ export function useDeskNavigation(view: BotView, request: Request) {
   }
   useDeskKeys(activePage, (e) =>
     handleDeskKeyDown(e, {
-      deskTool, showDirectory, showInspector, memoryPanelOpen, monitor, search,
+      deskTool, inGraph, showDirectory, showInspector, memoryPanelOpen, monitor, search,
       searchBoxRef: searchBox, taskId: planState.taskId, main, directory,
       setLeftSidebarOpen, setRightSidebarOpen, setMemoryPanelOpen,
       setLeft, setRight, setQuery, setDirectory, back,

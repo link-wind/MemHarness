@@ -66,6 +66,83 @@
   background: transparent;
   padding: 2px 8px 0;
 }
+.desk-rail {
+  width: 48px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0 10px;
+  background: transparent;
+}
+.desk-rail-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.desk-rail-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  color: var(--muted);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.desk-rail-btn svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.7;
+}
+.desk-rail-btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--fg);
+}
+.desk-rail-btn:active:not(:disabled) {
+  background: var(--color-surface-active);
+}
+.desk-rail-btn[aria-current="page"],
+.desk-rail-btn[aria-pressed="true"] {
+  background: var(--active-tab-bg);
+  color: var(--fg);
+}
+.desk-rail-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-accent-link);
+}
+.desk-rail-dot.is-warn {
+  background: var(--color-warning-accent);
+}
+.desk-rail-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--color-module-bg);
+  color: var(--color-module-ink);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+}
+.desk-rail-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 24px;
+}
 .desk-directory .desk-children:empty { display: none; }
 .desk-directory .desk-manage { margin: 14px 0 0 5px; }
 .desk-resources {
@@ -178,6 +255,12 @@
 .desk-mac .desk-brand,
 .desk-mac .desk-wide .desk-tabs {
   padding-left: 76px;
+}
+.desk-mac .desk-rail {
+  padding-top: 40px;
+}
+.desk-mac .desk-body:has(> .desk-rail) .desk-tabs {
+  padding-left: 34px;
 }
 .desk-search {
   display: flex;
@@ -621,8 +704,11 @@
   font-size: 12px;
   color: var(--secondary);
 }
-.desk-mac:not(:has(.desk-side)) .desk-dual > section:nth-child(1 of :not([hidden])) .desk-bar {
+.desk-mac:not(:has(.desk-side)):not(:has(.desk-rail)) .desk-dual > section:nth-child(1 of :not([hidden])) .desk-bar {
   padding-left: 76px;
+}
+.desk-mac .desk-body:has(> .desk-rail) .desk-dual > section:nth-child(1 of :not([hidden])) .desk-bar {
+  padding-left: 34px;
 }
 @media (max-width: 1180px) {
   .desk {
