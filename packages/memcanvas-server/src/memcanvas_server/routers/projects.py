@@ -28,6 +28,7 @@ from memcanvas.engine.repo_sync import (
     get_repo_status,
     read_workspace_meta,
 )
+from memharness_memory.temporal import validate_temporal_database
 
 from memcanvas_server.contracts import artifacts, workspace
 from memcanvas_server.harness.storage.schema import HARNESS_TRIGGERS, HARNESS_VIEWS
@@ -47,6 +48,13 @@ from memcanvas_server.schemas import (
 from memcanvas_server.state import ServerState
 
 _MAX_BACKUP_UPLOAD_BYTES = MAX_BACKUP_BYTES + 2 * 1024 * 1024
+
+
+def _validate_temporal_db(path: Path) -> None:
+    try:
+        validate_temporal_database(path)
+    except ValueError as exc:
+        raise InvalidReferenceError(str(exc)) from exc
 
 
 def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter:
@@ -225,7 +233,10 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
                 staged,
                 extra_allowed_triggers=HARNESS_TRIGGERS,
                 extra_allowed_views=HARNESS_VIEWS,
-                extra_root_validators={"harness.db": validate_harness_database},
+                extra_root_validators={
+                    "harness.db": validate_harness_database,
+                    "temporal_memory.db": _validate_temporal_db,
+                },
             )
             sanitized = state.sanitize_restored_metadata(staged)
             projects_dir = staged / "projects"

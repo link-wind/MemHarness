@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -14,7 +14,11 @@ ISO_FMT = "%Y-%m-%dT%H:%M:%SZ"
 
 def now_iso() -> str:
     """Return the current UTC timestamp in canonical ISO-8601 format."""
-    return datetime.now(UTC).strftime(ISO_FMT)
+    return _utc_iso(datetime.now(UTC))
+
+
+def _utc_iso(dt: datetime) -> str:
+    return dt.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def normalize_iso(value: str | None) -> str:
@@ -26,7 +30,7 @@ def normalize_iso(value: str | None) -> str:
         return f"{raw}-01T00:00:00Z"
     if len(raw) == 10 and raw[4] == "-" and raw[7] == "-":
         dt = datetime.fromisoformat(raw).replace(tzinfo=UTC)
-        return dt.strftime(ISO_FMT)
+        return _utc_iso(dt)
     candidate = f"{raw[:-1]}+00:00" if raw.endswith("Z") else raw
     try:
         dt = datetime.fromisoformat(candidate)
@@ -34,7 +38,7 @@ def normalize_iso(value: str | None) -> str:
         return now_iso()
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=UTC)
-    return dt.astimezone(UTC).strftime(ISO_FMT)
+    return _utc_iso(dt)
 
 
 def is_edge_active_at(
@@ -277,3 +281,19 @@ class RetrievalResult:
             "filtered_out": [item.to_dict() for item in self.filtered_out],
             "context_packet": self.context_packet,
         }
+
+
+@dataclass(frozen=True)
+class SessionRetrievalResult:
+    """Ranked source sessions represented in the budgeted context packet."""
+
+    retrieved_session_ids: list[str]
+    used_tokens: int
+    abstention: bool
+    abstention_reason: str | None
+    top_snippet: str
+    detail: str
+    context_packet: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)

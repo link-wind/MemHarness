@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -12,6 +14,7 @@ from memharness_memory.temporal import (
     HybridRetriever,
     RetrievalWeights,
     TemporalMemoryStore,
+    open_temporal_store,
     sync_local_sessions,
 )
 
@@ -44,10 +47,14 @@ from .temporal_tools_probe import (
 )
 
 
-def get_temporal_store(state: ServerState) -> TemporalMemoryStore:
-    """Open the isolated 3rd SQLite WAL file (`temporal_memory.db`) inside the active workspace."""
-    state.workspace_dir.mkdir(parents=True, exist_ok=True)
-    return TemporalMemoryStore(state.workspace_dir / "temporal_memory.db")
+@contextmanager
+def get_temporal_store(state: ServerState, *, action: str | None = None) -> Iterator[TemporalMemoryStore]:
+    """Keep the connection and its notification in the same workspace generation."""
+    with state._switch_lock:
+        with open_temporal_store(state.workspace_dir / "temporal_memory.db") as store:
+            yield store
+        if action:
+            state.hub.publish_raw({"event_type": "temporal.updated", "payload": {"action": action}})
 
 
 def _snapshot_sync(
@@ -81,7 +88,7 @@ def _snapshot_sync(
 
 
 def _ingest_sync(state: ServerState, req: IngestEpisodeRequest) -> IngestEpisodeResponse:
-    with get_temporal_store(state) as store:
+    with get_temporal_store(state, action="episode") as store:
         res = store.ingest_episode(
             req.content,
             source_tool=req.source_tool,
@@ -153,13 +160,13 @@ def _conflicts_sync(state: ServerState, limit: int) -> list[ConflictAuditItemOut
 
 
 def _invalidate_sync(state: ServerState, edge_id: str, reason: str) -> TemporalFactEdgeOut:
-    with get_temporal_store(state) as store:
+    with get_temporal_store(state, action="invalidate_edge") as store:
         edge = store.soft_invalidate_edge(edge_id, reason=reason)
     return to_edge_out(edge)
 
 
 def _restore_sync(state: ServerState, edge_id: str) -> TemporalFactEdgeOut:
-    with get_temporal_store(state) as store:
+    with get_temporal_store(state, action="restore_edge") as store:
         edge = store.restore_edge(edge_id)
     return to_edge_out(edge)
 
@@ -195,7 +202,8 @@ def _find_eval_report_path(workspace_dir: Path) -> Path | None:
 
 
 def _eval_sync(state: ServerState) -> LongMemEvalReportOut | None:
-    report_path = _find_eval_report_path(state.workspace_dir)
+    with state._switch_lock:
+        report_path = _find_eval_report_path(state.workspace_dir)
     if report_path is None:
         return None
     raw = json.loads(report_path.read_text(encoding="utf-8"))
@@ -205,7 +213,7 @@ def _eval_sync(state: ServerState) -> LongMemEvalReportOut | None:
 
 
 def _sync_sessions_sync(state: ServerState, req: SyncSessionsRequest) -> SyncSessionsResponse:
-    with get_temporal_store(state) as store:
+    with get_temporal_store(state, action="sync_sessions") as store:
         summary = sync_local_sessions(
             store,
             source=req.source,

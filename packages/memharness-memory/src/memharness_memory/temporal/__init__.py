@@ -17,6 +17,7 @@ from .embeddings import (
     unpack_vector,
 )
 from .extractor import FactExtractor, LLMFactExtractor, RuleFactExtractor, resolve_relative_time
+from .factory import FallbackEmbedder, TemporalEngineConfig, open_temporal_store, validate_temporal_database
 from .models import (
     ConflictAuditItem,
     EntityKind,
@@ -25,6 +26,7 @@ from .models import (
     RetrievalBreakdownItem,
     RetrievalResult,
     RetrievalWeights,
+    SessionRetrievalResult,
     TemporalEntity,
     TemporalEpisode,
     TemporalFactEdge,
@@ -45,6 +47,7 @@ __all__ = [
     "EntityKind",
     "ExtractedFact",
     "FactExtractor",
+    "FallbackEmbedder",
     "HybridRetriever",
     "LLMFactExtractor",
     "LocalHybridEmbedder",
@@ -54,8 +57,10 @@ __all__ = [
     "RetrievalResult",
     "RetrievalWeights",
     "RuleFactExtractor",
+    "SessionRetrievalResult",
     "SessionSyncSummary",
     "SyncSource",
+    "TemporalEngineConfig",
     "TemporalEntity",
     "TemporalEpisode",
     "TemporalFactEdge",
@@ -70,6 +75,7 @@ __all__ = [
     "is_edge_active_at",
     "normalize_iso",
     "now_iso",
+    "open_temporal_store",
     "pack_vector",
     "resolve_or_create_entity",
     "resolve_relative_time",
@@ -78,4 +84,5 @@ __all__ = [
     "sync_local_sessions",
     "tokenize_bilingual",
     "unpack_vector",
+    "validate_temporal_database",
 ]

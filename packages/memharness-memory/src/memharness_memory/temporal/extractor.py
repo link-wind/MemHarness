@@ -68,6 +68,26 @@ _ZH_SWITCH_RE = re.compile(
     r"(?:(?:放弃|弃用|从)\s*(?P<old>[^，。；！？]+?)\s*(?:改用|升级为|迁移到|改为|换成|替换为)\s*(?P<new>[^，。；！？]+)|"
     r"改用\s*(?P<only_new>[^，。；！？]+))"
 )
+_DECISION_PREFIX = re.compile(
+    r"^(?:[-*+]\s+)?(?:(?:decision|constraint|architecture|rule|决策|约束|架构|规范)\s*[:：]\s*)?", re.I
+)
+_EN_DECISION = re.compile(
+    r"^(?:(?P<subj>[\w./-]+(?:\s+[\w./-]+){0,5}?)\s+)?"
+    r"(?P<verb>must|requires?|decided\s+to(?:\s+use)?|always\s+use|now\s+uses|uses|adopted)\s+(?P<target>.+)$",
+    re.I,
+)
+_ZH_DECISION = re.compile(
+    r"^(?:以后都?|我们|项目组)?\s*(?P<subj>[\w./ -]{0,48}?)\s*"
+    r"(?P<verb>决定使用|决定采用|决定|必须|需要|依赖|采用|统一采用|统一使用|默认使用)\s*"
+    r"(?P<target>[^，。；！？]+)"
+)
+
+
+def replacement_source(text: str) -> str | None:
+    """Recognize the previous value of an explicit switch in a retrieved turn."""
+    clause = re.sub(r"^(?:update|更新)\s*[:：]\s*", "", text.strip(), flags=re.I)
+    match = _EN_SWITCH_RE.match(clause) or _EN_REPLACE_RE.match(clause) or _ZH_SWITCH_RE.match(clause)
+    return match["old"].strip().lower() if match and match["old"] else None
 
 
 def _clean_name(value: str) -> str:
@@ -89,35 +109,59 @@ def _parse_ref(reference_iso: str) -> datetime:
     return datetime.fromisoformat(norm.replace("Z", "+00:00")).astimezone(UTC)
 
 
+def _safe_subtract_days(ref: datetime, days: int) -> str | None:
+    if days < 0 or days > 365 * 200:
+        return None
+    try:
+        return (ref - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except OverflowError:
+        return None
+
+
 def resolve_relative_time(text: str, reference_iso: str) -> str:
     """Resolve explicit dates or relative EN/ZH time phrases against `reference_iso`."""
     ref = _parse_ref(reference_iso)
     if match := _ISO_DATE_RE.search(text):
-        return normalize_iso(match.group(1))
+        try:
+            return normalize_iso(match.group(1))
+        except ValueError:
+            pass
     if match := _ZH_DATE_RE.search(text):
         year, month = int(match.group(1)), int(match.group(2))
         day = int(match.group(3)) if match.group(3) else 1
-        return datetime(year, month, day, tzinfo=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            return datetime(year, month, day, tzinfo=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            pass
     if match := _YEAR_MONTH_RE.search(text):
-        return normalize_iso(match.group(1))
+        try:
+            return normalize_iso(match.group(1))
+        except ValueError:
+            pass
     lower = text.lower()
     if "yesterday" in lower or "昨天" in text:
-        return (ref - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if resolved := _safe_subtract_days(ref, 1):
+            return resolved
     if match := _EN_REL_RE.search(text):
         amount, unit = int(match.group(1)), match.group(2).lower()
         days = {"day": 1, "week": 7, "month": 30, "year": 365}[unit] * amount
-        return (ref - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if resolved := _safe_subtract_days(ref, days):
+            return resolved
     if match := _ZH_REL_RE.search(text):
         amount, unit = int(match.group(1)), match.group(2)
         mult = {"天": 1, "周": 7, "星期": 7, "个月": 30, "月": 30, "年": 365}[unit]
-        return (ref - timedelta(days=amount * mult)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if resolved := _safe_subtract_days(ref, amount * mult):
+            return resolved
     if "last week" in lower or "上周" in text:
-        return (ref - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if resolved := _safe_subtract_days(ref, 7):
+            return resolved
     if "last month" in lower or "上个月" in text or "上月" in text:
-        return (ref - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if resolved := _safe_subtract_days(ref, 30):
+            return resolved
     if "last year" in lower or "去年" in text:
-        return (ref - timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return ref.strftime("%Y-%m-%dT%H:%M:%SZ")
+        if resolved := _safe_subtract_days(ref, 365):
+            return resolved
+    return ref.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def _norm_subject(raw: str | None, fallback: str = "User") -> tuple[str, EntityKind]:
@@ -149,19 +193,21 @@ class FactExtractor(Protocol):
 class RuleFactExtractor:
     """Deterministic bilingual EN/ZH extractor with contextual fallback."""
 
-    def extract(self, content: str, *, namespace: str, event_time: str) -> list[ExtractedFact]:
+    def extract(
+        self, content: str, *, namespace: str, event_time: str, include_notes: bool = True
+    ) -> list[ExtractedFact]:
         text = content.strip()
         if not text:
             return []
         default_project = _namespace_subject(namespace)
-        clauses = [c.strip() for c in re.split(r"(?<=[.!?。；！])\s+|[\n;；]+", text) if c.strip()]
+        clauses = [c.strip() for c in re.split(r"(?<=[.!?])\s+|(?<=[。！？])|[\n;；]+", text) if c.strip()]
         facts: list[ExtractedFact] = []
         for clause in clauses:
             valid_at = resolve_relative_time(clause, event_time)
             fact = self._extract_clause(clause, default_project, valid_at)
             if fact is not None:
                 facts.append(fact)
-        if not facts:
+        if not facts and include_notes:
             facts.append(
                 ExtractedFact(
                     source_name=default_project,
@@ -213,6 +259,29 @@ class RuleFactExtractor:
             subj = _clean_name(m.group("subj"))
             target = _strip_time_clause(m.group("target"))
             return ExtractedFact(subj, "module", target, "tool", "USES", clause, valid_at, 0.86, False)
+        text = _DECISION_PREFIX.sub("", clause.replace("**", "").replace("`", ""))
+        if text.endswith(("?", "？")):
+            return None
+        if m := _EN_DECISION.match(text) or _ZH_DECISION.match(text):
+            verb = m["verb"].lower()
+            subject = _clean_name(m["subj"] or "")
+            if subject.lower() in {"we", "i", "我", "我们", "项目", "本项目"}:
+                subject = ""
+            if verb in {"must", "必须"}:
+                predicate = "ENFORCES"
+            elif verb in {"require", "requires", "需要", "依赖"}:
+                predicate = "REQUIRES"
+            elif verb.startswith(("decided", "决定")):
+                predicate = "DECIDED"
+            else:
+                predicate = "USES"
+            target = _clean_name(m["target"])
+            if target:
+                return ExtractedFact(
+                    subject or default_project, "module" if subject else "project",
+                    target, "tool" if predicate == "USES" else "decision",
+                    predicate, clause, valid_at, 0.9, verb.startswith("now"),
+                )
         return None
 
 

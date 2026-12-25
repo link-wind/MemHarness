@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -127,21 +128,32 @@ def _file_contains_memharness(path: Path) -> bool:
     return "memharness" in text
 
 
-def _tool_specs(home: Path, workspace_dir: Path) -> list[dict[str, Any]]:
+def _tool_specs(home: Path | None, workspace_dir: Path) -> list[dict[str, Any]]:
+    base = home or Path.home()
+    claude_paths = [base / ".claude.json", base / ".claude" / "settings.json"]
+    codex_home = base / ".codex"
+    if home is None:
+        if config := (os.getenv("CLAUDE_CONFIG_DIR") or "").strip():
+            claude_home = Path(config).expanduser()
+            claude_paths = [claude_home / "settings.json", claude_home / ".claude.json"]
+        if config := (os.getenv("CODEX_HOME") or "").strip():
+            codex_home = Path(config).expanduser()
+
     ws_str = str(workspace_dir)
     stdio_json = json.dumps(
         {"mcpServers": {"memharness": {"command": "memharness", "args": ["mcp", "--workspace", ws_str]}}},
         indent=2,
     )
+    path = json.dumps(ws_str, ensure_ascii=False).replace("\x7f", "\\u007f")
     codex_toml = (
-        f'[mcp_servers.memharness]\ncommand = "memharness"\nargs = ["mcp", "--workspace", "{ws_str}"]'
+        f'[mcp_servers.memharness]\ncommand = "memharness"\nargs = ["mcp", "--workspace", {path}]'
     )
     return [
         {
             "tool": "claude_code",
             "display_name": "Claude Code",
             "transport": "stdio",
-            "paths": [home / ".claude.json", home / ".claude" / "settings.json"],
+            "paths": claude_paths,
             "cli_command": "memharness mcp-install --target claude",
             "mcp_snippet": stdio_json,
         },
@@ -149,7 +161,7 @@ def _tool_specs(home: Path, workspace_dir: Path) -> list[dict[str, Any]]:
             "tool": "codex",
             "display_name": "Codex CLI",
             "transport": "stdio",
-            "paths": [home / ".codex" / "config.toml"],
+            "paths": [codex_home / "config.toml"],
             "cli_command": "memharness mcp-install --target codex",
             "mcp_snippet": codex_toml,
         },
@@ -157,7 +169,7 @@ def _tool_specs(home: Path, workspace_dir: Path) -> list[dict[str, Any]]:
             "tool": "cursor",
             "display_name": "Cursor",
             "transport": "stdio",
-            "paths": [home / ".cursor" / "mcp.json"],
+            "paths": [base / ".cursor" / "mcp.json"],
             "cli_command": "memharness mcp-install --target cursor",
             "mcp_snippet": stdio_json,
         },
@@ -165,7 +177,7 @@ def _tool_specs(home: Path, workspace_dir: Path) -> list[dict[str, Any]]:
             "tool": "t3_code",
             "display_name": "T3 Code",
             "transport": "stdio",
-            "paths": [home / ".t3" / "mcp.json", home / ".t3" / "userdata" / "mcp.json"],
+            "paths": [base / ".t3" / "mcp.json", base / ".t3" / "userdata" / "mcp.json"],
             "cli_command": "memharness mcp-install --target t3",
             "mcp_snippet": stdio_json,
         },
@@ -179,7 +191,6 @@ def probe_connected_tools(
     home: Path | None = None,
 ) -> list[ConnectedToolStatusOut]:
     """Probe local MCP config files and merge with persisted `tool_sync_state`."""
-    base_home = home or Path.home()
     sync_map = {s.tool_id: s for s in store.list_tool_sync_states()}
     episodes = store.list_episodes(limit=5000)
     ep_counts: dict[str, int] = {}
@@ -187,7 +198,7 @@ def probe_connected_tools(
         ep_counts[ep.source_tool] = ep_counts.get(ep.source_tool, 0) + 1
 
     results: list[ConnectedToolStatusOut] = []
-    for spec in _tool_specs(base_home, workspace_dir):
+    for spec in _tool_specs(home, workspace_dir):
         tool_id: ConnectedToolId = spec["tool"]
         paths: list[Path] = spec["paths"]
         configured_path = next((p for p in paths if _file_contains_memharness(p)), None)

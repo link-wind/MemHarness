@@ -22,7 +22,7 @@ METRIC_DEFINITIONS: dict[str, str] = {
     "knowledge_updates": "Mean latest-weighted NDCG@5 (latest gold session relevance=2, older=1)",
     "temporal_reasoning": "Mean Recall@5 over temporal-reasoning questions",
     "abstention": "Abstention Accuracy on _abs unanswerable questions (paired with false_abstention_rate)",
-    "overall_accuracy": "Weighted mean axis_score across all evaluated questions (0-100%)",
+    "overall_accuracy": "Weighted mean retrieval/abstention score across all evaluated questions (0-100%; retrieval_bitemporal mode)",
 }
 
 

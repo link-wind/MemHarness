@@ -14,6 +14,7 @@ interface LongMemEvalViewProps {
 export function LongMemEvalView({ zh, report }: LongMemEvalViewProps) {
   const [highlightedId, setHighlightedId] = useState<LongMemEvalBaseline["id"] | null>(null);
   const [selectedCaseId, setSelectedCaseId] = useState(report.cases[0]?.id ?? "");
+  const bestScore = Math.max(...report.baselines.map((b) => b.overall_accuracy));
   const activeCase = report.cases.find((c) => c.id === selectedCaseId) ?? report.cases[0];
 
   return (
@@ -48,7 +49,11 @@ export function LongMemEvalView({ zh, report }: LongMemEvalViewProps) {
             <thead>
               <tr className="border-b border-border-default text-[11px] text-ink-muted">
                 <th className="py-2 pr-3 font-medium">{zh ? "方案" : "Baseline"}</th>
-                <th className="py-2 px-2 font-medium text-right">{zh ? "总准确率" : "Overall Acc"}</th>
+                <th className="py-2 px-2 font-medium text-right">
+                  {report.eval_mode === "qa_end_to_end"
+                    ? (zh ? "总准确率" : "Overall Acc")
+                    : (zh ? "检索综合分" : "Retrieval Score")}
+                </th>
                 <th className="py-2 px-2 font-medium text-right">Recall@5</th>
                 <th className="py-2 px-2 font-medium text-right">{zh ? "平均 Token" : "Avg Tokens"}</th>
                 {EVAL_AXES.map((axis) => (
@@ -58,7 +63,9 @@ export function LongMemEvalView({ zh, report }: LongMemEvalViewProps) {
             </thead>
             <tbody>
               {report.baselines.map((b) => {
-                const isBest = b.id === "memharness_bitemporal";
+                const isBest = b.overall_accuracy === bestScore;
+                // Older reports counted the entire haystack in avg_context_tokens.
+                const contextTokens = b.id === "full_context" && b.window_tokens ? b.window_tokens : b.avg_context_tokens;
                 return (
                   <tr
                     key={b.id}
@@ -72,7 +79,7 @@ export function LongMemEvalView({ zh, report }: LongMemEvalViewProps) {
                     <td className="py-2.5 pr-3 whitespace-nowrap">{bi(b.label, zh)}</td>
                     <td className="py-2.5 px-2 text-right font-mono tabular-nums">{b.overall_accuracy.toFixed(1)}%</td>
                     <td className="py-2.5 px-2 text-right font-mono tabular-nums">{b.recall_at_5.toFixed(1)}%</td>
-                    <td className="py-2.5 px-2 text-right font-mono tabular-nums">{b.avg_context_tokens.toLocaleString()}</td>
+                    <td className="py-2.5 px-2 text-right font-mono tabular-nums">{contextTokens.toLocaleString()}</td>
                     {EVAL_AXES.map((axis) => (
                       <td key={axis.key} className="py-2.5 px-1.5 text-right font-mono tabular-nums">
                         {b.scores[axis.key]}

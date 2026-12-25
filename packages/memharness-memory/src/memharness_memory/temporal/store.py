@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import json
-import uuid
+import sqlite3
+import threading
+from collections.abc import Iterator, Sequence
+from contextlib import closing, contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
-from .consolidator import (
-    ConflictJudge,
-    find_conflicting_edges,
-    resolve_or_create_entity,
-    soft_invalidate_edges,
-)
-from .embeddings import Embedder, LocalHybridEmbedder, pack_vector, segment_for_fts
+from .batch_ingest import EpisodeWriter
+from .consolidator import ConflictJudge
+from .embeddings import Embedder, LocalHybridEmbedder
 from .extractor import FactExtractor, RuleFactExtractor
 from .models import (
     ConflictAuditItem,
@@ -39,7 +38,6 @@ from .store_queries import (
     query_episodes,
     query_tool_sync_states,
     row_to_edge,
-    row_to_episode,
 )
 
 __all__ = ["EDGE_SELECT", "TemporalMemoryStore", "ns_matches", "row_to_edge"]
@@ -55,21 +53,48 @@ class TemporalMemoryStore:
         embedder: Embedder | None = None,
         extractor: FactExtractor | None = None,
         conflict_judge: ConflictJudge | None = None,
+        read_only: bool = False,
     ) -> None:
         self.db_path = str(db_path)
         self.embedder: Embedder = embedder or LocalHybridEmbedder()
         self.extractor: FactExtractor = extractor or RuleFactExtractor()
         self.conflict_judge = conflict_judge
-        self.conn = connect_temporal_db(db_path)
+        self._lock = threading.RLock()
+        self._read_only = read_only
+        self.conn = connect_temporal_db(db_path, read_only=read_only)
 
     def close(self) -> None:
-        self.conn.close()
+        with self._lock:
+            if self.db_path != ":memory:" and not self._read_only:
+                with suppress(sqlite3.Error):
+                    self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            self.conn.close()
+
+    def backup_to(self, dest_path: Path) -> None:
+        with self._lock, closing(sqlite3.connect(dest_path)) as destination:
+            self.conn.backup(destination)
+
+    def check_integrity(self) -> bool:
+        with self._lock:
+            row = self.conn.execute("PRAGMA integrity_check(1)").fetchone()
+            return row is not None and row[0] == "ok"
+
+    @contextmanager
+    def _write(self) -> Iterator[None]:
+        # Serialize read-modify-write (including external_id checks) across connections.
+        with self._lock, self.conn:
+            if not self.conn.in_transaction:
+                self.conn.execute("BEGIN IMMEDIATE")
+            yield
 
     def __enter__(self) -> TemporalMemoryStore:
         return self
 
     def __exit__(self, *_args: object) -> None:
         self.close()
+
+    def _writer(self) -> EpisodeWriter:
+        return EpisodeWriter(self.conn, self.embedder, self.extractor, self.conflict_judge)
 
     def ingest_episode(
         self,
@@ -83,140 +108,37 @@ class TemporalMemoryStore:
         metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Persist an episode, extract/resolve entities, soft-invalidate conflicts, and index FTS."""
-        if external_id is not None:
-            existing = self.conn.execute(
-                "SELECT * FROM episodes WHERE external_id = ?", (external_id,)
-            ).fetchone()
-            if existing is not None:
-                edge_rows = self.conn.execute(
-                    f"{EDGE_SELECT} WHERE fe.source_episode_id = ? ORDER BY fe.created_at",
-                    (existing["id"],),
-                ).fetchall()
-                return {
-                    "episode": row_to_episode(existing),
-                    "created_edges": [row_to_edge(r) for r in edge_rows],
-                    "invalidated_edge_ids": [],
-                    "deduplicated": True,
-                }
-
-        norm_event = normalize_iso(event_time) if event_time else now_iso()
-        ingested = now_iso()
-        episode_id = f"ep_{uuid.uuid4().hex[:12]}"
-        meta_json = json.dumps(metadata or {}, ensure_ascii=False)
-        norm_ns = namespace.strip().rstrip("/") or "mem://general"
-
-        self.conn.execute(
-            """
-            INSERT INTO episodes (id, source_tool, namespace, content, event_time, ingested_at, external_id, metadata_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (episode_id, source_tool, norm_ns, content, norm_event, ingested, external_id, meta_json),
-        )
-        extracted = (
-            facts
-            if facts is not None
-            else self.extractor.extract(content, namespace=norm_ns, event_time=norm_event)
-        )
-        created_edges: list[TemporalFactEdge] = []
-        invalidated_all: list[str] = []
-
-        for fact in extracted:
-            edge, conflicts = self._insert_fact(fact, episode_id, norm_ns, source_tool, norm_event, ingested)
-            created_edges.append(edge)
-            invalidated_all.extend(conflicts)
-
-        self.conn.commit()
-        episode = TemporalEpisode(
-            episode_id, source_tool, norm_ns, content, norm_event, ingested, external_id, dict(metadata or {})
-        )
-        return {
-            "episode": episode,
-            "created_edges": created_edges,
-            "invalidated_edge_ids": invalidated_all,
-            "deduplicated": False,
-        }
-
-    def _insert_fact(
-        self,
-        fact: ExtractedFact,
-        episode_id: str,
-        namespace: str,
-        source_tool: ToolSource,
-        event_time: str,
-        ingested: str,
-    ) -> tuple[TemporalFactEdge, list[str]]:
-        src = resolve_or_create_entity(self.conn, fact.source_name, fact.source_kind, self.embedder, ingested)
-        tgt = resolve_or_create_entity(self.conn, fact.target_name, fact.target_kind, self.embedder, ingested)
-        fact_valid = normalize_iso(fact.valid_at) if fact.valid_at else event_time
-        new_vec = self.embedder.embed(f"{src.name} {fact.predicate} {tgt.name} {fact.fact_text}")
-        conflicts = find_conflicting_edges(
-            self.conn,
-            src.id,
-            tgt.id,
-            fact.predicate,
-            fact.fact_text,
-            namespace,
-            new_vec,
-            exclusive_predicate=fact.exclusive_predicate,
-            judge_fn=self.conflict_judge,
-        )
-        edge_id = f"edge_{uuid.uuid4().hex[:12]}"
-        self.conn.execute(
-            """
-            INSERT INTO fact_edges (
-                id, source_id, target_id, predicate, fact_text, namespace,
-                source_tool, source_episode_id, confidence, valid_at, invalid_at,
-                created_at, expired_at, superseded_by, embedding, metadata_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, ?, '{}')
-            """,
-            (
-                edge_id,
-                src.id,
-                tgt.id,
-                fact.predicate,
-                fact.fact_text,
-                namespace,
-                source_tool,
-                episode_id,
-                fact.confidence,
-                fact_valid,
-                ingested,
-                pack_vector(new_vec),
-            ),
-        )
-        self.conn.execute(
-            "INSERT INTO fact_fts (edge_id, fact_text, predicate, entities_text, namespace) VALUES (?, ?, ?, ?, ?)",
-            (
-                edge_id,
-                segment_for_fts(fact.fact_text),
-                segment_for_fts(fact.predicate.replace("_", " ")),
-                segment_for_fts(f"{src.name} {tgt.name}"),
-                segment_for_fts(namespace.removeprefix("mem://").replace("/", " ")),
-            ),
-        )
-        if conflicts:
-            soft_invalidate_edges(
-                self.conn, conflicts, invalid_at=fact_valid, expired_at=ingested, superseded_by=edge_id
+        with self._write():
+            return self._writer().ingest(
+                content, source_tool=source_tool, namespace=namespace, event_time=event_time,
+                external_id=external_id, facts=facts, metadata=metadata,
             )
-        edge = TemporalFactEdge(
-            id=edge_id,
-            source_id=src.id,
-            target_id=tgt.id,
-            source_name=src.name,
-            target_name=tgt.name,
-            predicate=fact.predicate,
-            fact_text=fact.fact_text,
-            namespace=namespace,
-            source_tool=source_tool,
-            source_episode_id=episode_id,
-            confidence=fact.confidence,
-            valid_at=fact_valid,
-            invalid_at=None,
-            created_at=ingested,
-            expired_at=None,
-            superseded_by=None,
-        )
-        return edge, conflicts
+
+    def ingest_episodes_batch(
+        self, items: Sequence[dict[str, Any]], *, extract_facts: bool = True
+    ) -> dict[str, Any]:
+        """Atomically index episodes in event order, returning results in input order.
+
+        Dialogue batches index unstructured turns as episodes and only create
+        structured rule edges. Explicit facts bypass automatic extraction.
+        """
+        stamp = now_iso()
+        ordered = [dict(item, event_time=normalize_iso(item.get("event_time") or stamp)) for item in items]
+        results: list[dict[str, Any]] = [{} for _ in items]
+        with self._write():
+            writer = self._writer()
+            for index, values in sorted(enumerate(ordered), key=lambda pair: pair[1]["event_time"]):
+                if not extract_facts and values.get("facts") is None:
+                    values["facts"] = []
+                role = (values.get("metadata") or {}).get("role")
+                results[index] = writer.ingest(**values, dialogue=role in ("user", "assistant"))
+        created = [r for r in results if not r["deduplicated"]]
+        return {
+            "episodes": [r["episode"] for r in results],
+            "created_edges": [edge for r in created for edge in r["created_edges"]],
+            "invalidated_edge_ids": [eid for r in created for eid in r["invalidated_edge_ids"]],
+            "deduplicated": len(results) - len(created),
+        }
 
     def snapshot_as_of(
         self,
@@ -227,11 +149,15 @@ class TemporalMemoryStore:
     ) -> dict[str, Any]:
         """Return active and (optionally) invalidated edges and entities at point-in-time `as_of`."""
         eff = normalize_iso(as_of) if as_of else now_iso()
-        rows = self.conn.execute(f"{EDGE_SELECT} ORDER BY fe.valid_at, fe.created_at").fetchall()
+        rows = self.conn.execute(
+            f"{EDGE_SELECT} JOIN episodes ep ON ep.id = fe.source_episode_id "
+            "WHERE ep.event_time <= ? AND fe.valid_at <= ? ORDER BY fe.valid_at, fe.created_at",
+            (eff, eff),
+        )
         active: list[TemporalFactEdge] = []
         invalidated: list[TemporalFactEdge] = []
         for row in rows:
-            if not ns_matches(str(row["namespace"]), namespace) or str(row["valid_at"]) > eff:
+            if not ns_matches(str(row["namespace"]), namespace):
                 continue
             edge = row_to_edge(row)
             if is_edge_active_at(edge.valid_at, edge.invalid_at, edge.expired_at, eff):
@@ -249,32 +175,32 @@ class TemporalMemoryStore:
         }
 
     def soft_invalidate_edge(self, edge_id: str, *, reason: str = "") -> TemporalFactEdge:
-        row = self.conn.execute("SELECT metadata_json FROM fact_edges WHERE id = ?", (edge_id,)).fetchone()
-        if row is None:
-            raise KeyError(f"Unknown edge id: {edge_id}")
-        meta = json.loads(row["metadata_json"] or "{}")
-        if reason:
-            meta["invalidation_reason"] = reason
-        stamp = now_iso()
-        self.conn.execute(
-            "UPDATE fact_edges SET invalid_at = ?, expired_at = ?, metadata_json = ? WHERE id = ?",
-            (stamp, stamp, json.dumps(meta, ensure_ascii=False), edge_id),
-        )
-        self.conn.commit()
-        return fetch_edge(self.conn, edge_id)
+        with self._write():
+            row = self.conn.execute("SELECT metadata_json FROM fact_edges WHERE id = ?", (edge_id,)).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown edge id: {edge_id}")
+            meta = json.loads(row["metadata_json"] or "{}")
+            if reason:
+                meta["invalidation_reason"] = reason
+            stamp = now_iso()
+            self.conn.execute(
+                "UPDATE fact_edges SET invalid_at = ?, expired_at = ?, metadata_json = ? WHERE id = ?",
+                (stamp, stamp, json.dumps(meta, ensure_ascii=False), edge_id),
+            )
+            return fetch_edge(self.conn, edge_id)
 
     def restore_edge(self, edge_id: str) -> TemporalFactEdge:
-        row = self.conn.execute("SELECT metadata_json FROM fact_edges WHERE id = ?", (edge_id,)).fetchone()
-        if row is None:
-            raise KeyError(f"Unknown edge id: {edge_id}")
-        meta = json.loads(row["metadata_json"] or "{}")
-        meta.pop("invalidation_reason", None)
-        self.conn.execute(
-            "UPDATE fact_edges SET invalid_at = NULL, expired_at = NULL, superseded_by = NULL, metadata_json = ? WHERE id = ?",
-            (json.dumps(meta, ensure_ascii=False), edge_id),
-        )
-        self.conn.commit()
-        return fetch_edge(self.conn, edge_id)
+        with self._write():
+            row = self.conn.execute("SELECT metadata_json FROM fact_edges WHERE id = ?", (edge_id,)).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown edge id: {edge_id}")
+            meta = json.loads(row["metadata_json"] or "{}")
+            meta.pop("invalidation_reason", None)
+            self.conn.execute(
+                "UPDATE fact_edges SET invalid_at = NULL, expired_at = NULL, superseded_by = NULL, metadata_json = ? WHERE id = ?",
+                (json.dumps(meta, ensure_ascii=False), edge_id),
+            )
+            return fetch_edge(self.conn, edge_id)
 
     def entity_timeline(
         self, entity_query: str, *, start_time: str | None = None, end_time: str | None = None
@@ -295,21 +221,21 @@ class TemporalMemoryStore:
     def record_tool_sync(
         self, tool_id: str, status: str, episode_count: int, config_path: str = ""
     ) -> ToolSyncState:
-        stamp = now_iso()
-        self.conn.execute(
-            """
-            INSERT INTO tool_sync_state (tool_id, status, last_synced_at, episode_count, config_path)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(tool_id) DO UPDATE SET
-                status = excluded.status,
-                last_synced_at = excluded.last_synced_at,
-                episode_count = excluded.episode_count,
-                config_path = excluded.config_path
-            """,
-            (tool_id, status, stamp, episode_count, config_path),
-        )
-        self.conn.commit()
-        return ToolSyncState(tool_id, status, stamp, episode_count, config_path)
+        with self._write():
+            stamp = now_iso()
+            self.conn.execute(
+                """
+                INSERT INTO tool_sync_state (tool_id, status, last_synced_at, episode_count, config_path)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(tool_id) DO UPDATE SET
+                    status = excluded.status,
+                    last_synced_at = excluded.last_synced_at,
+                    episode_count = excluded.episode_count,
+                    config_path = excluded.config_path
+                """,
+                (tool_id, status, stamp, episode_count, config_path),
+            )
+            return ToolSyncState(tool_id, status, stamp, episode_count, config_path)
 
     def list_tool_sync_states(self) -> list[ToolSyncState]:
         return query_tool_sync_states(self.conn)

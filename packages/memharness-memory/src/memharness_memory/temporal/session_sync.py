@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -63,7 +64,7 @@ class SessionSyncSummary:
         }
 
 
-def _slugify(raw: str) -> str:
+def project_slug(raw: str) -> str:
     cleaned = _SLUG_RE.sub("-", raw.strip().lower()).strip("-")
     return cleaned[:48] if cleaned else "general"
 
@@ -71,7 +72,7 @@ def _slugify(raw: str) -> str:
 def _infer_project_slug(path: Path, root: Path, record: dict[str, Any]) -> str:
     cwd = record.get("cwd") or record.get("payload", {}).get("cwd") if isinstance(record.get("payload"), dict) else record.get("cwd")
     if isinstance(cwd, str) and cwd.strip():
-        return _slugify(Path(cwd).name)
+        return project_slug(Path(cwd).name)
     try:
         rel_parts = path.relative_to(root).parts
     except ValueError:
@@ -80,9 +81,9 @@ def _infer_project_slug(path: Path, root: Path, record: dict[str, Any]) -> str:
         folder = rel_parts[0]
         if folder.startswith("-") and "-" in folder[1:]:
             tail = [p for p in folder.split("-") if p][-1]
-            return _slugify(tail)
-        return _slugify(folder)
-    return _slugify(path.stem)
+            return project_slug(tail)
+        return project_slug(folder)
+    return project_slug(path.stem)
 
 
 def _extract_text_from_content(content: Any) -> str:
@@ -218,10 +219,10 @@ def _sync_tool_dir(
                 external_id=ext_id,
                 metadata={"role": role, "session_file": path.name, "line_idx": line_idx},
             )
-            file_turns += 1
             if res["deduplicated"]:
                 dedup += 1
             else:
+                file_turns += 1
                 imported += 1
                 created_edges += len(res["created_edges"])
                 remaining -= 1
@@ -229,6 +230,11 @@ def _sync_tool_dir(
         ep_count = len(store.list_episodes(source_tool=tool, limit=5000))
         store.record_tool_sync(tool, "connected", ep_count, config_path=str(root))
     return scanned, imported, dedup, skipped, created_edges, errors
+
+
+def _config_dir(variable: str, default: str) -> Path:
+    override = (os.getenv(variable) or "").strip()
+    return Path(override).expanduser() if override else Path.home() / default
 
 
 def sync_local_sessions(
@@ -241,8 +247,8 @@ def sync_local_sessions(
     codex_dir: Path | str | None = None,
 ) -> SessionSyncSummary:
     """Incrementally import local Claude Code and/or Codex CLI JSONL session transcripts."""
-    c_root = Path(claude_dir) if claude_dir is not None else Path.home() / ".claude" / "projects"
-    x_root = Path(codex_dir) if codex_dir is not None else Path.home() / ".codex" / "sessions"
+    c_root = Path(claude_dir) if claude_dir is not None else _config_dir("CLAUDE_CONFIG_DIR", ".claude") / "projects"
+    x_root = Path(codex_dir) if codex_dir is not None else _config_dir("CODEX_HOME", ".codex") / "sessions"
     targets: list[tuple[ToolSource, Path, Any]] = []
     if source in {"all", "claude"}:
         targets.append(("claude_code", c_root, _parse_claude_turn))

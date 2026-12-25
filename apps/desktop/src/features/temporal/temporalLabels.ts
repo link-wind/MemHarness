@@ -98,6 +98,12 @@ export const BASELINE_STROKE: Record<LongMemEvalBaseline["id"], { stroke: string
 };
 
 export const RELATION_LABELS: Record<string, BilingualText> = {
+  LIVES_IN: { zh: "居住于", en: "LIVES_IN" },
+  WORKS_AT: { zh: "任职于", en: "WORKS_AT" },
+  WORKS_ON: { zh: "参与", en: "WORKS_ON" },
+  PREFERS: { zh: "偏好", en: "PREFERS" },
+  REQUIRES: { zh: "需要", en: "REQUIRES" },
+  RECORDED_NOTE: { zh: "记录笔记", en: "RECORDED_NOTE" },
   USES: { zh: "使用", en: "USES" },
   DECIDED: { zh: "决策", en: "DECIDED" },
   STORED_IN: { zh: "存储于", en: "STORED_IN" },

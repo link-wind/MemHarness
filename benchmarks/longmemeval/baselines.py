@@ -12,13 +12,11 @@ from memharness_memory.temporal.embeddings import (
 )
 from memharness_memory.temporal.retrieval_helpers import estimate_tokens
 
-from .bitemporal_engine import run_bitemporal
+from .bitemporal_engine import BUDGET_TOKENS, TOP_K, run_bitemporal
 from .loader import QuestionInput
-from .metrics import BaselineOutcome, haystack_total_tokens, session_text
+from .metrics import BaselineOutcome, session_text
 
 BASELINE_IDS = ("full_context", "flat_vector", "bm25_vector", "memharness_bitemporal")
-TOP_K = 5
-BUDGET_TOKENS = 1500
 RECENCY_WINDOW_TOKENS = 4096
 _RRF_K = 60.0
 
@@ -49,8 +47,7 @@ def _pack_session_budget(
 
 
 def run_full_context_recency(inp: QuestionInput) -> BaselineOutcome:
-    """Measure exact full-haystack token cost and simulate a 4k-token recency window."""
-    full_tokens = haystack_total_tokens(inp.haystack_sessions)
+    """Keep the latest sessions that fit, clipping an oversized first session."""
     order = sorted(
         range(len(inp.haystack_session_ids)),
         key=lambda i: inp.haystack_dates[i],
@@ -67,16 +64,16 @@ def run_full_context_recency(inp: QuestionInput) -> BaselineOutcome:
         if not chosen:
             top_snip = _snippet(txt)
         chosen.append(inp.haystack_session_ids[idx])
-        win_tokens += toks
+        win_tokens += min(toks, RECENCY_WINDOW_TOKENS)
         if len(chosen) >= TOP_K:
             break
     return BaselineOutcome(
         retrieved_session_ids=chosen,
-        context_tokens=full_tokens,
-        window_tokens=min(win_tokens, RECENCY_WINDOW_TOKENS) if win_tokens > RECENCY_WINDOW_TOKENS else win_tokens,
+        context_tokens=win_tokens,
+        window_tokens=win_tokens,
         abstained=False,
         top_snippet=top_snip,
-        detail=f"Full haystack={full_tokens:,} tok; recency window kept {len(chosen)} most recent session(s).",
+        detail=f"Recency window kept {len(chosen)} session(s) using {win_tokens:,} tokens.",
     )
 
 

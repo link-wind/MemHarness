@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { MemCanvasApiClient } from "../../api/client";
@@ -6,6 +6,7 @@ import { ActivityRail } from "../../components/ActivityRail";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { MemoryHubPage } from "./MemoryHubPage";
 import { TemporalGraphCanvas } from "./TemporalGraphCanvas";
+import { adaptLiveSnapshot, type ApiTemporalSnapshot } from "./temporalLiveAdapter";
 import { MOCK_EDGES } from "./temporalMockEdges";
 import { MOCK_ENTITIES, TEMPORAL_MILESTONES } from "./temporalMockGraph";
 import { filterGraphAsOf } from "./temporalService";
@@ -20,7 +21,7 @@ it("renders MemoryHubPage in both Chinese and English with preview dataset indic
   useWorkspaceStore.setState({ locale: "zh", client: null });
   const { rerender } = render(<MemoryHubPage />);
   expect(screen.getByRole("heading", { name: "时序记忆中枢" })).toBeVisible();
-  expect(screen.getByText(/Preview Dataset/)).toBeVisible();
+  expect(screen.getByText("Preview Dataset · 离线预览模式")).toBeVisible();
   expect(screen.getByRole("tab", { name: "时序图谱" })).toBeVisible();
   expect(screen.getByRole("tab", { name: "跨工具接入" })).toBeVisible();
   expect(screen.getByRole("tab", { name: "检索 X 光" })).toBeVisible();
@@ -28,6 +29,7 @@ it("renders MemoryHubPage in both Chinese and English with preview dataset indic
 
   useWorkspaceStore.setState({ locale: "en" });
   rerender(<MemoryHubPage />);
+  expect(screen.getByText("Preview Dataset · Backend Offline")).toBeVisible();
   expect(screen.getByRole("heading", { name: "Temporal Memory Hub" })).toBeVisible();
   expect(screen.getByRole("tab", { name: "Temporal Graph" })).toBeVisible();
   expect(screen.getByRole("tab", { name: "Cross-Tool MCP" })).toBeVisible();
@@ -252,7 +254,10 @@ it("separates parallel curved edge labels in TemporalGraphCanvas so they do not 
   expect(dist).toBeGreaterThan(60);
 });
 
-it("renders verified live LongMemEval_S badge and real metrics when /api/temporal/eval responds", async () => {
+it.each([
+  ["retrieval_bitemporal", "Retrieval Score"],
+  ["qa_end_to_end", "Overall Acc"],
+])("renders LongMemEval_S metrics for %s", async (mode, header) => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
     if (url.endsWith("/api/temporal/eval")) {
@@ -266,21 +271,22 @@ it("renders verified live LongMemEval_S badge and real metrics when /api/tempora
             en: "Official LongMemEval_S · 500 Questions (Retrieval + Bi-Temporal Eval)",
           },
           total_questions: 500,
-          eval_mode: "retrieval_bitemporal",
+          eval_mode: mode,
           is_preview: false,
           avg_full_haystack_tokens: 112000,
           baselines: [
             {
               id: "full_context",
-              label: { zh: "Recency Window (4k) / Full Ref", en: "Recency Window (4k) / Full Ref" },
+              label: { zh: "最近窗口 (4k)", en: "Recency Window (4k)" },
               overall_accuracy: 10.0,
               recall_at_5: 12.0,
               avg_context_tokens: 112000,
+              window_tokens: 3074,
               scores: { info_extraction: 10, multi_session: 5, knowledge_updates: 8, temporal_reasoning: 9, abstention: 0 },
             },
             {
               id: "memharness_bitemporal",
-              label: { zh: "MemHarness Bi-Temporal", en: "MemHarness Bi-Temporal" },
+              label: { zh: "MemHarness 双时态图谱 (生产引擎)", en: "MemHarness Bi-Temporal (Live Engine)" },
               overall_accuracy: 81.2,
               recall_at_5: 88.5,
               avg_context_tokens: 920,
@@ -303,6 +309,74 @@ it("renders verified live LongMemEval_S badge and real metrics when /api/tempora
   await waitFor(() => {
     expect(screen.getByText("Verified Official LongMemEval_S · 500 Questions")).toBeVisible();
   });
+  expect(screen.getByRole("columnheader", { name: header })).toBeVisible();
+  expect(screen.getByRole("cell", { name: (3074).toLocaleString() })).toBeVisible();
   expect(screen.getByText("81.2%")).toBeVisible();
   expect(screen.getByText("920")).toBeVisible();
+});
+
+function liveSnapshot(label: string): ApiTemporalSnapshot {
+  return {
+    is_live: true, as_of: "2026-12-25T08:00:00Z", entities: [], edges: [], episodes: [],
+    active_edges: [], invalidated_edges: [], tools: [],
+    namespaces: [{ uri: "mem://" + label, label, count: 0, children: [] }],
+  };
+}
+
+const workspace = { workspace_dir: "/first", name: "Project", canvas_count: 0, capsule_count: 0 };
+
+async function renderLiveHub() {
+  const snapshot = vi.fn(async () => Response.json(liveSnapshot("First namespace")));
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+    String(input).endsWith("/api/temporal/snapshot") ? snapshot() : new Response(null, { status: 404 }),
+  );
+  const client = new MemCanvasApiClient({ mode: "web", baseUrl: "http://localhost", token: null });
+  useWorkspaceStore.setState({ client, workspace, locale: "en" });
+  render(<MemoryHubPage />);
+  fireEvent.click(screen.getByRole("tab", { name: "Cross-Tool MCP" }));
+  expect(await screen.findByText("First namespace")).toBeVisible();
+  return snapshot;
+}
+
+it("reloads the same connection on directory and project changes and ignores late snapshots", async () => {
+  const snapshot = await renderLiveHub();
+  let finish!: (response: Response) => void;
+  snapshot.mockImplementationOnce(() => new Promise<Response>((resolve) => { finish = resolve; }));
+  act(() => { window.dispatchEvent(new Event("memharness:temporal-updated")); });
+  expect(snapshot).toHaveBeenCalledTimes(2);
+
+  const second = { ...workspace, workspace_dir: "/second" };
+  snapshot.mockResolvedValueOnce(Response.json(liveSnapshot("Second namespace")));
+  act(() => useWorkspaceStore.setState({ workspace: second }));
+  expect(await screen.findByText("Second namespace")).toBeVisible();
+  await act(async () => finish(Response.json(liveSnapshot("Stale namespace"))));
+  expect(screen.getByText("Second namespace")).toBeVisible();
+
+  snapshot.mockResolvedValueOnce(Response.json(liveSnapshot("Another project")));
+  act(() => useWorkspaceStore.setState({ workspace: { ...second, project_id: "another" } }));
+  expect(await screen.findByText("Another project")).toBeVisible();
+  expect(snapshot).toHaveBeenCalledTimes(4);
+});
+
+it("refreshes on temporal updates and removes the listener on unmount", async () => {
+  const snapshot = await renderLiveHub();
+  snapshot.mockResolvedValueOnce(Response.json(liveSnapshot("Updated namespace")));
+  fireEvent(window, new Event("memharness:temporal-updated"));
+  expect(await screen.findByText("Updated namespace")).toBeVisible();
+  cleanup();
+  fireEvent(window, new Event("memharness:temporal-updated"));
+  expect(snapshot).toHaveBeenCalledTimes(2);
+});
+
+it("preserves extractor predicates, normalizes custom relations and defaults only blank input", () => {
+  const api = liveSnapshot("Facts");
+  const known = ["LIVES_IN", "WORKS_AT", "WORKS_ON", "PREFERS", "REQUIRES", "RECORDED_NOTE"];
+  api.edges = [...known, "REPLACED_BY", " replaced   by ", "  "].map((predicate, i) => ({
+    id: String(i), predicate, source_id: "a", target_id: "b", source_name: "A", target_name: "B",
+    fact_text: "A relates to B", namespace: "mem://Facts", source_tool: "manual", source_episode_id: "ep",
+    confidence: 1, valid_at: api.as_of, created_at: api.as_of, invalid_at: null, expired_at: null, superseded_by: null,
+  }));
+  expect(adaptLiveSnapshot(api).edges.map((edge) => edge.relation)).toEqual([
+    ...known, "REPLACED_BY", "REPLACED_BY", "USES",
+  ]);
 });

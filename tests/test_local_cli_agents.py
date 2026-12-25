@@ -21,6 +21,8 @@ def install(tmp_path, monkeypatch, agent, body):
 
 
 def test_account_queries_are_explicit_and_do_not_need_gateway(tmp_path, monkeypatch):
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     old = tmp_path / "providers.toml"
     old.write_text("[invalid")
     monkeypatch.setenv("MEMCANVAS_PROVIDERS_TOML", str(old))

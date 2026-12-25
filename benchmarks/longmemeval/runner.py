@@ -24,10 +24,12 @@ from .metrics import (
 )
 
 BASELINE_LABELS: dict[str, dict[str, str]] = {
-    "full_context": {"zh": "Recency Window (4k) / Full Ref", "en": "Recency Window (4k) / Full Ref"},
-    "flat_vector": {"zh": "Flat Vector RAG", "en": "Flat Vector RAG"},
-    "bm25_vector": {"zh": "BM25 + Vector", "en": "BM25 + Vector"},
-    "memharness_bitemporal": {"zh": "MemHarness Bi-Temporal", "en": "MemHarness Bi-Temporal"},
+    "full_context": {"zh": "最近窗口 (4k)", "en": "Recency Window (4k)"},
+    "flat_vector": {"zh": "Flat Vector RAG (会话级)", "en": "Flat Vector RAG (Session)"},
+    "bm25_vector": {"zh": "BM25 + Vector (会话级 RRF)", "en": "BM25 + Vector (Session RRF)"},
+    "memharness_bitemporal": {
+        "zh": "MemHarness 双时态图谱 (生产引擎)", "en": "MemHarness Bi-Temporal (Live Engine)"
+    },
 }
 
 
@@ -120,6 +122,8 @@ def run_benchmark(
     eval_mode: str = "retrieval_bitemporal",
 ) -> dict[str, Any]:
     """Evaluate all questions across all 4 baselines in parallel."""
+    if eval_mode != "retrieval_bitemporal":
+        raise ValueError("This runner only evaluates retrieval and abstention.")
     t0 = time.perf_counter()
     n_workers = workers if workers > 0 else min(8, max(1, (os.cpu_count() or 4) - 2))
     all_full_tokens: list[int] = []
@@ -174,13 +178,13 @@ def run_benchmark(
 
 def _print_summary(report: dict[str, Any]) -> None:
     print(f"\nLongMemEval_S ({report['total_questions']} questions, {report['elapsed_seconds']}s, mode={report['eval_mode']})")
-    hdr = f"{'Baseline':<26} {'Overall':>7} {'R@5':>6} {'NDCG@5':>7} {'Tok':>7} {'IE':>6} {'MS':>6} {'KU':>6} {'TR':>6} {'AB':>6} {'F-Abs':>6}"
+    hdr = f"{'Baseline':<36} {'Score':>7} {'R@5':>6} {'NDCG@5':>7} {'Tok':>7} {'IE':>6} {'MS':>6} {'KU':>6} {'TR':>6} {'AB':>6} {'F-Abs':>6}"
     print(hdr)
     print("-" * len(hdr))
     for b in report["baselines"]:
         s = b["scores"]
         print(
-            f"{b['id']:<26} {b['overall_accuracy']:>6.1f}% {b['recall_at_5']:>5.1f}% "
+            f"{b['label']['en']:<36} {b['overall_accuracy']:>6.1f}% {b['recall_at_5']:>5.1f}% "
             f"{b['ndcg_at_5']:>6.1f}% {b['avg_context_tokens']:>7,} "
             f"{s['info_extraction']:>6.1f} {s['multi_session']:>6.1f} {s['knowledge_updates']:>6.1f} "
             f"{s['temporal_reasoning']:>6.1f} {s['abstention']:>6.1f} {b['false_abstention_rate']:>5.1f}%"
@@ -194,14 +198,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=0, help="0 = full 500 questions; >0 = stratified sample.")
     parser.add_argument("--workers", type=int, default=0, help="0 = auto (up to 8 CPU cores).")
     parser.add_argument("--mode", choices=["retrieval", "qa"], default="retrieval")
-    parser.add_argument("--driver", default=None, help="Optional CLI/LLM driver hook for --mode qa.")
+    parser.add_argument("--driver", default=None, help="Reserved for QA compatibility. Retrieval runs do not invoke a driver.")
     args = parser.parse_args(argv)
 
     questions = stratified_sample(load_dataset(args.dataset), args.limit)
-    if args.mode == "qa" and not args.driver:
-        print("Note: --mode qa requires --driver <cmd>; running retrieval_bitemporal evaluation.")
-    eval_mode = "qa_end_to_end" if (args.mode == "qa" and args.driver) else "retrieval_bitemporal"
-    report = run_benchmark(questions, workers=args.workers, eval_mode=eval_mode)
+    if args.mode == "qa":
+        print("QA grading is unavailable. Running retrieval_bitemporal evaluation only.")
+    report = run_benchmark(questions, workers=args.workers)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     _print_summary(report)

@@ -9,10 +9,10 @@ import re
 import urllib.request
 from array import array
 from collections.abc import Sequence
+from functools import lru_cache
 from typing import Protocol
 
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_]+|[\u4e00-\u9fff]+")
-_LATIN_RE = re.compile(r"^[A-Za-z0-9_]+$")
 
 _STOPWORDS = frozenset(
     {
@@ -81,9 +81,8 @@ class Embedder(Protocol):
 def tokenize_bilingual(text: str) -> list[str]:
     """Extract lowercase Latin/digit words and overlapping CJK unigrams + bigrams."""
     tokens: list[str] = []
-    for match in _TOKEN_RE.finditer(text):
-        chunk = match.group(0)
-        if _LATIN_RE.match(chunk):
+    for chunk in _TOKEN_RE.findall(text):
+        if chunk.isascii():
             tokens.append(chunk.lower())
         else:
             chars = list(chunk)
@@ -102,6 +101,8 @@ def content_tokens(text: str) -> list[str]:
 
 def segment_for_fts(text: str) -> str:
     """Space-join bilingual tokens for reliable English + Chinese SQLite FTS5 indexing."""
+    if text.isascii():
+        return " ".join(_TOKEN_RE.findall(text.lower()))
     return " ".join(tokenize_bilingual(text))
 
 
@@ -142,6 +143,19 @@ def _l2_normalize(vec: array[float]) -> array[float]:
     return array("f", (v * inv for v in vec))
 
 
+@lru_cache(maxsize=32768)
+def _word_features(word: str, dim: int) -> tuple[tuple[int, float], ...]:
+    """Reuse signed word and trigram projections across turns, regardless of corpus."""
+    idx, sign = _signed_hash(f"w:{word}", dim)
+    features = [(idx, sign * (0.12 if word in _STOPWORDS else 1.4))]
+    if len(word) >= 4 and word not in _STOPWORDS:
+        padded = f"<{word}>"
+        for i in range(len(word)):
+            idx, sign = _signed_hash(f"g:{padded[i : i + 3]}", dim)
+            features.append((idx, sign * 0.45))
+    return tuple(features)
+
+
 class LocalHybridEmbedder:
     """Zero-dependency signed feature-hashing embedder over words, n-grams, and CJK bigrams."""
 
@@ -151,21 +165,11 @@ class LocalHybridEmbedder:
         self.dim = dim
 
     def embed(self, text: str) -> array[float]:
-        vec = array("f", [0.0] * self.dim)
-        if not text or not text.strip():
-            return vec
-        for match in _TOKEN_RE.finditer(text):
-            chunk = match.group(0)
-            if _LATIN_RE.match(chunk):
-                word = chunk.lower()
-                weight = 0.12 if word in _STOPWORDS else 1.4
-                idx, sign = _signed_hash(f"w:{word}", self.dim)
-                vec[idx] += sign * weight
-                if len(word) >= 4 and word not in _STOPWORDS:
-                    padded = f"<{word}>"
-                    for i in range(len(padded) - 2):
-                        idx, sign = _signed_hash(f"g:{padded[i : i + 3]}", self.dim)
-                        vec[idx] += sign * 0.45
+        vec = array("f", [0.0]) * self.dim
+        for chunk in _TOKEN_RE.findall(text):
+            if chunk.isascii():
+                for idx, weight in _word_features(chunk.lower(), self.dim):
+                    vec[idx] += weight
             else:
                 for ch in chunk:
                     w = 0.12 if ch in _STOPWORDS else 0.75

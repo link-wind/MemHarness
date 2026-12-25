@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from memcanvas.domain.errors import InvalidReferenceError, NotFoundError
-from memharness_memory.temporal import HybridRetriever, TemporalMemoryStore
+from memharness_memory.temporal import HybridRetriever, open_temporal_store
 from pydantic import BaseModel, Field
 
 TEMPORAL_TOOL_NAMES = frozenset({
@@ -90,8 +90,7 @@ def temporal_tool_definitions() -> list[dict[str, Any]]:
 
 def call_temporal_tool(workspace_dir: Path, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     db_path = workspace_dir / "temporal_memory.db"
-    workspace_dir.mkdir(parents=True, exist_ok=True)
-    with TemporalMemoryStore(db_path) as store:
+    with open_temporal_store(db_path) as store:
         if name == "memory_search":
             args = MemorySearchArgs.model_validate(arguments)
             res = HybridRetriever(store).search(

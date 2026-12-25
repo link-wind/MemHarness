@@ -1,7 +1,8 @@
 import { BrainCircuit, FlaskConical, GitCommitHorizontal, Plug, ScanSearch } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge, SegmentedControl, type SegmentedOption } from "../../components/ui";
+import type { ServerConnection } from "../../platform/bridge";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { CrossToolHubView } from "./CrossToolHubView";
 import { LongMemEvalView } from "./LongMemEvalView";
@@ -9,48 +10,74 @@ import { RetrievalXRayView } from "./RetrievalXRayView";
 import {
   ingestTemporalEpisode,
   seedSampleEvolution,
+  type IngestEpisodePayload,
   syncLocalSessionsApi,
   toggleTemporalEdgeApi,
 } from "./temporalApi";
 import { TemporalGraphView } from "./TemporalGraphView";
 import { buildPreviewSnapshot } from "./temporalMockData";
 import { fetchTemporalSnapshot, flattenNamespaces } from "./temporalService";
-import type { TemporalHubSnapshot, TemporalTab, ToolSource } from "./temporalTypes";
+import type { TemporalHubSnapshot, TemporalTab } from "./temporalTypes";
 
 export function MemoryHubPage() {
   const zh = useWorkspaceStore((s) => s.locale === "zh");
   const client = useWorkspaceStore((s) => s.client);
   const serverConnection = client?.serverConnection ?? null;
+  const workspaceDir = useWorkspaceStore((s) => s.workspace?.workspace_dir ?? null);
+  const projectId = useWorkspaceStore((s) => s.workspace?.project_id ?? s.client?.projectId ?? null);
   const [tab, setTab] = useState<TemporalTab>("graph");
   const [snapshot, setSnapshot] = useState<TemporalHubSnapshot>(() => buildPreviewSnapshot());
   const [busy, setBusy] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
-  const refreshLive = useCallback(async () => {
-    if (!serverConnection?.baseUrl) return;
-    const next = await fetchTemporalSnapshot(serverConnection.baseUrl, serverConnection.token ?? undefined);
-    setSnapshot(next);
-  }, [serverConnection]);
+  const liveRefresh = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
-    let active = true;
+    setSyncMessage(null);
+    setBusy(false);
+    setSnapshot(buildPreviewSnapshot());
     if (!serverConnection?.baseUrl) return;
-    void fetchTemporalSnapshot(serverConnection.baseUrl, serverConnection.token ?? undefined).then((next) => {
-      if (active) setSnapshot(next);
-    });
-    return () => {
-      active = false;
+    let latest = 0;
+    const refresh = async () => {
+      const request = ++latest;
+      const next = await fetchTemporalSnapshot(serverConnection.baseUrl, serverConnection.token ?? undefined);
+      if (request === latest) setSnapshot(next);
     };
-  }, [serverConnection]);
+    liveRefresh.current = refresh;
+    void refresh();
+    window.addEventListener("memharness:temporal-updated", refresh);
+    return () => {
+      latest++;
+      liveRefresh.current = null;
+      window.removeEventListener("memharness:temporal-updated", refresh);
+    };
+  }, [serverConnection, workspaceDir, projectId]);
+
+  // Each effect owns a distinct refresh function, even when the connection is reused.
+  const runMutation = async <T,>(
+    mutate: (connection: ServerConnection) => Promise<T>,
+    onSuccess?: (result: NonNullable<T>) => void,
+  ): Promise<boolean> => {
+    const refresh = liveRefresh.current;
+    if (!refresh || !serverConnection || snapshot.isPreviewData) return false;
+    setBusy(true);
+    try {
+      const result = await mutate(serverConnection);
+      if (!result || refresh !== liveRefresh.current) return false;
+      onSuccess?.(result);
+      await refresh();
+      return refresh === liveRefresh.current;
+    } finally {
+      if (refresh === liveRefresh.current) setBusy(false);
+    }
+  };
 
   const handleToggleEdgeValidity = (edgeId: string) => {
     const target = snapshot.edges.find((e) => e.id === edgeId);
     if (!target) return;
     const invalidate = !target.invalid_at;
     if (!snapshot.isPreviewData && serverConnection) {
-      void toggleTemporalEdgeApi(serverConnection, edgeId, invalidate).then((ok) => {
-        if (ok) void refreshLive();
-      });
+      void runMutation((conn) => toggleTemporalEdgeApi(conn, edgeId, invalidate));
       return;
     }
     const nowIso = "2026-12-25T08:00:00Z";
@@ -64,49 +91,22 @@ export function MemoryHubPage() {
     }));
   };
 
-  const handleRemember = async (payload: {
-    content: string;
-    namespace: string;
-    source_tool: ToolSource;
-    event_time?: string;
-  }): Promise<boolean> => {
-    if (!serverConnection || snapshot.isPreviewData) return false;
-    setBusy(true);
-    try {
-      const ok = await ingestTemporalEpisode(serverConnection, payload);
-      if (ok) await refreshLive();
-      return ok;
-    } finally {
-      setBusy(false);
-    }
-  };
+  const handleRemember = (payload: IngestEpisodePayload) =>
+    runMutation((conn) => ingestTemporalEpisode(conn, payload));
 
   const handleSeedSample = () => {
-    if (!serverConnection || snapshot.isPreviewData) return;
-    setBusy(true);
-    void seedSampleEvolution(serverConnection)
-      .then((ok) => {
-        if (ok) return refreshLive();
-      })
-      .finally(() => setBusy(false));
+    void runMutation(seedSampleEvolution);
   };
 
   const handleSyncSessions = () => {
-    if (!serverConnection || snapshot.isPreviewData) return;
-    setBusy(true);
     setSyncMessage(null);
-    void syncLocalSessionsApi(serverConnection)
-      .then(async (res) => {
-        if (res) {
-          setSyncMessage(
-            zh
-              ? `导入 ${res.imported_episodes} 条 · 去重 ${res.deduplicated_episodes}`
-              : `+${res.imported_episodes} imported · ${res.deduplicated_episodes} dedup`,
-          );
-          await refreshLive();
-        }
-      })
-      .finally(() => setBusy(false));
+    void runMutation(syncLocalSessionsApi, (res) => {
+      setSyncMessage(
+        zh
+          ? `导入 ${res.imported_episodes} 条 · 去重 ${res.deduplicated_episodes}`
+          : `+${res.imported_episodes} imported · ${res.deduplicated_episodes} dedup`,
+      );
+    });
   };
 
   const stats = useMemo(() => {
@@ -135,7 +135,7 @@ export function MemoryHubPage() {
             </h1>
             <Badge tone={snapshot.isPreviewData ? "warning" : "success"} pill>
               {snapshot.isPreviewData
-                ? (zh ? "Preview Dataset · 预备接入 Phase 1/4 后端" : "Preview Dataset · Ready for Phase 1/4 Backend")
+                ? (zh ? "Preview Dataset · 离线预览模式" : "Preview Dataset · Backend Offline")
                 : (zh ? "Live API Connected" : "Live API Connected")}
             </Badge>
           </div>

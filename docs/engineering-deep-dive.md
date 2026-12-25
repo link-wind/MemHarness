@@ -1,8 +1,8 @@
 # MemHarness Engineering Deep-Dive
 
-This document is a code-grounded reference for systems engineers reviewing MemHarness's internals (`v0.7.1`). Every module path, invariant, SQL constraint, and trade-off below matches the repository implementation directly.
+This document is a code-grounded reference for systems engineers reviewing MemHarness's core runtime and harness invariants (originally authored for `v0.7.1`, still applicable to `v0.8.0+`). Every module path, invariant, SQL constraint, and trade-off below matches the repository implementation directly.
 
-For the high-level thesis and CLI quickstart, see [README.md](../README.md).
+For the high-level thesis, CLI quickstart, and `v0.8.0+` cross-tool bi-temporal memory hub (`temporal_memory.db` & live `LongMemEval_S` benchmark), see [README.md](../README.md) and [architecture.md](architecture.md).
 
 ### At-a-Glance Invariant Matrix
 

@@ -111,21 +111,8 @@ export interface ApiTemporalSearchResponse {
   context_packet: string;
 }
 
-const KNOWN_RELATIONS = new Set<EdgeRelation>([
-  "USES",
-  "DECIDED",
-  "STORED_IN",
-  "LOCATED_IN",
-  "CONNECTS_VIA",
-  "EVALUATED_BY",
-  "ENFORCES",
-  "RETRIEVES_WITH",
-  "DEPENDS_ON",
-]);
-
 function mapRelation(predicate: string): EdgeRelation {
-  const upper = predicate.trim().toUpperCase() as EdgeRelation;
-  return KNOWN_RELATIONS.has(upper) ? upper : "USES";
+  return (predicate.trim().toUpperCase().replace(/\s+/g, "_") || "USES") as EdgeRelation;
 }
 
 function layoutEntities(entities: ApiTemporalEntity[]): Array<{ x: number; y: number }> {

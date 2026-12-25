@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from memcanvas_server.app import create_app
 from memcanvas_server.harness.mcp_server.server import HarnessMCPServer
+from memcanvas_server.routers.temporal_tools_probe import probe_connected_tools
 from memharness_cli.main import main as cli_main
+from memharness_cli.temporal_cli import _render_codex_toml, _target_spec
 from memharness_memory.temporal import TemporalMemoryStore, sync_local_sessions
 
 
@@ -74,8 +78,68 @@ def test_session_sync_is_idempotent_and_filters_noise(tmp_path: Path) -> None:
         assert states["codex"].episode_count == 1
 
 
+def test_session_sync_advances_past_imported_batches(tmp_path: Path) -> None:
+    rows = [json.dumps({"role": "user", "content": f"Project {i} uses SQLite."}) for i in range(15)]
+    (tmp_path / "session.jsonl").write_text("\n".join(rows), encoding="utf-8")
+    with TemporalMemoryStore(tmp_path / "memory.db") as store:
+        for new, duplicates in [(5, 0), (5, 5), (5, 10), (0, 15)]:
+            result = sync_local_sessions(store, source="codex", codex_dir=tmp_path, max_turns_per_file=5)
+            assert (result.imported_episodes, result.deduplicated_episodes) == (new, duplicates)
+        assert {ep.metadata["line_idx"] for ep in store.list_episodes()} == set(range(15))
+
+
+def test_session_and_config_overrides(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    claude, codex = _write_fake_sessions(tmp_path / "custom")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "~/custom/.claude")
+    monkeypatch.setenv("CODEX_HOME", "~/custom/.codex")
+    settings = claude.parent / "settings.json"
+    config = codex.parent / "config.toml"
+    settings.write_text('{"mcpServers": {"memharness": {}}}', encoding="utf-8")
+    config.write_text("[mcp_servers.memharness]", encoding="utf-8")
+    with TemporalMemoryStore(tmp_path / "memory.db") as store:
+        tools = {t.tool: t for t in probe_connected_tools(store, tmp_path)}
+        for target, tool, path in [("claude", "claude_code", settings), ("codex", "codex", config)]:
+            assert _target_spec(target, tmp_path)[0] == path
+            assert tools[tool].config_detected and tools[tool].config_path == str(path)
+        assert _target_spec("claude", tmp_path, home=tmp_path)[0] == tmp_path / ".claude.json"
+        assert _target_spec("codex", tmp_path, home=tmp_path)[0] == tmp_path / ".codex" / "config.toml"
+        assert not any(t.config_detected for t in probe_connected_tools(store, tmp_path, home=tmp_path))
+        assert sync_local_sessions(store, claude_dir=tmp_path / "empty", codex_dir=tmp_path / "empty").scanned_files == 0
+        assert sync_local_sessions(store).by_tool == {"claude_code": 2, "codex": 1}
+        # CLAUDE_CONFIG_DIR isolates probing from $HOME/.claude.json and detects .claude.json inside the override.
+        (tmp_path / ".claude.json").write_text('{"mcpServers": {"memharness": {}}}', encoding="utf-8")
+        settings.unlink()
+        isolated = {t.tool: t for t in probe_connected_tools(store, tmp_path)}
+        assert not isolated["claude_code"].config_detected
+        alt_claude_json = claude.parent / ".claude.json"
+        alt_claude_json.write_text('{"mcpServers": {"memharness": {}}}', encoding="utf-8")
+        detected = {t.tool: t for t in probe_connected_tools(store, tmp_path)}
+        assert detected["claude_code"].config_detected and detected["claude_code"].config_path == str(alt_claude_json)
+        for blank in ("", "   "):
+            monkeypatch.setenv("CLAUDE_CONFIG_DIR", blank)
+            monkeypatch.setenv("CODEX_HOME", blank)
+            assert sync_local_sessions(store).scanned_files == 0
+            assert _target_spec("claude", tmp_path)[0] == tmp_path / ".claude.json"
+            assert _target_spec("codex", tmp_path)[0] == tmp_path / ".codex" / "config.toml"
+
+
+@pytest.mark.parametrize("workspace", [r"C:\Users\dev\.memcanvas", r'C:\My Files\"项目" 🧠', "tabs\tand\ncontrols\x7f"])
+def test_codex_toml_round_trip(tmp_path: Path, workspace: str) -> None:
+    ws = Path(workspace)
+    with TemporalMemoryStore(tmp_path / "memory.db") as store:
+        tools = probe_connected_tools(store, ws, home=tmp_path)
+    snippet = next(t.mcp_snippet for t in tools if t.tool == "codex")
+    for block in (_render_codex_toml(ws), snippet):
+        server = tomllib.loads(block)["mcp_servers"]["memharness"]
+        assert server["args"] == ["mcp", "--workspace", workspace]
+
+
 def test_temporal_rest_api_full_lifecycle(tmp_path: Path, monkeypatch: Any) -> None:
     claude_dir, codex_dir = _write_fake_sessions(tmp_path)
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     ws_dir = tmp_path / "ws"
     app = create_app(ws_dir)
@@ -245,6 +309,8 @@ def test_mcp_server_exposes_seven_tools_and_executes_all_temporal_ops(tmp_path: 
 
 def test_cli_remember_recall_sync_and_mcp_install(tmp_path: Path, capsys: Any, monkeypatch: Any) -> None:
     _write_fake_sessions(tmp_path)
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     ws_dir = tmp_path / "cli_ws"
 

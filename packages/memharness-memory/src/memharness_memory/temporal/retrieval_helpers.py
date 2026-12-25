@@ -7,15 +7,21 @@ import math
 import re
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
-from xml.sax.saxutils import escape
+from typing import TYPE_CHECKING
+from xml.sax.saxutils import escape, quoteattr
 
 from .models import (
     RetrievalBreakdownItem,
     RetrievalWeights,
+    SessionRetrievalResult,
     TemporalFactEdge,
     is_edge_active_at,
     normalize_iso,
 )
+from .retrieval_scoring import excerpt
+
+if TYPE_CHECKING:
+    from .retrieval_channels import Evidence
 
 _HIST_CUE_RE = re.compile(
     r"\b(in|on|as\s+of|before|prior\s+to|previously|back\s+in|during|until)\b|当时|之前|以前|去年|截至|在",
@@ -65,7 +71,9 @@ def infer_as_of_from_query(query: str, explicit_as_of: str | None) -> str | None
                 else f"{year:04d}-{month:02d}-{day:02d}T23:59:59Z"
             )
         last_day = calendar.monthrange(year, month)[1]
-        return f"{year:04d}-{month:02d}-01T00:00:00Z" if is_before else f"{year:04d}-{month:02d}-{last_day:02d}T23:59:59Z"
+        return (
+            f"{year:04d}-{month:02d}-01T00:00:00Z" if is_before else f"{year:04d}-{month:02d}-{last_day:02d}T23:59:59Z"
+        )
     if m := _YEAR_MONTH_RE.search(query):
         year, month = int(m.group(1)), int(m.group(2))
         if is_before:
@@ -80,6 +88,7 @@ def fuse_rrf(
     vec_scores: dict[str, float],
     graph_scores: dict[str, float],
     weights: RetrievalWeights,
+    lexical: dict[str, float] | None = None,
 ) -> dict[str, float]:
     """Compute weighted Reciprocal Rank Fusion (k=60) over active retrieval channels."""
     rrf: dict[str, float] = defaultdict(float)
@@ -87,6 +96,7 @@ def fuse_rrf(
         (bm25_scores, weights.bm25),
         (vec_scores, weights.vector),
         (graph_scores, weights.graph),
+        (lexical or {}, weights.bm25 * 1.35),
     )
     for scores, weight in channels:
         if weight <= 0.0 or not scores:
@@ -128,3 +138,36 @@ def build_context_packet(
         )
     lines.append("</memharness_context>")
     return "\n".join(lines)
+
+
+def pack_sessions(as_of: str, budget: int, items: list[Evidence], reason: str | None) -> SessionRetrievalResult:
+    """Count the rendered XML, including escaping and wrapper, within the caller's budget."""
+    header = f'<memharness_context as_of={quoteattr(as_of)} budget="{budget}" abstention="false">'
+    footer = "</memharness_context>"
+    lines = [header]
+    ids: list[str] = []
+    snippet = ""
+    for item in items:
+        prefix = (
+            f"  <episode sid={quoteattr(item.session)} event_time={quoteattr(item.episode.event_time)} "
+            f"role={quoteattr(item.role)}>"
+        )
+        text = excerpt(item.text, item.terms)
+        remaining = budget - estimate_tokens("\n".join([*lines, prefix + "</episode>", footer]))
+        while text and estimate_tokens(escape(text)) > remaining:
+            text = text[: int(len(text) * 0.85)]
+        if not text:
+            break
+        if not ids:
+            snippet = " ".join(text.split())[:220]
+        ids.append(item.session)
+        lines.append(f"{prefix}{escape(text)}</episode>")
+    if not ids:
+        reason = reason or "No session fits the requested budget and top_k."
+        lines = [header.replace('abstention="false"', 'abstention="true"')]
+    packet = "\n".join([*lines, footer])
+    used = estimate_tokens(packet)
+    if used > budget:
+        packet, used = "", 0
+    detail = reason or f"SQLite hybrid retrieval returned {len(ids)} sessions using {used} tokens."
+    return SessionRetrievalResult(ids, used, not ids, reason, snippet, detail, packet)

@@ -360,6 +360,10 @@ def test_relative_time_infer_as_of_budget_and_llm_fallback(tmp_path: Path) -> No
     assert resolve_relative_time("2 weeks ago", ref).startswith("2026-05-01")
     assert resolve_relative_time("上个月", ref).startswith("2026-04-15")
     assert resolve_relative_time("2026-03-08 meeting", ref).startswith("2026-03-08")
+    # Extreme historical spans or invalid calendar dates must never overflow/crash.
+    assert resolve_relative_time("Dinosaurs lived 65000000 years ago", ref) == ref
+    assert resolve_relative_time("999999999 days ago", ref) == ref
+    assert resolve_relative_time("2026年2月30日 meeting", ref) == ref
 
     # LLM extractor handles fenced JSON and falls back cleanly on malformed output.
     good_llm = LLMFactExtractor(

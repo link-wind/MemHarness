@@ -33,6 +33,9 @@ async def finish_turn(runtime, ws, ws_dir, active, env, registered, event):
                 run_id=run_id,
                 prompt=prompt,
                 final_answer=result["final_answer"],
+                source_tool={"claude": "claude_code", "codex": "codex"}.get(
+                    registered.config.get("coding_agent"), "manual"
+                ),
                 changed_files=summary.get("changed_files", []),
             )
         except Exception:

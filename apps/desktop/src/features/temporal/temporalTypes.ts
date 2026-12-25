@@ -13,7 +13,14 @@ export type EdgeRelation =
   | "EVALUATED_BY"
   | "ENFORCES"
   | "RETRIEVES_WITH"
-  | "DEPENDS_ON";
+  | "DEPENDS_ON"
+  | "LIVES_IN"
+  | "WORKS_AT"
+  | "WORKS_ON"
+  | "PREFERS"
+  | "REQUIRES"
+  | "RECORDED_NOTE"
+  | Uppercase<string>;
 
 export interface BilingualText {
   zh: string;

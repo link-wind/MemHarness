@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from memharness_memory.temporal import HybridRetriever, TemporalMemoryStore, sync_local_sessions
+from memharness_memory.temporal import HybridRetriever, TemporalMemoryStore, open_temporal_store, sync_local_sessions
 
 _TARGETS = ("claude", "codex", "cursor", "t3")
 
@@ -56,8 +57,7 @@ def register_temporal_subcommands(sub: argparse._SubParsersAction[argparse.Argum
 
 
 def _store(ws_dir: Path) -> TemporalMemoryStore:
-    ws_dir.mkdir(parents=True, exist_ok=True)
-    return TemporalMemoryStore(ws_dir / "temporal_memory.db")
+    return open_temporal_store(ws_dir / "temporal_memory.db")
 
 
 def _cmd_remember(args: argparse.Namespace, resolve_ws: Callable[[str | None], Path]) -> int:
@@ -118,19 +118,24 @@ def _target_spec(target: str, ws_dir: Path, home: Path | None = None) -> tuple[P
     base = home or Path.home()
     entry = {"command": "memharness", "args": ["mcp", "--workspace", str(ws_dir)]}
     if target == "claude":
+        if home is None and (config := (os.getenv("CLAUDE_CONFIG_DIR") or "").strip()):
+            return Path(config).expanduser() / "settings.json", "json", entry
         return base / ".claude.json", "json", entry
     if target == "cursor":
         return base / ".cursor" / "mcp.json", "json", entry
     if target == "t3":
         return base / ".t3" / "mcp.json", "json", entry
-    return base / ".codex" / "config.toml", "toml", entry
+    override = (os.getenv("CODEX_HOME") or "").strip() if home is None else ""
+    codex_home = Path(override).expanduser() if override else base / ".codex"
+    return codex_home / "config.toml", "toml", entry
 
 
 def _render_codex_toml(ws_dir: Path) -> str:
+    path = json.dumps(str(ws_dir), ensure_ascii=False).replace("\x7f", "\\u007f")
     return (
         "[mcp_servers.memharness]\n"
         'command = "memharness"\n'
-        f'args = ["mcp", "--workspace", "{ws_dir}"]\n'
+        f'args = ["mcp", "--workspace", {path}]\n'
     )
 
 
