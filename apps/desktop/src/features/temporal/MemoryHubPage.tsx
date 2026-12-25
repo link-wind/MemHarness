@@ -1,47 +1,112 @@
 import { BrainCircuit, FlaskConical, GitCommitHorizontal, Plug, ScanSearch } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Badge, SegmentedControl, type SegmentedOption } from "../../components/ui";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { CrossToolHubView } from "./CrossToolHubView";
 import { LongMemEvalView } from "./LongMemEvalView";
 import { RetrievalXRayView } from "./RetrievalXRayView";
+import {
+  ingestTemporalEpisode,
+  seedSampleEvolution,
+  syncLocalSessionsApi,
+  toggleTemporalEdgeApi,
+} from "./temporalApi";
 import { TemporalGraphView } from "./TemporalGraphView";
 import { buildPreviewSnapshot } from "./temporalMockData";
 import { fetchTemporalSnapshot, flattenNamespaces } from "./temporalService";
-import type { TemporalHubSnapshot, TemporalTab } from "./temporalTypes";
+import type { TemporalHubSnapshot, TemporalTab, ToolSource } from "./temporalTypes";
 
 export function MemoryHubPage() {
   const zh = useWorkspaceStore((s) => s.locale === "zh");
   const client = useWorkspaceStore((s) => s.client);
+  const serverConnection = client?.serverConnection ?? null;
   const [tab, setTab] = useState<TemporalTab>("graph");
   const [snapshot, setSnapshot] = useState<TemporalHubSnapshot>(() => buildPreviewSnapshot());
+  const [busy, setBusy] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+
+  const refreshLive = useCallback(async () => {
+    if (!serverConnection?.baseUrl) return;
+    const next = await fetchTemporalSnapshot(serverConnection.baseUrl, serverConnection.token ?? undefined);
+    setSnapshot(next);
+  }, [serverConnection]);
 
   useEffect(() => {
     let active = true;
-    const baseUrl = (client as unknown as { baseUrl?: string } | null)?.baseUrl;
-    const token = (client as unknown as { token?: string } | null)?.token;
-    if (!baseUrl) return;
-    void fetchTemporalSnapshot(baseUrl, token).then((next) => {
+    if (!serverConnection?.baseUrl) return;
+    void fetchTemporalSnapshot(serverConnection.baseUrl, serverConnection.token ?? undefined).then((next) => {
       if (active) setSnapshot(next);
     });
     return () => {
       active = false;
     };
-  }, [client]);
+  }, [serverConnection]);
 
   const handleToggleEdgeValidity = (edgeId: string) => {
+    const target = snapshot.edges.find((e) => e.id === edgeId);
+    if (!target) return;
+    const invalidate = !target.invalid_at;
+    if (!snapshot.isPreviewData && serverConnection) {
+      void toggleTemporalEdgeApi(serverConnection, edgeId, invalidate).then((ok) => {
+        if (ok) void refreshLive();
+      });
+      return;
+    }
     const nowIso = "2026-12-25T08:00:00Z";
     setSnapshot((prev) => ({
       ...prev,
       edges: prev.edges.map((edge) => {
         if (edge.id !== edgeId) return edge;
-        if (edge.invalid_at) {
-          return { ...edge, invalid_at: null, expired_at: null };
-        }
+        if (edge.invalid_at) return { ...edge, invalid_at: null, expired_at: null };
         return { ...edge, invalid_at: nowIso, expired_at: nowIso };
       }),
     }));
+  };
+
+  const handleRemember = async (payload: {
+    content: string;
+    namespace: string;
+    source_tool: ToolSource;
+    event_time?: string;
+  }): Promise<boolean> => {
+    if (!serverConnection || snapshot.isPreviewData) return false;
+    setBusy(true);
+    try {
+      const ok = await ingestTemporalEpisode(serverConnection, payload);
+      if (ok) await refreshLive();
+      return ok;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSeedSample = () => {
+    if (!serverConnection || snapshot.isPreviewData) return;
+    setBusy(true);
+    void seedSampleEvolution(serverConnection)
+      .then((ok) => {
+        if (ok) return refreshLive();
+      })
+      .finally(() => setBusy(false));
+  };
+
+  const handleSyncSessions = () => {
+    if (!serverConnection || snapshot.isPreviewData) return;
+    setBusy(true);
+    setSyncMessage(null);
+    void syncLocalSessionsApi(serverConnection)
+      .then(async (res) => {
+        if (res) {
+          setSyncMessage(
+            zh
+              ? `导入 ${res.imported_episodes} 条 · 去重 ${res.deduplicated_episodes}`
+              : `+${res.imported_episodes} imported · ${res.deduplicated_episodes} dedup`,
+          );
+          await refreshLive();
+        }
+      })
+      .finally(() => setBusy(false));
   };
 
   const stats = useMemo(() => {
@@ -102,15 +167,25 @@ export function MemoryHubPage() {
         {tab === "graph" && (
           <TemporalGraphView
             zh={zh}
+            isLive={!snapshot.isPreviewData}
+            isEmptyLive={snapshot.isEmptyLive}
+            busy={busy}
             entities={snapshot.entities}
             edges={snapshot.edges}
             episodes={snapshot.episodes}
             onToggleEdgeValidity={handleToggleEdgeValidity}
+            onRemember={handleRemember}
+            onSeedSample={handleSeedSample}
+            onSyncSessions={handleSyncSessions}
           />
         )}
         {tab === "tools" && (
           <CrossToolHubView
             zh={zh}
+            isLive={!snapshot.isPreviewData}
+            syncing={busy}
+            syncMessage={syncMessage}
+            onSyncSessions={handleSyncSessions}
             tools={snapshot.tools}
             namespaces={snapshot.namespaces}
             episodes={snapshot.episodes}
@@ -120,6 +195,8 @@ export function MemoryHubPage() {
         {tab === "xray" && (
           <RetrievalXRayView
             zh={zh}
+            isLive={!snapshot.isPreviewData}
+            serverConnection={serverConnection}
             entities={snapshot.entities}
             edges={snapshot.edges}
           />

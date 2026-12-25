@@ -1,3 +1,5 @@
+import { getLiveTemporalSnapshot } from "./temporalApi";
+import { adaptLiveSnapshot } from "./temporalLiveAdapter";
 import { buildPreviewSnapshot } from "./temporalMockData";
 import type {
   FilteredGraphState,
@@ -29,22 +31,12 @@ export function flattenNamespaces(nodes: NamespaceNode[]): NamespaceNode[] {
 export async function fetchTemporalSnapshot(baseUrl?: string, token?: string): Promise<TemporalHubSnapshot> {
   if (baseUrl) {
     try {
-      const headers: Record<string, string> = { Accept: "application/json" };
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`${baseUrl.replace(/\/$/, "")}/api/temporal/snapshot`, { headers });
-      if (res.ok) {
-        const data = (await res.json()) as Partial<TemporalHubSnapshot>;
-        if (Array.isArray(data.entities) && Array.isArray(data.edges)) {
-          return {
-            ...buildPreviewSnapshot(),
-            ...data,
-            source: "live",
-            isPreviewData: false,
-          };
-        }
+      const data = await getLiveTemporalSnapshot({ mode: "web", baseUrl, token: token ?? null });
+      if (data && Array.isArray(data.entities) && Array.isArray(data.edges)) {
+        return adaptLiveSnapshot(data);
       }
     } catch {
-      // Phase 1-4 backend endpoint not yet mounted; fall back cleanly to preview dataset.
+      // Fall back cleanly to preview dataset when backend is offline or returns 404.
     }
   }
   return buildPreviewSnapshot();

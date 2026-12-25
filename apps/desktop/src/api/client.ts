@@ -83,6 +83,7 @@ export class MemCanvasApiClient {
   }
   listBotTemplates() { return this.http.request<BotTemplate[]>("/api/bot-templates"); }
   get projectId() { return this.http.projectId; }
+  get serverConnection(): ServerConnection { return this.connection; }
   private readonly http: Transport;
   constructor(private readonly connection: ServerConnection, projectId?: string) {
     const http = this.http = new Transport(connection, projectId);

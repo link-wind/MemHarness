@@ -1,15 +1,18 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 
+import { MemCanvasApiClient } from "../../api/client";
 import { ActivityRail } from "../../components/ActivityRail";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { MemoryHubPage } from "./MemoryHubPage";
-import { MOCK_EDGES, } from "./temporalMockEdges";
+import { TemporalGraphCanvas } from "./TemporalGraphCanvas";
+import { MOCK_EDGES } from "./temporalMockEdges";
 import { MOCK_ENTITIES, TEMPORAL_MILESTONES } from "./temporalMockGraph";
 import { filterGraphAsOf } from "./temporalService";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   useWorkspaceStore.setState(useWorkspaceStore.getInitialState(), true);
 });
 
@@ -101,4 +104,150 @@ it("places Memory Hub first in ActivityRail while keeping existing navigation bu
 
   fireEvent.click(navButtons[0]);
   expect(useWorkspaceStore.getState().activePage).toBe("memory");
+});
+
+it("shows live empty-graph banner, opens Remember drawer, posts episodes, and syncs CLI sessions", async () => {
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    if (url.endsWith("/api/temporal/snapshot") && method === "GET") {
+      return new Response(
+        JSON.stringify({
+          is_live: true,
+          as_of: "2026-12-25T08:00:00Z",
+          entities: [],
+          edges: [],
+          active_edges: [],
+          invalidated_edges: [],
+          episodes: [],
+          namespaces: [],
+          tools: [
+            {
+              tool: "claude_code",
+              display_name: "Claude Code",
+              status: "idle",
+              episode_count: 0,
+              last_synced_at: "",
+              transport: "stdio",
+              config_path: "/tmp/.claude.json",
+              config_detected: false,
+              cli_command: "memharness mcp-install --target claude",
+              mcp_snippet: "{}",
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (url.endsWith("/api/temporal/episodes") && method === "POST") {
+      return new Response(JSON.stringify({ deduplicated: false }), { status: 200 });
+    }
+    if (url.endsWith("/api/temporal/sync-sessions") && method === "POST") {
+      return new Response(
+        JSON.stringify({
+          source: "all",
+          scanned_files: 1,
+          imported_episodes: 2,
+          deduplicated_episodes: 0,
+          skipped_turns: 0,
+          created_edges: 2,
+          errors: [],
+          by_tool: { claude_code: 2 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    return new Response("{}", { status: 404 });
+  });
+
+  const client = new MemCanvasApiClient({ mode: "web", baseUrl: "http://127.0.0.1:8765", token: "tok-test" });
+  useWorkspaceStore.setState({ locale: "en", client });
+  render(<MemoryHubPage />);
+
+  await waitFor(() => {
+    expect(screen.getByText(/Live API Connected/)).toBeVisible();
+  });
+  expect(screen.getByText(/Empty Graph/)).toBeVisible();
+
+  fireEvent.click(screen.getAllByRole("button", { name: "Add Memory" })[0]);
+  fireEvent.change(screen.getByRole("textbox", { name: "Memory content" }), {
+    target: { value: "MemHarness uses WAL mode." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => {
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:8765/api/temporal/episodes",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ Authorization: "Bearer tok-test" }),
+      }),
+    );
+  });
+
+  fireEvent.click(screen.getByRole("tab", { name: "Cross-Tool MCP" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sync CLI Sessions" }));
+  await waitFor(() => {
+    expect(screen.getByText(/\+2 imported/)).toBeVisible();
+  });
+});
+
+it("separates parallel curved edge labels in TemporalGraphCanvas so they do not overlap", () => {
+  const pairEntities = [
+    {
+      id: "n1",
+      kind: "module" as const,
+      name: { zh: "A", en: "A" },
+      namespace: "mem://test",
+      summary: { zh: "A", en: "A" },
+      created_at: "2026-01-01T00:00:00Z",
+      x: 200,
+      y: 260,
+    },
+    {
+      id: "n2",
+      kind: "decision" as const,
+      name: { zh: "B", en: "B" },
+      namespace: "mem://test",
+      summary: { zh: "B", en: "B" },
+      created_at: "2026-01-01T00:00:00Z",
+      x: 700,
+      y: 260,
+    },
+  ];
+  const baseEdge = {
+    source_id: "n1",
+    target_id: "n2",
+    relation: "USES" as const,
+    valid_at: "2026-01-01T00:00:00Z",
+    created_at: "2026-01-01T00:00:00Z",
+    expired_at: null,
+    superseded_by: null,
+    source_tool: "claude_code" as const,
+    namespace: "mem://test",
+    confidence: 0.9,
+    source_episode_id: "ep1",
+    keywords: [],
+  };
+  const { container } = render(
+    <TemporalGraphCanvas
+      zh={false}
+      entities={pairEntities}
+      activeEdges={[{ ...baseEdge, id: "e-new", fact: { zh: "New fact", en: "New fact" }, invalid_at: null }]}
+      invalidatedEdges={[{ ...baseEdge, id: "e-old", fact: { zh: "Old fact", en: "Old fact" }, invalid_at: "2026-05-01T00:00:00Z" }]}
+      showInvalidated
+      selectedEdgeId={null}
+      selectedEntityId={null}
+      onSelectEdge={() => {}}
+      onSelectEntity={() => {}}
+    />,
+  );
+  const groups = Array.from(container.querySelectorAll('g[role="button"] g[transform^="translate("]'));
+  expect(groups.length).toBe(2);
+  const coords = groups.map((g) => {
+    const match = (g.getAttribute("transform") ?? "").match(/translate\(([-\d.]+),\s*([-\d.]+)\)/);
+    return { x: Number(match?.[1] ?? 0), y: Number(match?.[2] ?? 0) };
+  });
+  const dist = Math.hypot(coords[1].x - coords[0].x, coords[1].y - coords[0].y);
+  expect(dist).toBeGreaterThan(60);
 });

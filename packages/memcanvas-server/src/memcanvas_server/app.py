@@ -36,6 +36,7 @@ from memcanvas_server.routers import (
     projects,
     sessions,
     system,
+    temporal_memory,
 )
 from memcanvas_server.routers.common import (
     _ALLOWED_CORS_ORIGINS,
@@ -127,6 +128,7 @@ def create_app(
     app.include_router(projects.router(state, workspace_change_lock))
     app.include_router(git.router(state, coordinator, workspace_change_lock))
     app.include_router(memory.router(state, workspace_change_lock))
+    app.include_router(temporal_memory.router(state))
     app.include_router(sessions.router(state, workspace_change_lock))
     app.include_router(system.router(state, workspace_change_lock))
     register_stream_contracts(app)

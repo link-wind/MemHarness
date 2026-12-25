@@ -1,4 +1,4 @@
-import { Check, Copy, FolderTree, Plug, Terminal } from "lucide-react";
+import { Check, Copy, FolderTree, Plug, RefreshCw, Terminal } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Badge, Button, cn } from "../../components/ui";
@@ -8,13 +8,27 @@ import type { ConnectedToolStatus, NamespaceNode, TemporalEpisode, TemporalFactE
 
 interface CrossToolHubViewProps {
   zh: boolean;
+  isLive?: boolean;
+  syncing?: boolean;
+  syncMessage?: string | null;
+  onSyncSessions?: () => void;
   tools: ConnectedToolStatus[];
   namespaces: NamespaceNode[];
   episodes: TemporalEpisode[];
   edges: TemporalFactEdge[];
 }
 
-export function CrossToolHubView({ zh, tools, namespaces, episodes, edges }: CrossToolHubViewProps) {
+export function CrossToolHubView({
+  zh,
+  isLive = false,
+  syncing = false,
+  syncMessage = null,
+  onSyncSessions,
+  tools,
+  namespaces,
+  episodes,
+  edges,
+}: CrossToolHubViewProps) {
   const [selectedNs, setSelectedNs] = useState("all");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [expandedTool, setExpandedTool] = useState<string>("claude_code");
@@ -158,10 +172,21 @@ export function CrossToolHubView({ zh, tools, namespaces, episodes, edges }: Cro
 
         <section className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-md border border-border-subtle bg-surface p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5">
-            <h3 className="text-xs font-semibold text-ink-primary">
-              {zh ? "跨工具记忆片段与冲突审计流" : "Cross-Tool Episode & Conflict Audit Stream"}
-            </h3>
-            <Badge tone="neutral" pill>{selectedNs === "all" ? "mem://*" : selectedNs}</Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-xs font-semibold text-ink-primary">
+                {zh ? "跨工具记忆片段与冲突审计流" : "Cross-Tool Episode & Conflict Audit Stream"}
+              </h3>
+              <Badge tone="neutral" pill>{selectedNs === "all" ? "mem://*" : selectedNs}</Badge>
+              {syncMessage && <Badge tone="success" pill>{syncMessage}</Badge>}
+            </div>
+            {onSyncSessions && (
+              <Button size="xs" variant="secondary" disabled={!isLive || syncing} onClick={onSyncSessions}>
+                <RefreshCw size={12} className={syncing ? "animate-spin" : undefined} aria-hidden="true" />
+                {syncing
+                  ? (zh ? "同步中…" : "Syncing…")
+                  : (zh ? "同步本机 CLI 会话" : "Sync CLI Sessions")}
+              </Button>
+            )}
           </div>
           <div className="space-y-2.5">
             {filteredEpisodes.map((ep) => {

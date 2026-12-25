@@ -36,6 +36,7 @@ from .models import (
 )
 from .retrieval import HybridRetriever
 from .schema import connect_temporal_db, init_schema
+from .session_sync import SessionSyncSummary, SyncSource, sync_local_sessions
 from .store import TemporalMemoryStore
 
 __all__ = [
@@ -53,6 +54,8 @@ __all__ = [
     "RetrievalResult",
     "RetrievalWeights",
     "RuleFactExtractor",
+    "SessionSyncSummary",
+    "SyncSource",
     "TemporalEntity",
     "TemporalEpisode",
     "TemporalFactEdge",
@@ -72,6 +75,7 @@ __all__ = [
     "resolve_relative_time",
     "segment_for_fts",
     "soft_invalidate_edges",
+    "sync_local_sessions",
     "tokenize_bilingual",
     "unpack_vector",
 ]

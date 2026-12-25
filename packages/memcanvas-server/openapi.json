@@ -5400,6 +5400,117 @@
         "title": "Confirmation",
         "type": "object"
       },
+      "ConflictAuditItemOut": {
+        "properties": {
+          "detected_at": {
+            "title": "Detected At",
+            "type": "string"
+          },
+          "episode_id": {
+            "title": "Episode Id",
+            "type": "string"
+          },
+          "new_edge": {
+            "$ref": "#/components/schemas/TemporalFactEdgeOut"
+          },
+          "old_edge": {
+            "$ref": "#/components/schemas/TemporalFactEdgeOut"
+          },
+          "source_tool": {
+            "enum": [
+              "claude_code",
+              "codex",
+              "cursor",
+              "t3_code",
+              "manual"
+            ],
+            "title": "Source Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_edge",
+          "old_edge",
+          "episode_id",
+          "source_tool",
+          "detected_at"
+        ],
+        "title": "ConflictAuditItemOut",
+        "type": "object"
+      },
+      "ConnectedToolStatusOut": {
+        "properties": {
+          "cli_command": {
+            "title": "Cli Command",
+            "type": "string"
+          },
+          "config_detected": {
+            "default": false,
+            "title": "Config Detected",
+            "type": "boolean"
+          },
+          "config_path": {
+            "default": "",
+            "title": "Config Path",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "episode_count": {
+            "title": "Episode Count",
+            "type": "integer"
+          },
+          "last_synced_at": {
+            "title": "Last Synced At",
+            "type": "string"
+          },
+          "mcp_snippet": {
+            "title": "Mcp Snippet",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "connected",
+              "idle",
+              "available"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tool": {
+            "enum": [
+              "claude_code",
+              "codex",
+              "cursor",
+              "t3_code"
+            ],
+            "title": "Tool",
+            "type": "string"
+          },
+          "transport": {
+            "enum": [
+              "stdio",
+              "http-sse"
+            ],
+            "title": "Transport",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "display_name",
+          "status",
+          "episode_count",
+          "last_synced_at",
+          "transport",
+          "cli_command",
+          "mcp_snippet"
+        ],
+        "title": "ConnectedToolStatusOut",
+        "type": "object"
+      },
       "ContractAssumption": {
         "description": "Precondition assumed by a Capsule when composed into another Canvas.",
         "properties": {
@@ -7620,6 +7731,17 @@
         "title": "DriftReport",
         "type": "object"
       },
+      "EdgeActionRequest": {
+        "properties": {
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "EdgeActionRequest",
+        "type": "object"
+      },
       "EdgeItemRequest": {
         "properties": {
           "dst_ref": {
@@ -7895,6 +8017,35 @@
           "value"
         ],
         "title": "EffortOption",
+        "type": "object"
+      },
+      "EntityTimelineResponse": {
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/TemporalFactEdgeOut"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/TemporalEntityOut"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "entities",
+          "edges"
+        ],
+        "title": "EntityTimelineResponse",
         "type": "object"
       },
       "ExecutionLocation": {
@@ -9895,6 +10046,116 @@
           "questions"
         ],
         "title": "InboxPendingQuestionItem",
+        "type": "object"
+      },
+      "IngestEpisodeRequest": {
+        "properties": {
+          "content": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "event_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Time"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Metadata",
+            "type": "object"
+          },
+          "namespace": {
+            "default": "mem://general",
+            "title": "Namespace",
+            "type": "string"
+          },
+          "source_tool": {
+            "default": "manual",
+            "enum": [
+              "claude_code",
+              "codex",
+              "cursor",
+              "t3_code",
+              "manual"
+            ],
+            "title": "Source Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "IngestEpisodeRequest",
+        "type": "object"
+      },
+      "IngestEpisodeResponse": {
+        "properties": {
+          "created_edges": {
+            "items": {
+              "$ref": "#/components/schemas/TemporalFactEdgeOut"
+            },
+            "title": "Created Edges",
+            "type": "array"
+          },
+          "deduplicated": {
+            "title": "Deduplicated",
+            "type": "boolean"
+          },
+          "episode": {
+            "$ref": "#/components/schemas/TemporalEpisodeOut"
+          },
+          "invalidated_edge_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Invalidated Edge Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "episode",
+          "created_edges",
+          "invalidated_edge_ids",
+          "deduplicated"
+        ],
+        "title": "IngestEpisodeResponse",
         "type": "object"
       },
       "InitFromRepoRequest": {
@@ -12101,6 +12362,36 @@
         "title": "ModuleIndexResponseInferredCandidatesItem",
         "type": "object"
       },
+      "NamespaceNodeOut": {
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/NamespaceNodeOut"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri",
+          "label",
+          "count"
+        ],
+        "title": "NamespaceNodeOut",
+        "type": "object"
+      },
       "NodeCompileDecision": {
         "properties": {
           "bucket": {
@@ -14226,6 +14517,59 @@
         "title": "RestoreWorkspaceResponse",
         "type": "object"
       },
+      "RetrievalBreakdownItemOut": {
+        "properties": {
+          "bm25_score": {
+            "title": "Bm25 Score",
+            "type": "number"
+          },
+          "edge": {
+            "$ref": "#/components/schemas/TemporalFactEdgeOut"
+          },
+          "estimated_tokens": {
+            "title": "Estimated Tokens",
+            "type": "integer"
+          },
+          "filtered_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filtered Reason"
+          },
+          "graph_score": {
+            "title": "Graph Score",
+            "type": "number"
+          },
+          "hop_distance": {
+            "title": "Hop Distance",
+            "type": "integer"
+          },
+          "rrf_score": {
+            "title": "Rrf Score",
+            "type": "number"
+          },
+          "vector_score": {
+            "title": "Vector Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "edge",
+          "bm25_score",
+          "vector_score",
+          "graph_score",
+          "rrf_score",
+          "hop_distance",
+          "estimated_tokens"
+        ],
+        "title": "RetrievalBreakdownItemOut",
+        "type": "object"
+      },
       "ReuseCheckoutRequest": {
         "additionalProperties": false,
         "properties": {
@@ -15733,6 +16077,95 @@
           }
         },
         "title": "SyncDriftRequest",
+        "type": "object"
+      },
+      "SyncSessionsRequest": {
+        "properties": {
+          "limit": {
+            "default": 20,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "max_turns_per_file": {
+            "default": 10,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Turns Per File",
+            "type": "integer"
+          },
+          "source": {
+            "default": "all",
+            "enum": [
+              "all",
+              "claude",
+              "codex"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "title": "SyncSessionsRequest",
+        "type": "object"
+      },
+      "SyncSessionsResponse": {
+        "properties": {
+          "by_tool": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Tool",
+            "type": "object"
+          },
+          "created_edges": {
+            "title": "Created Edges",
+            "type": "integer"
+          },
+          "deduplicated_episodes": {
+            "title": "Deduplicated Episodes",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "imported_episodes": {
+            "title": "Imported Episodes",
+            "type": "integer"
+          },
+          "scanned_files": {
+            "title": "Scanned Files",
+            "type": "integer"
+          },
+          "skipped_turns": {
+            "title": "Skipped Turns",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "all",
+              "claude",
+              "codex"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "scanned_files",
+          "imported_episodes",
+          "deduplicated_episodes",
+          "skipped_turns",
+          "created_edges",
+          "errors",
+          "by_tool"
+        ],
+        "title": "SyncSessionsResponse",
         "type": "object"
       },
       "TaskConfirmationPlan": {
@@ -17333,6 +17766,483 @@
           "confirmed_at"
         ],
         "title": "TaskSnapshotActivePlan",
+        "type": "object"
+      },
+      "TemporalEntityOut": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "canonical_key": {
+            "title": "Canonical Key",
+            "type": "string"
+          },
+          "created_at": {
+            "default": "",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "user",
+              "project",
+              "module",
+              "decision",
+              "tool"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "updated_at": {
+            "default": "",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "canonical_key",
+          "kind"
+        ],
+        "title": "TemporalEntityOut",
+        "type": "object"
+      },
+      "TemporalEpisodeOut": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "event_time": {
+            "title": "Event Time",
+            "type": "string"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "ingested_at": {
+            "title": "Ingested At",
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Metadata",
+            "type": "object"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "source_tool": {
+            "enum": [
+              "claude_code",
+              "codex",
+              "cursor",
+              "t3_code",
+              "manual"
+            ],
+            "title": "Source Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_tool",
+          "namespace",
+          "content",
+          "event_time",
+          "ingested_at"
+        ],
+        "title": "TemporalEpisodeOut",
+        "type": "object"
+      },
+      "TemporalFactEdgeOut": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "expired_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expired At"
+          },
+          "fact_text": {
+            "title": "Fact Text",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "invalid_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalid At"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "predicate": {
+            "title": "Predicate",
+            "type": "string"
+          },
+          "source_episode_id": {
+            "title": "Source Episode Id",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "source_tool": {
+            "enum": [
+              "claude_code",
+              "codex",
+              "cursor",
+              "t3_code",
+              "manual"
+            ],
+            "title": "Source Tool",
+            "type": "string"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_name": {
+            "title": "Target Name",
+            "type": "string"
+          },
+          "valid_at": {
+            "title": "Valid At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_id",
+          "target_id",
+          "source_name",
+          "target_name",
+          "predicate",
+          "fact_text",
+          "namespace",
+          "source_tool",
+          "source_episode_id",
+          "confidence",
+          "valid_at",
+          "created_at"
+        ],
+        "title": "TemporalFactEdgeOut",
+        "type": "object"
+      },
+      "TemporalSearchRequest": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "budget_tokens": {
+            "default": 1024,
+            "maximum": 16384.0,
+            "minimum": 64.0,
+            "title": "Budget Tokens",
+            "type": "integer"
+          },
+          "namespace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namespace"
+          },
+          "query": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 10,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/TemporalSearchWeightsIn"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "TemporalSearchRequest",
+        "type": "object"
+      },
+      "TemporalSearchResponse": {
+        "properties": {
+          "abstention": {
+            "title": "Abstention",
+            "type": "boolean"
+          },
+          "abstention_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abstention Reason"
+          },
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "budget_tokens": {
+            "title": "Budget Tokens",
+            "type": "integer"
+          },
+          "context_packet": {
+            "title": "Context Packet",
+            "type": "string"
+          },
+          "filtered_out": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievalBreakdownItemOut"
+            },
+            "title": "Filtered Out",
+            "type": "array"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievalBreakdownItemOut"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "used_tokens": {
+            "title": "Used Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query",
+          "as_of",
+          "budget_tokens",
+          "used_tokens",
+          "abstention",
+          "hits",
+          "filtered_out",
+          "context_packet"
+        ],
+        "title": "TemporalSearchResponse",
+        "type": "object"
+      },
+      "TemporalSearchWeightsIn": {
+        "properties": {
+          "bm25": {
+            "default": 1.0,
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Bm25",
+            "type": "number"
+          },
+          "graph": {
+            "default": 0.8,
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Graph",
+            "type": "number"
+          },
+          "vector": {
+            "default": 1.0,
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Vector",
+            "type": "number"
+          }
+        },
+        "title": "TemporalSearchWeightsIn",
+        "type": "object"
+      },
+      "TemporalSnapshotOut": {
+        "properties": {
+          "active_edges": {
+            "items": {
+              "$ref": "#/components/schemas/TemporalFactEdgeOut"
+            },
+            "title": "Active Edges",
+            "type": "array"
+          },
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictAuditItemOut"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/TemporalFactEdgeOut"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/TemporalEntityOut"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "episodes": {
+            "items": {
+              "$ref": "#/components/schemas/TemporalEpisodeOut"
+            },
+            "title": "Episodes",
+            "type": "array"
+          },
+          "invalidated_edges": {
+            "items": {
+              "$ref": "#/components/schemas/TemporalFactEdgeOut"
+            },
+            "title": "Invalidated Edges",
+            "type": "array"
+          },
+          "is_live": {
+            "default": true,
+            "title": "Is Live",
+            "type": "boolean"
+          },
+          "namespaces": {
+            "items": {
+              "$ref": "#/components/schemas/NamespaceNodeOut"
+            },
+            "title": "Namespaces",
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectedToolStatusOut"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "entities",
+          "edges",
+          "active_edges",
+          "invalidated_edges",
+          "episodes",
+          "namespaces",
+          "conflicts",
+          "tools"
+        ],
+        "title": "TemporalSnapshotOut",
         "type": "object"
       },
       "TidyOp": {
@@ -27433,6 +28343,483 @@
           }
         },
         "summary": "Packet"
+      }
+    },
+    "/api/temporal/conflicts": {
+      "get": {
+        "operationId": "get_conflicts_api_temporal_conflicts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConflictAuditItemOut"
+                  },
+                  "title": "Response Get Conflicts Api Temporal Conflicts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Conflicts",
+        "tags": [
+          "temporal-memory"
+        ]
+      }
+    },
+    "/api/temporal/edges/{edge_id}/invalidate": {
+      "post": {
+        "operationId": "post_invalidate_edge_api_temporal_edges__edge_id__invalidate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edge_id",
+            "required": true,
+            "schema": {
+              "title": "Edge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/EdgeActionRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporalFactEdgeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Invalidate Edge",
+        "tags": [
+          "temporal-memory"
+        ]
+      }
+    },
+    "/api/temporal/edges/{edge_id}/restore": {
+      "post": {
+        "operationId": "post_restore_edge_api_temporal_edges__edge_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edge_id",
+            "required": true,
+            "schema": {
+              "title": "Edge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporalFactEdgeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Restore Edge",
+        "tags": [
+          "temporal-memory"
+        ]
+      }
+    },
+    "/api/temporal/episodes": {
+      "post": {
+        "operationId": "post_episode_api_temporal_episodes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestEpisodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestEpisodeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Episode",
+        "tags": [
+          "temporal-memory"
+        ]
+      }
+    },
+    "/api/temporal/namespaces": {
+      "get": {
+        "operationId": "get_namespaces_api_temporal_namespaces_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NamespaceNodeOut"
+                  },
+                  "title": "Response Get Namespaces Api Temporal Namespaces Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Namespaces",
+        "tags": [
+          "temporal-memory"
+        ]
+      }
+    },
+    "/api/temporal/search": {
+      "post": {
+        "operationId": "post_search_api_temporal_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemporalSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporalSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Search",
+        "tags": [
+          "temporal-memory"
+        ]
+      }
+    },
+    "/api/temporal/snapshot": {
+      "get": {
+        "operationId": "get_snapshot_api_temporal_snapshot_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          },
+          {
+            "in": "query",
+            "name": "namespace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Namespace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_invalidated",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Invalidated",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporalSnapshotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Snapshot",
+        "tags": [
+          "temporal-memory"
+        ]
+      }
+    },
+    "/api/temporal/sync-sessions": {
+      "post": {
+        "operationId": "post_sync_sessions_api_temporal_sync_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SyncSessionsRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncSessionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sync Sessions",
+        "tags": [
+          "temporal-memory"
+        ]
+      }
+    },
+    "/api/temporal/timeline": {
+      "get": {
+        "operationId": "get_timeline_api_temporal_timeline_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "entity",
+            "required": true,
+            "schema": {
+              "title": "Entity",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_time",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_time",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityTimelineResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Timeline",
+        "tags": [
+          "temporal-memory"
+        ]
+      }
+    },
+    "/api/temporal/tools": {
+      "get": {
+        "operationId": "get_tools_api_temporal_tools_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectedToolStatusOut"
+                  },
+                  "title": "Response Get Tools Api Temporal Tools Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Tools",
+        "tags": [
+          "temporal-memory"
+        ]
       }
     },
     "/api/workspace": {

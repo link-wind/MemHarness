@@ -21,7 +21,15 @@ from memcanvas_server.coding.driver import (
     unregister_dialect,
 )
 from memcanvas_server.orchestration.coordinator import Coordinator
-from memcanvas_server.routers import git, memory, orchestration, projects, sessions, system
+from memcanvas_server.routers import (
+    git,
+    memory,
+    orchestration,
+    projects,
+    sessions,
+    system,
+    temporal_memory,
+)
 from memcanvas_server.runtime import endpoint
 from memcanvas_server.state import ServerState
 from test_m2_coordination import _make_client, _wait_until
@@ -260,6 +268,7 @@ def test_domain_routers_assemble_independently(tmp_path):
             ),
             (git.router(state, Coordinator(state), lock), "/api/repo/file"),
             (system.router(state, lock), "/api/health"),
+            (temporal_memory.router(state), "/api/temporal/snapshot"),
         )
         paths = {}
         for router, sample in domains:

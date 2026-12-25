@@ -9,31 +9,52 @@ from memcanvas.storage.project_repo import current_project, project, project_sco
 from pydantic import ValidationError
 
 from ..workspace import HarnessWorkspace
+from .temporal_tools import TEMPORAL_TOOL_NAMES, call_temporal_tool, temporal_tool_definitions
 from .thread_read import ThreadRead, thread_read
 
 TOOL = "memharness_thread_read"
 
 
 class HarnessMCPServer:
-    def __init__(self, workspace: HarnessWorkspace, *, actor_id: str = "mcp_agent"):
+    def __init__(
+        self,
+        workspace: HarnessWorkspace,
+        *,
+        actor_id: str = "mcp_agent",
+        workspace_dir: Path | None = None,
+    ):
         self.workspace = workspace
         self.actor_id = actor_id
+        self.workspace_dir = (
+            Path(workspace_dir).expanduser().resolve()
+            if workspace_dir is not None
+            else Path(workspace.store.db_path).resolve().parent
+        )
 
     @classmethod
     def from_workspace_dir(cls, workspace_dir: str | Path, *, actor_id: str = "mcp_agent"):
         directory = Path(workspace_dir).expanduser().resolve()
-        return cls(HarnessWorkspace(directory / "memcanvas.db"), actor_id=actor_id)
+        return cls(
+            HarnessWorkspace(directory / "memcanvas.db"),
+            actor_id=actor_id,
+            workspace_dir=directory,
+        )
 
     def tool_definitions(self):
         schema = ThreadRead.model_json_schema()
         schema["properties"]["project_id"] = {"type": "string"}
-        return [{
-            "name": TOOL,
-            "description": "Read a history item. Continue at next_text_offset until null.",
-            "inputSchema": schema,
-        }]
+        return [
+            {
+                "name": TOOL,
+                "description": "Read a history item. Continue at next_text_offset until null.",
+                "inputSchema": schema,
+            },
+            *temporal_tool_definitions(),
+        ]
 
     def call_tool(self, name, arguments):
+        if name in TEMPORAL_TOOL_NAMES:
+            return call_temporal_tool(self.workspace_dir, name, arguments)
         if name != TOOL:
             raise InvalidReferenceError(f"Unknown tool: {name}")
         ws = self.workspace

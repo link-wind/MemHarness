@@ -54,12 +54,15 @@ function buildCurvedEdges(
     const dist = Math.hypot(dx, dy) || 1;
     const nx = -dy / dist;
     const ny = dx / dist;
-    const curveOffset = total === 1 ? 0 : (idx - (total - 1) / 2) * 58;
+    const curveOffset = total === 1 ? 0 : (idx - (total - 1) / 2) * 86;
 
     const midX = (src.x + tgt.x) / 2 + nx * curveOffset;
     const midY = (src.y + tgt.y) / 2 + ny * curveOffset;
-    const labelX = 0.25 * src.x + 0.5 * midX + 0.25 * tgt.x;
-    const labelY = 0.25 * src.y + 0.5 * midY + 0.25 * tgt.y;
+    const t = total === 1 ? 0.5 : total === 2 ? (idx === 0 ? 0.38 : 0.62) : 0.32 + (idx / (total - 1)) * 0.36;
+    const oneMinus = 1 - t;
+    const labelNudge = total === 1 ? 0 : (idx % 2 === 0 ? -10 : 10);
+    const labelX = oneMinus * oneMinus * src.x + 2 * oneMinus * t * midX + t * t * tgt.x + nx * labelNudge;
+    const labelY = oneMinus * oneMinus * src.y + 2 * oneMinus * t * midY + t * t * tgt.y + ny * labelNudge;
     const path = `M ${src.x} ${src.y} Q ${midX} ${midY} ${tgt.x} ${tgt.y}`;
 
     return { edge, isActive, path, labelX, labelY };

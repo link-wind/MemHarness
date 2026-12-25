@@ -167,6 +167,7 @@ export interface LongMemEvalReport {
 export interface TemporalHubSnapshot {
   source: "live" | "preview";
   isPreviewData: boolean;
+  isEmptyLive?: boolean;
   entities: TemporalEntity[];
   edges: TemporalFactEdge[];
   episodes: TemporalEpisode[];

@@ -97,6 +97,8 @@ export type ComposerSkill = { description: string; name: string; scope: Scope };
 export type CompositionFinding = { capsule_ids: Array<string>; code: string; details: { [key: string]: unknown }; message: string; node_ids: Array<string>; severity: "warning" | "error"; tier: "L1" | "L2" | "L3" };
 export type ConfirmReview = { coding_agent: "codex" | "claude"; context_digest: string; language: "zh" | "en"; version: string };
 export type Confirmation = { confirmation_key: string; draft_revision: number; expected_base_sha?: (string | null); expected_working_rev?: (number | null); plan_digest: string };
+export type ConflictAuditItemOut = { detected_at: string; episode_id: string; new_edge: TemporalFactEdgeOut; old_edge: TemporalFactEdgeOut; source_tool: "claude_code" | "codex" | "cursor" | "t3_code" | "manual" };
+export type ConnectedToolStatusOut = { cli_command: string; config_detected?: boolean; config_path?: string; display_name: string; episode_count: number; last_synced_at: string; mcp_snippet: string; status: "connected" | "idle" | "available"; tool: "claude_code" | "codex" | "cursor" | "t3_code"; transport: "stdio" | "http-sse" };
 export type ContractAssumption = { domain?: (string | null); expected_value?: (string | null); key?: (string | null); required?: boolean; source_node_ids?: Array<string>; statement: string };
 export type ContractCaveat = { condition: string; source_node_ids?: Array<string> };
 export type ContractClaim = { evidence_node_ids?: Array<string>; statement: string };
@@ -131,12 +133,14 @@ export type DraftPlanItemInput = { acceptance_criteria: Array<string>; allowed_s
 export type DriftImpactSummary = { affected_canvas_ids: Array<string>; affected_edge_ids: Array<string>; affected_node_ids: Array<string>; code_impact?: Array<CodeImpact>; source_node_ids: Array<string> };
 export type DriftItem = { attachment_id: string; current_file_sha256?: (string | null); current_sha256: (string | null); expected_sha256: (string | null); line_end: (number | null); line_start: (number | null); node_id: string; node_title: string; renamed_to?: string; status: "stale" | "missing" | "untracked"; title: string; uri: string };
 export type DriftReport = { base_ref?: (string | null); canvas_id: string; diff_stat: string; has_drift: boolean; head_ref?: (string | null); impact: DriftImpactSummary; missing_items: Array<DriftItem>; repo_bound: boolean; stale_items: Array<DriftItem>; suggested_sync_prompt: string; tracked_dirty_files: Array<RepoDirtyFile>; untracked_items: Array<DriftItem>; untracked_repo_changes: Array<RepoDirtyFile>; working_rev: number };
+export type EdgeActionRequest = { reason?: string };
 export type EdgeItemRequest = { dst_ref: string; rationale?: string; relation: "supports" | "contradicts" | "qualifies" | "depends_on" | "implements" | "references" | "supersedes" | "cites"; src_ref: string; status?: "active" | "proposed" | "archived" };
 export type EdgeModel = { canvas_id: string; dst_ref: string; id: string; rationale: string; relation: EdgeRelation; src_ref: string; status: "active" | "proposed" | "archived" };
 export type EdgeRelation = "depends_on" | "implements" | "references" | "supports" | "qualifies" | "contradicts" | "supersedes" | "cites";
 export type EditDraft = { action?: "save" | "edit" | "revise" | "reject" | "cancel"; expected_revision?: (number | null); goal?: (string | null); items?: (Array<Item> | null); max_concurrency?: (number | null); references?: (Array<Reference> | null); title?: (string | null) };
 export type EditMemory = { category?: ("decision" | "constraint" | "convention" | "architecture" | null); content?: (string | null); title?: (string | null) };
 export type EffortOption = { description?: (string | null); value: string };
+export type EntityTimelineResponse = { edges: Array<TemporalFactEdgeOut>; entities: Array<TemporalEntityOut>; query: string };
 export type ExecutionLocation = "direct" | "worktree";
 export type ExpandCapsuleRequest = { actor_id?: string; conflict_aware?: boolean; max_depth?: number; query?: string; token_budget?: number; via_canvas_id?: (string | null) };
 export type ExpandResult = { capsule_id: string; depth_reached: number; edges: Array<EdgeModel>; estimated_tokens: number; nodes: Array<NodeModel>; omitted_node_ids: Array<string>; source_canvas_id: string; source_version: number; token_budget: number; visited_capsules: Array<string>; warnings: Array<string> };
@@ -170,6 +174,8 @@ export type InboxPendingApprovalItem = { approval_id: string; args: { [key: stri
 export type InboxPendingDecisionItem = { attempt_id: string; blocking_item_ids: Array<string>; canvas_id: string; created_at: string; decision_id: string; decision_kind: string; id: string; interaction_id: string; item_id: string; kind: "decision"; options: Array<(string | InboxPendingDecisionItemOptionsItem)>; plan_id: string; plan_revision: number; prompt: string; resolution?: ({ [key: string]: unknown } | null); resolved_at?: (string | null); resolved_by?: (string | null); run_id: string; session_id?: string; source_sender: string; status: "pending" | "resolved" | "rejected" | "expired"; task_id: string; updated_at: string; version: number };
 export type InboxPendingDecisionItemOptionsItem = { description?: string; label: string; value?: string };
 export type InboxPendingQuestionItem = { attempt_id?: string; call_id: string; canvas_id: string; decision_id?: string; interaction_id?: string; item_id?: string; kind: "question"; question_id: string; questions: Array<AgentQuestionItem>; run_id: string; session_id: string; task_id?: string };
+export type IngestEpisodeRequest = { content: string; event_time?: (string | null); external_id?: (string | null); metadata?: { [key: string]: (string | number | number | boolean | null) }; namespace?: string; source_tool?: "claude_code" | "codex" | "cursor" | "t3_code" | "manual" };
+export type IngestEpisodeResponse = { created_edges: Array<TemporalFactEdgeOut>; deduplicated: boolean; episode: TemporalEpisodeOut; invalidated_edge_ids: Array<string> };
 export type InitFromRepoRequest = { actor_id?: string; canvas_id?: (string | null); mode?: "auto" | "new" | "existing"; title?: (string | null); write_agent_guides?: boolean };
 export type InitFromRepoResponse = { canvas: CanvasModel; canvas_id: string; compaction: InitFromRepoResponseCompaction; effective_mode: "new" | "existing"; lint: CanvasLintResponse; repo_root: string; scan: InitFromRepoResponseScan; seeded_node_ids: Array<string>; suggested_onboarding_prompt?: string; working_rev: number; written_guides: Array<string> };
 export type InitFromRepoResponseCompaction = { active_node_count: number; capsule_node_count: number; needs_compact: boolean; non_capsule_node_count: number; suggestions: Array<CompactionSuggestion>; threshold: number };
@@ -205,6 +211,7 @@ export type ModuleIndexItemLinkedTasksItem = { item_key?: string; status: string
 export type ModuleIndexItemPosition = { x: number; y: number };
 export type ModuleIndexResponse = { canvas_id: string; inferred_candidates: Array<ModuleIndexResponseInferredCandidatesItem>; latest_version: number; missing_info: Array<string>; modules: Array<ModuleIndexItem>; repo_bound: boolean; static_refreshed: boolean; working_rev: number };
 export type ModuleIndexResponseInferredCandidatesItem = { entrypoints: Array<string>; file_count: number; module_key: string; note: string; provenance: string; status: string; title: string };
+export type NamespaceNodeOut = { children?: Array<NamespaceNodeOut>; count: number; label: string; uri: string };
 export type NodeCompileDecision = { bucket: string; decision: "included" | "omitted"; kind: NodeKind; node_id: string; node_ref: string; reason: string; score: number; title: string; tokens: number };
 export type NodeKind = "module" | "artifact" | "reference" | "decision" | "evidence" | "capsule" | "claim" | "question";
 export type NodeModel = { attachments?: Array<AttachmentModel>; canvas_id: string; content: string; id: string; kind: NodeKind; metadata: { [key: string]: unknown }; progress?: (NodeProgress | null); source_ref: (string | null); status: "active" | "proposed" | "archived"; title: string };
@@ -245,6 +252,7 @@ export type Resolution = { action?: "resolve" | "reject"; attempt_id: string; ex
 export type ResolvedSourceRef = { context_chunks: Array<DocChunkModel>; document: DocumentModel; target_chunk: DocChunkModel };
 export type RestoreResult = { restored_node_id: string; working_rev: number };
 export type RestoreWorkspaceResponse = { canvas_count: number; canvas_stats?: { [key: string]: CanvasStatsItem }; capsule_count: number; cli_overrides_cleared?: boolean; file_count: number; hierarchy_edges?: Array<HierarchyEdgeItem>; known_workspaces?: Array<KnownWorkspaceItem>; name: string; repo?: (RepoBindingConfig | null); repo_binding_cleared?: boolean; repo_root?: (string | null); workspace_dir: string; workspaces_root?: string };
+export type RetrievalBreakdownItemOut = { bm25_score: number; edge: TemporalFactEdgeOut; estimated_tokens: number; filtered_reason?: (string | null); graph_score: number; hop_distance: number; rrf_score: number; vector_score: number };
 export type ReuseCheckoutRequest = { attempt_id?: (string | null); item_id?: (string | null); role?: "writer" | "reader"; run_id?: (string | null); task_id?: (string | null) };
 export type ReviewCandidateRequest = { action: "accept" | "reject" | "defer" | "edit"; applicable_modules?: (Array<string> | null); content?: (string | null); expected_rev: number; expected_target_hash?: (string | null); kind?: ("decision" | "constraint" | "evidence" | "open_question" | null); title?: (string | null); update_decision_id?: (string | null) };
 export type ReviewEvent = { attempt_id: (string | null); canvas_id: string; content: string; created_at: string; cursor: number; delivery_status: string; event_id: string; evidence_refs: Array<unknown>; idempotency_key: (string | null); item_id: (string | null); message_type: string; payload: ReviewEventPayload; plan_id: (string | null); plan_revision: number; recipient_id: string; recipient_kind: string; sender_id: string; sender_kind: string; task_id: string };
@@ -280,6 +288,8 @@ export type SuggestionAction = { action: "start" | "dismiss" };
 export type SuggestionActionResponse = { ask: string; suggestion: BotSuggestion; target_ref: (string | null) };
 export type SwitchBranchRequest = { branch: string; canvas_id?: (string | null) };
 export type SyncDriftRequest = { action?: "analyze" | "refresh_fingerprints"; actor_id?: string; base_ref?: (string | null); changed_files?: (Array<string> | null); expected_file_hashes?: ({ [key: string]: string } | null); expected_hashes?: ({ [key: string]: string } | null); expected_rev?: (number | null); head_ref?: (string | null); mark_verified?: boolean; node_ids?: (Array<string> | null) };
+export type SyncSessionsRequest = { limit?: number; max_turns_per_file?: number; source?: "all" | "claude" | "codex" };
+export type SyncSessionsResponse = { by_tool: { [key: string]: number }; created_edges: number; deduplicated_episodes: number; errors: Array<string>; imported_episodes: number; scanned_files: number; skipped_turns: number; source: "all" | "claude" | "codex" };
 export type TaskConfirmationPlan = { base_sha?: (string | null); canvas_id: string; checked_rev: number; confirmation_key?: (string | null); confirmed_at?: (string | null); confirmed_by?: (string | null); created_at: string; draft_revision?: (number | null); frozen_rev: number; id: string; max_concurrency: number; owner_instance_id: (string | null); plan_digest?: (string | null); plan_kind?: string; status: string; task_id?: (string | null); title: string; updated_at: string };
 export type TaskConfirmationResponse = { attempts: Array<CoordinationAttemptRecord>; confirmation_key: string; created_at: string; draft_revision: number; items: Array<{ [key: string]: unknown }>; plan: TaskConfirmationPlan; plan_digest: string; plan_id: string; plan_status: string; request_hash: string; status: string; task_id: string };
 export type TaskDraftContextPreview = { authorization_scope: TaskDraftContextPreviewAuthorizationScope; base_sha: (string | null); capabilities: { [key: string]: TaskDraftContextPreviewCapabilitiesValue }; context_digest: string; context_summary: TaskDraftContextPreviewContextSummary; dirty_repo: boolean; draft_revision: number; draft_status: string; model_processing_scope: TaskDraftContextPreviewModelProcessingScope; task_id: string; working_rev: number };
@@ -303,6 +313,13 @@ export type TaskPlanDiff = { added_items: Array<string>; affected_future_items: 
 export type TaskReferenceInput = { bot_id?: string; canvas_id?: string; kind: "node" | "file" | "bot"; node_id?: string; path?: string; ref?: string; version?: (number | string) };
 export type TaskSnapshot = { active_plan: (TaskSnapshotActivePlan | null); active_runs: Array<CoordinationAttemptRecord>; attempts: Array<CoordinationAttemptRecord>; blocking_reasons: { [key: string]: Array<string> }; briefing?: (CoordinatorBrief | null); draft: TaskDraftRecord; drafts: Array<TaskDraftRecord>; event_watermark: number; follow_ups?: Array<CoordinationEventRecord>; inbox: Array<AgentInboxItem>; items: Array<CoordinationPlanItem>; pending_decision_count: number; pending_decisions: Array<PendingDecisionItem>; plan_diff: (TaskPlanDiff | null); state_rev: number; task: CoordinationTaskRecord; worktree_refs: Array<string> };
 export type TaskSnapshotActivePlan = { base_sha: (string | null); confirmed_at: (string | null); confirmed_by: (string | null); draft_revision: number; id: string; max_concurrency: number; status: string };
+export type TemporalEntityOut = { aliases?: Array<string>; canonical_key: string; created_at?: string; id: string; kind: "user" | "project" | "module" | "decision" | "tool"; name: string; summary?: string; updated_at?: string };
+export type TemporalEpisodeOut = { content: string; event_time: string; external_id?: (string | null); id: string; ingested_at: string; metadata?: { [key: string]: (string | number | number | boolean | null) }; namespace: string; source_tool: "claude_code" | "codex" | "cursor" | "t3_code" | "manual" };
+export type TemporalFactEdgeOut = { confidence: number; created_at: string; expired_at?: (string | null); fact_text: string; id: string; invalid_at?: (string | null); namespace: string; predicate: string; source_episode_id: string; source_id: string; source_name: string; source_tool: "claude_code" | "codex" | "cursor" | "t3_code" | "manual"; superseded_by?: (string | null); target_id: string; target_name: string; valid_at: string };
+export type TemporalSearchRequest = { as_of?: (string | null); budget_tokens?: number; namespace?: (string | null); query: string; top_k?: number; weights?: TemporalSearchWeightsIn };
+export type TemporalSearchResponse = { abstention: boolean; abstention_reason?: (string | null); as_of: string; budget_tokens: number; context_packet: string; filtered_out: Array<RetrievalBreakdownItemOut>; hits: Array<RetrievalBreakdownItemOut>; query: string; used_tokens: number };
+export type TemporalSearchWeightsIn = { bm25?: number; graph?: number; vector?: number };
+export type TemporalSnapshotOut = { active_edges: Array<TemporalFactEdgeOut>; as_of: string; conflicts: Array<ConflictAuditItemOut>; edges: Array<TemporalFactEdgeOut>; entities: Array<TemporalEntityOut>; episodes: Array<TemporalEpisodeOut>; invalidated_edges: Array<TemporalFactEdgeOut>; is_live?: boolean; namespaces: Array<NamespaceNodeOut>; tools: Array<ConnectedToolStatusOut> };
 export type TidyOp = { keep_ref?: string; op: "merge" | "retire" | "demote"; reason?: string; ref?: string; refs?: Array<string>; titles?: Array<string>; topic?: string };
 export type TidyPreview = { max_loss: number; ops: Array<TidyOp>; skipped: Array<TidySkip>; snapshot_rev: number; total_active: number };
 export type TidyRequest = { expected_rev?: (number | null); ops?: (Array<unknown> | null) };
@@ -367,11 +384,13 @@ export interface Get {
   "/api/repo/git/status": { body: never; result: GitStatus }; "/api/repo/image": { body: never; result: unknown };
   "/api/tasks": { body: never; result: Array<CoordinationTaskRecord> }; "/api/tasks/{task_id}/confirmations/{confirmation_key}": { body: never; result: TaskConfirmationResponse };
   "/api/tasks/{task_id}/messages": { body: never; result: TaskMessagesPage }; "/api/tasks/{task_id}/snapshot": { body: never; result: TaskSnapshot };
-  "/api/tasks/{task_id}/{kind}": { body: never; result: TaskPacketResponse }; "/api/workspace": { body: never; result: WorkspaceInfo };
-  "/api/workspace/activity": { body: never; result: { [key: string]: string } }; "/api/workspace/backup": { body: never; result: unknown };
-  "/api/workspace/code-symbols": { body: never; result: CodeSymbolsImpactResponse }; "/api/workspace/coding-preferences": { body: never; result: CodingPreferences };
-  "/api/workspace/memory": { body: never; result: WorkspaceMemory }; "/api/workspace/repo-status": { body: never; result: RepoStatusResponse };
-  "/api/workspace/tree": { body: never; result: WorkspaceTreeResponse };
+  "/api/tasks/{task_id}/{kind}": { body: never; result: TaskPacketResponse }; "/api/temporal/conflicts": { body: never; result: Array<ConflictAuditItemOut> };
+  "/api/temporal/namespaces": { body: never; result: Array<NamespaceNodeOut> }; "/api/temporal/snapshot": { body: never; result: TemporalSnapshotOut };
+  "/api/temporal/timeline": { body: never; result: EntityTimelineResponse }; "/api/temporal/tools": { body: never; result: Array<ConnectedToolStatusOut> };
+  "/api/workspace": { body: never; result: WorkspaceInfo }; "/api/workspace/activity": { body: never; result: { [key: string]: string } };
+  "/api/workspace/backup": { body: never; result: unknown }; "/api/workspace/code-symbols": { body: never; result: CodeSymbolsImpactResponse };
+  "/api/workspace/coding-preferences": { body: never; result: CodingPreferences }; "/api/workspace/memory": { body: never; result: WorkspaceMemory };
+  "/api/workspace/repo-status": { body: never; result: RepoStatusResponse }; "/api/workspace/tree": { body: never; result: WorkspaceTreeResponse };
 }
 export interface Post {
   "/api/agent/runs/{run_id}/answer": { body: AnswerQuestionRequest; result: { [key: string]: unknown } }; "/api/agent/runs/{run_id}/approve": { body: ApproveToolRequest; result: { [key: string]: unknown } };
@@ -419,9 +438,12 @@ export interface Post {
   "/api/tasks/{task_id}/items/{item_id}/{action}": { body: AttemptAction; result: TaskSnapshot }; "/api/tasks/{task_id}/memory-candidates/generate": { body: (GenerateCandidatesRequest | null); result: Array<MemoryCandidateRecord> };
   "/api/tasks/{task_id}/messages": { body: Message; result: CoordinationEventRecord }; "/api/tasks/{task_id}/relay": { body: Relay; result: CoordinationEventRecord };
   "/api/tasks/{task_id}/review": { body: ConfirmReview; result: ReviewEvent }; "/api/tasks/{task_id}/review/preview": { body: ReviewRequest; result: ReviewPreview };
-  "/api/tasks/{task_id}/{action}": { body: never; result: TaskSnapshot }; "/api/workspace/bind-repo": { body: BindRepoRequest; result: WorkspaceInfo };
-  "/api/workspace/import-repo": { body: ImportRepoRequest; result: ImportRepoResponse }; "/api/workspace/open": { body: OpenWorkspaceRequest; result: WorkspaceInfo };
-  "/api/workspace/restore": { body: never; result: RestoreWorkspaceResponse }; "/api/workspace/route-compile": { body: RouteCompileRequest; result: { [key: string]: unknown } };
+  "/api/tasks/{task_id}/{action}": { body: never; result: TaskSnapshot }; "/api/temporal/edges/{edge_id}/invalidate": { body: (EdgeActionRequest | null); result: TemporalFactEdgeOut };
+  "/api/temporal/edges/{edge_id}/restore": { body: never; result: TemporalFactEdgeOut }; "/api/temporal/episodes": { body: IngestEpisodeRequest; result: IngestEpisodeResponse };
+  "/api/temporal/search": { body: TemporalSearchRequest; result: TemporalSearchResponse }; "/api/temporal/sync-sessions": { body: (SyncSessionsRequest | null); result: SyncSessionsResponse };
+  "/api/workspace/bind-repo": { body: BindRepoRequest; result: WorkspaceInfo }; "/api/workspace/import-repo": { body: ImportRepoRequest; result: ImportRepoResponse };
+  "/api/workspace/open": { body: OpenWorkspaceRequest; result: WorkspaceInfo }; "/api/workspace/restore": { body: never; result: RestoreWorkspaceResponse };
+  "/api/workspace/route-compile": { body: RouteCompileRequest; result: { [key: string]: unknown } };
 }
 export interface Patch {
   "/api/agent/sessions/{session_id}": { body: SessionPatch; result: AgentSession }; "/api/agent/sessions/{session_id}/queue/{item_id}": { body: QueuePatch; result: QueuedTurnItem };

@@ -1,13 +1,23 @@
 import { Check, Copy, Search, ShieldAlert, ShieldCheck, SlidersHorizontal } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Badge, Button, cn, Input, Switch } from "../../components/ui";
+import type { ServerConnection } from "../../platform/bridge";
+import { searchTemporalMemory } from "./temporalApi";
 import { bi, formatShortDate, TOOL_META } from "./temporalLabels";
+import { adaptLiveSearchResult } from "./temporalLiveAdapter";
 import { runLocalHybridSimulation } from "./temporalService";
-import type { RetrievalWeights, TemporalEntity, TemporalFactEdge } from "./temporalTypes";
+import type {
+  RetrievalSimulationResult,
+  RetrievalWeights,
+  TemporalEntity,
+  TemporalFactEdge,
+} from "./temporalTypes";
 
 interface RetrievalXRayViewProps {
   zh: boolean;
+  isLive?: boolean;
+  serverConnection?: ServerConnection | null;
   entities: TemporalEntity[];
   edges: TemporalFactEdge[];
 }
@@ -19,11 +29,18 @@ const PRESETS = [
   { id: "ab", label: { zh: "拒答保护 · Unknown", en: "Abstention Guard" }, query: "AWS RDS production password", asOf: "2026-12-25" },
 ];
 
-export function RetrievalXRayView({ zh, entities, edges }: RetrievalXRayViewProps) {
+export function RetrievalXRayView({
+  zh,
+  isLive = false,
+  serverConnection = null,
+  entities,
+  edges,
+}: RetrievalXRayViewProps) {
   const [query, setQuery] = useState(PRESETS[0].query);
   const [asOfDate, setAsOfDate] = useState(PRESETS[0].asOf);
   const [budgetTokens, setBudgetTokens] = useState(1024);
   const [copied, setCopied] = useState(false);
+  const [liveResult, setLiveResult] = useState<RetrievalSimulationResult | null>(null);
   const [weights, setWeights] = useState<RetrievalWeights>({
     bm25: 1.0,
     vector: 1.0,
@@ -33,10 +50,46 @@ export function RetrievalXRayView({ zh, entities, edges }: RetrievalXRayViewProp
     useGraph: true,
   });
 
-  const result = useMemo(
+  const localResult = useMemo(
     () => runLocalHybridSimulation(query, edges, entities, `${asOfDate}T23:59:59Z`, weights, budgetTokens),
     [query, edges, entities, asOfDate, weights, budgetTokens],
   );
+
+  useEffect(() => {
+    if (!isLive || !serverConnection || !query.trim()) {
+      setLiveResult(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => {
+      void searchTemporalMemory(
+        serverConnection,
+        {
+          query: query.trim(),
+          as_of: `${asOfDate}T23:59:59Z`,
+          budget_tokens: budgetTokens,
+          weights: {
+            bm25: weights.useBm25 ? weights.bm25 : 0,
+            vector: weights.useVector ? weights.vector : 0,
+            graph: weights.useGraph ? weights.graph : 0,
+          },
+        },
+        ctrl.signal,
+      )
+        .then((res) => {
+          if (!ctrl.signal.aborted && res) setLiveResult(adaptLiveSearchResult(res));
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) setLiveResult(null);
+        });
+    }, 180);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [isLive, serverConnection, query, asOfDate, budgetTokens, weights]);
+
+  const result = isLive && liveResult ? liveResult : localResult;
 
   const usagePct = Math.min(100, Math.round((result.used_tokens / budgetTokens) * 100));
 

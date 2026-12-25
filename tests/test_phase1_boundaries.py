@@ -127,8 +127,10 @@ def test_shared_file_and_harness_stdio(tmp_path):
     )
     server = HarnessMCPServer.from_workspace_dir(target)
     with server.workspace:
-        tool, = server.tool_definitions()
-        assert tool["name"] == "memharness_thread_read"
+        tools = {t["name"]: t for t in server.tool_definitions()}
+        assert "memharness_thread_read" in tools
+        assert {"memory_search", "memory_remember", "memory_timeline"}.issubset(tools)
+        tool = tools["memharness_thread_read"]
         args = {"session_id": "session", "item_id": "run:turn:user", "text_offset": 2,
                 "max_chars": 1}
         request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",

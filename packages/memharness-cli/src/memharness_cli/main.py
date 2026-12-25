@@ -35,6 +35,7 @@ from memharness_memory import MemCanvasProvider
 
 from .audit import format_audit_text, run_audit
 from .html_report import render_audit_html
+from .temporal_cli import dispatch_temporal_command, register_temporal_subcommands
 from .verify_loop import run_loop_and_report
 
 _DEFAULT_BUDGET = 1600
@@ -339,6 +340,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--json", action="store_true", help="Print structured JSON run trace.")
     sub.add_parser("server", help="Start the local MemHarness control plane daemon.")
     sub.add_parser("mcp", help="Start the built-in memharness-mcp stdio server.")
+    register_temporal_subcommands(sub)
     return parser
 
 
@@ -349,6 +351,8 @@ def main(argv: list[str] | None = None) -> None:
         dispatch(argv[2:] if argv[1:2] == ["--"] else argv[1:])
         return
     args = _build_parser().parse_args(argv)
+    if (temporal_rc := dispatch_temporal_command(args, _resolve_workspace)) is not None:
+        raise SystemExit(temporal_rc)
     if args.subcommand == "init":
         raise SystemExit(_cmd_init(args))
     if args.subcommand == "status":
