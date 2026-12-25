@@ -56,7 +56,7 @@ describe("UnifiedMemoryWorkspace & Diagnostics relocation", () => {
     useModalStore.setState(useModalStore.getInitialState(), true);
   });
 
-  it("switches across all 3 daily tabs without rendering LongMemEval or Retrieval X-Ray inline", async () => {
+  it("switches across the 2 daily tabs without rendering cross-tool sync, LongMemEval, or Retrieval X-Ray inline", async () => {
     const client = makeMockClient();
     useWorkspaceStore.setState({
       client: client as unknown as MemCanvasApiClient,
@@ -70,6 +70,7 @@ describe("UnifiedMemoryWorkspace & Diagnostics relocation", () => {
     // Default tab: Rules & Memory
     expect(screen.getByRole("tab", { name: "Rules & Memory" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("region", { name: "Project memory list" })).toBeVisible();
+    expect(screen.queryByRole("tab", { name: "Connected CLIs" })).toBeNull();
     expect(screen.queryByText("LongMemEval_S")).toBeNull();
     expect(screen.queryByText("Retrieval X-Ray")).toBeNull();
     expect(screen.queryByText("Compiled Context Packet")).toBeNull();
@@ -79,15 +80,7 @@ describe("UnifiedMemoryWorkspace & Diagnostics relocation", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Timeline Graph" }));
     expect(screen.getByTestId("active-edge-count")).toBeVisible();
     expect(screen.getByTestId("invalidated-edge-count")).toBeVisible();
-    expect(screen.queryByText("Compiled Context Packet")).toBeNull();
-    expect(screen.queryByText("Baseline Metric Comparison")).toBeNull();
-
-    // Connected CLIs tab
-    fireEvent.click(screen.getByRole("tab", { name: "Connected CLIs" }));
-    expect(screen.getByRole("heading", { name: "Claude Code" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Codex CLI" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Cursor" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "T3 Code" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Sync Local Sessions" })).toBeNull();
     expect(screen.queryByText("Compiled Context Packet")).toBeNull();
     expect(screen.queryByText("Baseline Metric Comparison")).toBeNull();
   });

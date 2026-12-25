@@ -3,19 +3,17 @@ import {
   FlaskConical,
   GitCommitHorizontal,
   NotebookText,
-  Plug,
 } from "lucide-react";
 import { useState } from "react";
 
 import { Badge, Button, SegmentedControl, type SegmentedOption } from "../../components/ui";
 import { useModalStore } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { CrossToolHubView } from "../temporal/CrossToolHubView";
 import { TemporalGraphView } from "../temporal/TemporalGraphView";
 import { useTemporalLiveSnapshot } from "../temporal/useTemporalLiveSnapshot";
 import { ProjectMemoryListView } from "./ProjectMemoryListView";
 
-export type UnifiedMemoryTab = "rules" | "timeline" | "tools";
+export type UnifiedMemoryTab = "rules" | "timeline";
 
 export interface UnifiedMemoryWorkspaceProps {
   canvasId: string;
@@ -48,11 +46,6 @@ export function UnifiedMemoryWorkspace({
       value: "timeline",
       label: t("时序演进", "Timeline Graph"),
       icon: <GitCommitHorizontal size={14} aria-hidden="true" />,
-    },
-    {
-      value: "tools",
-      label: t("跨工具同步", "Connected CLIs"),
-      icon: <Plug size={14} aria-hidden="true" />,
     },
   ];
 
@@ -138,23 +131,6 @@ export function UnifiedMemoryWorkspace({
             onToggleEdgeValidity={temporal.handleToggleEdgeValidity}
             onRemember={temporal.handleRemember}
             onSeedSample={temporal.handleSeedSample}
-            onSyncSessions={temporal.handleSyncSessions}
-          />
-        </div>
-      )}
-
-      {tab === "tools" && (
-        <div role="tabpanel" className="flex min-h-0 flex-1 flex-col overflow-auto bg-surface-canvas p-3">
-          <CrossToolHubView
-            zh={zh}
-            isLive={!temporal.snapshot.isPreviewData}
-            syncing={temporal.busy}
-            syncMessage={temporal.syncMessage}
-            onSyncSessions={temporal.handleSyncSessions}
-            tools={temporal.snapshot.tools}
-            namespaces={temporal.snapshot.namespaces}
-            episodes={temporal.snapshot.episodes}
-            edges={temporal.snapshot.edges}
           />
         </div>
       )}

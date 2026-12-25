@@ -110,9 +110,13 @@ export function TemporalGraphView({
           className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-module-border bg-module-bg px-3.5 py-2.5 text-xs text-module-ink"
         >
           <span className="font-medium">
-            {zh
-              ? "实时引擎已连接 · 当前图谱为空 — 点击「写入记忆」、「注入示例演进」或「同步本机 CLI 会话」"
-              : "Live Engine Connected · Empty Graph — Click 'Add Memory', 'Seed Sample Evolution', or 'Sync Local Sessions'"}
+            {onSyncSessions
+              ? (zh
+                ? "实时引擎已连接 · 当前图谱为空 — 点击「写入记忆」、「注入示例演进」或「同步本机 CLI 会话」"
+                : "Live Engine Connected · Empty Graph — Click 'Add Memory', 'Seed Sample Evolution', or 'Sync Local Sessions'")
+              : (zh
+                ? "实时引擎已连接 · 当前图谱为空 — 点击「写入记忆」或「注入示例演进」"
+                : "Live Engine Connected · Empty Graph — Click 'Add Memory' or 'Seed Sample Evolution'")}
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button size="xs" variant="primary" disabled={busy} onClick={() => setShowRemember(true)}>
