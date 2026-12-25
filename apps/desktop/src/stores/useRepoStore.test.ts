@@ -3,6 +3,7 @@ import { ApiError, MemCanvasApiClient } from "../api/client";
 import type { CanvasModel, RepoFile } from "../api/types";
 import { useRepoStore } from "./useRepoStore";
 import { useWorkspaceStore } from "./useWorkspaceStore";
+import { readDefaultEntryPage, restoredEntry } from "./workspaceView";
 
 const repo = useRepoStore.getState;
 const createClient = () => new MemCanvasApiClient({ baseUrl: "http://localhost", token: "", mode: "web" });
@@ -218,4 +219,32 @@ it("keeps source and diff scoped, reports merge errors and requires explicit for
   expect(repo().checkoutId).toBeUndefined();
   expect(repo().diff).toBeUndefined();
   await vi.waitFor(() => expect(repo().checkouts).toEqual([]));
+});
+
+it("routes legacy saved 'memory' entry and setActivePage('memory') into BotHome in-shell memory", () => {
+  localStorage.setItem("mc:defaultEntry", "memory");
+  expect(readDefaultEntryPage()).toBe("bots");
+
+  localStorage.setItem("mc:page:M", "memory");
+  expect(restoredEntry("M", true)).toEqual({
+    activePage: "bots",
+    deskTool: "canvas",
+    sessionDirectoryOpen: false,
+    memoryViewMode: "list",
+  });
+  expect(restoredEntry("M", false)).toEqual({
+    activePage: "bots",
+    deskTool: "canvas",
+    sessionDirectoryOpen: false,
+    memoryViewMode: "list",
+  });
+
+  useWorkspaceStore.setState({ activePage: "canvas", deskTool: null, memoryViewMode: "graph" });
+  useWorkspaceStore.getState().setActivePage("memory");
+  expect(useWorkspaceStore.getState()).toMatchObject({
+    activePage: "bots",
+    deskTool: "canvas",
+    memoryViewMode: "list",
+    sessionDirectoryOpen: false,
+  });
 });

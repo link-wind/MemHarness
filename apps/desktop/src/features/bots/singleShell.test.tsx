@@ -1,0 +1,295 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MemCanvasApiClient } from "../../api/client";
+import type { BotView, CanvasModel, WorkbenchBot, WorkspaceInfo } from "../../api/types";
+import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
+import { useCanvasStore } from "../../stores/useCanvasStore";
+import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import { BotHome } from "./BotHome";
+import { DeskTabs } from "./DeskTabs";
+import type { DeskNavigation } from "./useDeskNavigation";
+import { WorkspaceRail } from "./WorkspaceRail";
+
+const workspace: WorkspaceInfo = {
+  workspace_dir: "/tmp/empty-repo",
+  name: "My Repo",
+  canvas_count: 0,
+  capsule_count: 0,
+};
+
+const bot: WorkbenchBot = {
+  id: "b1",
+  home_session_id: "s1",
+  canvas_id: "c_auto",
+  name: "Coordinator",
+  role: "Lead",
+  archived: 0,
+  coordinator: 1,
+};
+
+const botView: BotView = {
+  workspace_id: "w1",
+  bot_id: bot.id,
+  canvas_id: "c_auto",
+  bots: [bot],
+  writable: true,
+  tasks: [],
+  watermark: 1,
+  before: null,
+  timeline: [],
+};
+
+function makeDesk(overrides: Partial<DeskNavigation> = {}): DeskNavigation {
+  const noop = vi.fn();
+  return {
+    view: botView,
+    request: vi.fn().mockResolvedValue(botView),
+    activePage: "bots",
+    deskTool: "canvas",
+    showDeskTool: vi.fn((tool) => useWorkspaceStore.getState().showDeskTool(tool)),
+    sessionsById: {},
+    activeRunBySession: {},
+    zh: false,
+    t: (_cn, en) => en,
+    bot,
+    cid: "c_auto",
+    boardId: "c_auto",
+    home: undefined,
+    workers: [],
+    independent: [],
+    sheet: undefined,
+    setSheet: noop,
+    reading: {} as DeskNavigation["reading"],
+    root: { current: null },
+    dual: "View side by side",
+    homeLabel: "Home chat",
+    show: noop,
+    back: noop,
+    archived: false,
+    busy: 0,
+    model: {
+      byBot: () => [],
+      related: () => new Set(),
+      forBot: () => [],
+      mine: new Set(),
+      count: () => "",
+      ordered: [],
+      matchesState: () => true,
+      waiting: [],
+      tasks: [],
+      group: () => "closed",
+      pending: () => [],
+    },
+    layout: {
+      showDirectory: false,
+      showInspector: false,
+      query: "",
+      setQuery: noop,
+      left: true,
+      setLeft: noop,
+      right: false,
+      setRight: noop,
+      resource: "home",
+      setResource: noop,
+      searchBox: { current: null },
+      search: "",
+      match: () => true,
+      directory: false,
+      setDirectory: noop,
+    },
+    plan: {
+      taskSnapshot: undefined,
+      setTaskSnapshot: noop,
+      focusRequest: undefined,
+      setFocusRequest: noop,
+      taskId: null,
+      taskSource: null,
+      setTaskSource: noop,
+      activeTaskId: null,
+      editPlan: false,
+      inlineGoal: false,
+      setInlineGoal: noop,
+      seedGoal: "",
+      setSeedGoal: noop,
+      currentTask: undefined,
+      closed: false,
+      draftTarget: undefined,
+      setActiveTaskId: noop,
+      draftSeedNodes: [],
+      setDraftSeedNodes: noop,
+      highlight: undefined,
+      returnToTask: noop,
+      jump: noop,
+      focusInStory: noop,
+      taskForSession: () => undefined,
+    },
+    tabs: {
+      active: bot.home_session_id,
+      tabs: [],
+      main: true,
+      lastEditor: { current: null },
+      returnToOrigin: noop,
+      closeTool: noop,
+      tools: ["canvas"],
+      select: noop,
+      openSession: noop,
+      closeTab: noop,
+      chooseBot: noop,
+    },
+    watcher: {
+      monitor: undefined,
+      setMonitor: noop,
+      storage: "[]",
+      restoreFocus: { current: null },
+      watch: noop,
+      startWatch: noop,
+    },
+    ...overrides,
+  } as DeskNavigation;
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  useWorkspaceStore.setState(useWorkspaceStore.getInitialState(), true);
+  useCanvasStore.setState(useCanvasStore.getInitialState(), true);
+  useAgentThreadsStore.setState(useAgentThreadsStore.getInitialState(), true);
+});
+
+describe("Single-shell desk & zero-friction startup", () => {
+  it("auto-bootstraps a default canvas when BotHome opens a workspace with no canvas", async () => {
+    const created: CanvasModel = { id: "c_auto", title: "My Repo" } as CanvasModel;
+    const createCanvas = vi.fn().mockResolvedValue(created);
+    const botHome = vi.fn().mockResolvedValue(botView);
+    const client = {
+      createCanvas,
+      botHome,
+      listCanvases: vi.fn().mockResolvedValue([created]),
+      getWorkspace: vi.fn().mockResolvedValue({ ...workspace, canvas_count: 1 }),
+      listCapsules: vi.fn().mockResolvedValue([]),
+      listArtifacts: vi.fn().mockResolvedValue([]),
+    } as unknown as MemCanvasApiClient;
+
+    const refreshWorkspaceLists = vi.fn().mockImplementation(async () => {
+      useWorkspaceStore.setState({ canvases: [created] });
+      return [created];
+    });
+    const selectCanvas = vi.fn().mockImplementation(async (id: string | null) => {
+      useCanvasStore.setState({ activeCanvasId: id });
+    });
+
+    vi.spyOn(useAgentThreadsStore.getState(), "loadSessions").mockResolvedValue(undefined);
+    useWorkspaceStore.setState({
+      locale: "en",
+      client,
+      workspace,
+      canvases: [],
+      refreshWorkspaceLists,
+    });
+    useCanvasStore.setState({ activeCanvasId: null, loadingCanvas: false, selectCanvas });
+
+    render(<BotHome />);
+
+    expect(screen.queryByRole("button", { name: "New blank canvas" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to canvas" })).toBeNull();
+    expect(screen.queryByText("MemCanvas")).toBeNull();
+
+    await waitFor(() => expect(createCanvas).toHaveBeenCalledTimes(1));
+    expect(createCanvas).toHaveBeenCalledWith("My Repo");
+    await waitFor(() => expect(refreshWorkspaceLists).toHaveBeenCalledWith(client, { skipRepoStatus: true }));
+    await waitFor(() => expect(selectCanvas).toHaveBeenCalledWith("c_auto"));
+    await waitFor(() => expect(botHome).toHaveBeenCalled());
+    expect(botHome.mock.calls[0][0]).toBe("c_auto");
+    expect(await screen.findByRole("button", { name: "Memory" })).toBeVisible();
+  });
+
+  it("does not loop when default canvas creation fails and allows Retry", async () => {
+    const created: CanvasModel = { id: "c_retry", title: "My Repo" } as CanvasModel;
+    const createCanvas = vi.fn()
+      .mockRejectedValueOnce(new Error("disk full"))
+      .mockResolvedValueOnce(created);
+    const client = {
+      createCanvas,
+      botHome: vi.fn().mockResolvedValue({ ...botView, canvas_id: "c_retry" }),
+    } as unknown as MemCanvasApiClient;
+    const refreshWorkspaceLists = vi.fn().mockResolvedValue([created]);
+    const selectCanvas = vi.fn().mockImplementation(async (id: string | null) => {
+      useCanvasStore.setState({ activeCanvasId: id });
+    });
+
+    vi.spyOn(useAgentThreadsStore.getState(), "loadSessions").mockResolvedValue(undefined);
+    useWorkspaceStore.setState({
+      locale: "en",
+      client,
+      workspace,
+      canvases: [],
+      refreshWorkspaceLists,
+    });
+    useCanvasStore.setState({ activeCanvasId: null, loadingCanvas: false, selectCanvas });
+
+    render(<BotHome />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+    expect(createCanvas).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "New blank canvas" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to canvas" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open Project" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(createCanvas).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(selectCanvas).toHaveBeenCalledWith("c_retry"));
+  });
+
+  it("shows MemHarness branding without legacy escape buttons when no workspace is loaded", () => {
+    useWorkspaceStore.setState({ locale: "en", workspace: null, client: null });
+    render(<BotHome />);
+    expect(screen.getByRole("heading", { name: "MemHarness" })).toBeVisible();
+    expect(screen.queryByText("MemCanvas")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to canvas" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open Project" })).toBeVisible();
+  });
+
+  it("exposes one unified Memory button in WorkspaceRail and removes legacy agents/memory teleports", () => {
+    const openMemory = vi.spyOn(useWorkspaceStore.getState(), "openProjectMemoryList");
+    const setActivePage = vi.spyOn(useWorkspaceStore.getState(), "setActivePage");
+    useWorkspaceStore.setState({ locale: "en", activePage: "bots", deskTool: "canvas", memoryViewMode: "list" });
+
+    const { rerender } = render(<WorkspaceRail desk={makeDesk()} />);
+
+    expect(screen.queryByRole("button", { name: /Temporal Memory/i })).toBeNull();
+    const memoryButtons = screen.getAllByRole("button", { name: "Memory" });
+    expect(memoryButtons).toHaveLength(1);
+    expect(memoryButtons[0]).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(memoryButtons[0]);
+    expect(openMemory).toHaveBeenCalledTimes(1);
+    expect(setActivePage).not.toHaveBeenCalledWith("memory");
+
+    const deskWithDir = makeDesk();
+    deskWithDir.layout.directory = true;
+    rerender(<WorkspaceRail desk={deskWithDir} />);
+    expect(screen.queryByRole("button", { name: /Manage sessions/i })).toBeNull();
+    expect(setActivePage).not.toHaveBeenCalledWith("agents");
+  });
+
+  it("labels DeskTabs canvas tool dynamically for list (Memory) vs graph (Canvas)", () => {
+    useWorkspaceStore.setState({ locale: "en", activePage: "bots", deskTool: "files", memoryViewMode: "list" });
+    const { rerender } = render(<DeskTabs desk={makeDesk({ deskTool: "files" })} />);
+
+    const memoryTab = screen.getByRole("button", { name: "Memory" });
+    expect(memoryTab).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Canvas" })).toBeNull();
+
+    fireEvent.click(memoryTab);
+    expect(useWorkspaceStore.getState()).toMatchObject({
+      activePage: "bots",
+      deskTool: "canvas",
+      memoryViewMode: "list",
+    });
+
+    useWorkspaceStore.setState({ memoryViewMode: "graph", deskTool: "canvas" });
+    rerender(<DeskTabs desk={makeDesk({ deskTool: "canvas" })} />);
+    expect(screen.getByRole("button", { name: "Canvas" })).toBeVisible();
+  });
+});

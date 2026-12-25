@@ -8,6 +8,7 @@ import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { scope } from "../../runtime/runRegistry";
 import { reportError } from "../agents/dispatch";
 import { NoteSender, fingerprint, parsePatch, withNotes, withoutSent } from "./diffNotes";
+import { VerifyGateRow } from "./VerifyGateRow";
 import { askWorker, canFollowUp, type Worker } from "./WorkerFollowUp";
 
 type Target = {
@@ -262,6 +263,12 @@ export function InlineTurnDiff({ files, ...target }: Target & { files?: ChangedF
             {...target}
           />
         ))}
+      <VerifyGateRow
+        runId={target.runId}
+        sessionId={target.sessionId}
+        checkoutId={files[0]?.checkout_id ?? undefined}
+        zh={target.zh}
+      />
     </div>
   );
 }

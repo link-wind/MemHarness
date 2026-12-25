@@ -343,6 +343,10 @@ export type UpsertNodeRequest = { actor_id?: string; attachments?: (Array<Attach
 export type ValidateCompositionRequest = { actor_id?: string; coding_agent?: ("codex" | "claude" | null); enable_semantic_review?: boolean };
 export type ValidateCompositionResponse = { canvas_id: string; finding_count: number; findings: Array<CompositionFinding>; semantic_review_enabled: boolean };
 export type ValidationError = { ctx?: { [key: string]: unknown }; input?: unknown; loc: Array<(string | number)>; msg: string; type: string };
+export type VerifyConfigOut = { command: string; repo_bound: boolean; suggested_command: string; timeout_seconds: number };
+export type VerifyConfigUpdateRequest = { command?: string; timeout_seconds?: number };
+export type VerifyRunOut = { command: string; cwd: string; duration_ms: number; exit_code: number; output_tail: string; passed: boolean; timed_out: boolean };
+export type VerifyRunRequest = { checkout_id?: (string | null); command?: (string | null); timeout_seconds?: (number | null) };
 export type ViewStateItem = { collapsed?: boolean; color?: (string | null); height?: (number | null); node_id: string; pinned_by_user?: boolean; pinned_to_context?: (boolean | null); width?: (number | null); x: number; y: number };
 export type ViewStateModel = { canvas_id: string; collapsed: boolean; color: (string | null); height: (number | null); node_id: string; pinned_by_user: boolean; pinned_to_context?: boolean; width: (number | null); x: number; y: number };
 export type WorkbenchBot = { archived: number; canvas_id: string; coordinator: number; default_agent?: (string | null); default_effort?: (string | null); default_model?: (string | null); default_skills?: Array<string>; home_session_id: string; id: string; last_patrol_at?: (string | null); look_around_enabled?: boolean; look_around_focus?: string; name: string; role: string; safety_boundaries?: Array<string>; soul_markdown?: string; template_key?: ("coordinator" | "investigator" | "reviewer" | "architect" | "custom" | null) };
@@ -392,11 +396,11 @@ export interface Get {
   "/api/tasks/{task_id}/{kind}": { body: never; result: TaskPacketResponse }; "/api/temporal/conflicts": { body: never; result: Array<ConflictAuditItemOut> };
   "/api/temporal/eval": { body: never; result: LongMemEvalReportOut }; "/api/temporal/namespaces": { body: never; result: Array<NamespaceNodeOut> };
   "/api/temporal/snapshot": { body: never; result: TemporalSnapshotOut }; "/api/temporal/timeline": { body: never; result: EntityTimelineResponse };
-  "/api/temporal/tools": { body: never; result: Array<ConnectedToolStatusOut> }; "/api/workspace": { body: never; result: WorkspaceInfo };
-  "/api/workspace/activity": { body: never; result: { [key: string]: string } }; "/api/workspace/backup": { body: never; result: unknown };
-  "/api/workspace/code-symbols": { body: never; result: CodeSymbolsImpactResponse }; "/api/workspace/coding-preferences": { body: never; result: CodingPreferences };
-  "/api/workspace/memory": { body: never; result: WorkspaceMemory }; "/api/workspace/repo-status": { body: never; result: RepoStatusResponse };
-  "/api/workspace/tree": { body: never; result: WorkspaceTreeResponse };
+  "/api/temporal/tools": { body: never; result: Array<ConnectedToolStatusOut> }; "/api/verify/config": { body: never; result: VerifyConfigOut };
+  "/api/workspace": { body: never; result: WorkspaceInfo }; "/api/workspace/activity": { body: never; result: { [key: string]: string } };
+  "/api/workspace/backup": { body: never; result: unknown }; "/api/workspace/code-symbols": { body: never; result: CodeSymbolsImpactResponse };
+  "/api/workspace/coding-preferences": { body: never; result: CodingPreferences }; "/api/workspace/memory": { body: never; result: WorkspaceMemory };
+  "/api/workspace/repo-status": { body: never; result: RepoStatusResponse }; "/api/workspace/tree": { body: never; result: WorkspaceTreeResponse };
 }
 export interface Post {
   "/api/agent/runs/{run_id}/answer": { body: AnswerQuestionRequest; result: { [key: string]: unknown } }; "/api/agent/runs/{run_id}/approve": { body: ApproveToolRequest; result: { [key: string]: unknown } };
@@ -447,9 +451,9 @@ export interface Post {
   "/api/tasks/{task_id}/{action}": { body: never; result: TaskSnapshot }; "/api/temporal/edges/{edge_id}/invalidate": { body: (EdgeActionRequest | null); result: TemporalFactEdgeOut };
   "/api/temporal/edges/{edge_id}/restore": { body: never; result: TemporalFactEdgeOut }; "/api/temporal/episodes": { body: IngestEpisodeRequest; result: IngestEpisodeResponse };
   "/api/temporal/search": { body: TemporalSearchRequest; result: TemporalSearchResponse }; "/api/temporal/sync-sessions": { body: (SyncSessionsRequest | null); result: SyncSessionsResponse };
-  "/api/workspace/bind-repo": { body: BindRepoRequest; result: WorkspaceInfo }; "/api/workspace/import-repo": { body: ImportRepoRequest; result: ImportRepoResponse };
-  "/api/workspace/open": { body: OpenWorkspaceRequest; result: WorkspaceInfo }; "/api/workspace/restore": { body: never; result: RestoreWorkspaceResponse };
-  "/api/workspace/route-compile": { body: RouteCompileRequest; result: { [key: string]: unknown } };
+  "/api/verify/run": { body: (VerifyRunRequest | null); result: VerifyRunOut }; "/api/workspace/bind-repo": { body: BindRepoRequest; result: WorkspaceInfo };
+  "/api/workspace/import-repo": { body: ImportRepoRequest; result: ImportRepoResponse }; "/api/workspace/open": { body: OpenWorkspaceRequest; result: WorkspaceInfo };
+  "/api/workspace/restore": { body: never; result: RestoreWorkspaceResponse }; "/api/workspace/route-compile": { body: RouteCompileRequest; result: { [key: string]: unknown } };
 }
 export interface Patch {
   "/api/agent/sessions/{session_id}": { body: SessionPatch; result: AgentSession }; "/api/agent/sessions/{session_id}/queue/{item_id}": { body: QueuePatch; result: QueuedTurnItem };
@@ -459,7 +463,8 @@ export interface Patch {
 }
 export interface Put {
   "/api/canvases/{canvas_id}/view-state": { body: SaveViewStateRequest; result: { [key: string]: unknown } }; "/api/mcp-servers/builtin/memcanvas": { body: HostMcpToggle; result: HostMcpMutation };
-  "/api/workspace/coding-preferences": { body: UpdateCodingPreferencesRequest; result: CodingPreferences }; "/api/workspace/memory": { body: UpdateMemoryRequest; result: { [key: string]: unknown } };
+  "/api/verify/config": { body: VerifyConfigUpdateRequest; result: VerifyConfigOut }; "/api/workspace/coding-preferences": { body: UpdateCodingPreferencesRequest; result: CodingPreferences };
+  "/api/workspace/memory": { body: UpdateMemoryRequest; result: { [key: string]: unknown } };
 }
 export interface Delete {
   "/api/agent/sessions/{session_id}/queue/{item_id}": { body: never; result: QueuedTurnItem }; "/api/canvases/{canvas_id}": { body: never; result: { [key: string]: unknown } };

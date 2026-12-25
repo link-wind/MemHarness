@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Patrol, usePatrol } from "./SuggestionsCard";
 import { ComposerBots, ComposerCommands } from "../chat/composer/ComposerAutocompleteMenu";
 import { useComposerMediaStore } from "../chat/composer/useComposerMediaStore";
 import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
-import { ArrowLeft, FolderOpen } from "lucide-react";
+import { ArrowLeft, FolderOpen, LoaderCircle } from "lucide-react";
 import type { BotView } from "../../api/types";
 import { ResizablePaneShell } from "../../components/ui";
 import { isMacTauri } from "../../platform/bridge";
@@ -27,29 +27,96 @@ import { useDeskNavigation } from "./useDeskNavigation";
 import { WorkspaceRail } from "./WorkspaceRail";
 
 export function BotHome({ conversationCanvas }: { conversationCanvas?: string | null }) {
-  const { workspace, locale, setActivePage } = useWorkspaceStore(
-    useShallow((s) => ({ workspace: s.workspace, locale: s.locale, setActivePage: s.setActivePage })),
+  const { workspace, client, canvases, refreshWorkspaceLists, locale } = useWorkspaceStore(
+    useShallow((s) => ({
+      workspace: s.workspace,
+      client: s.client,
+      canvases: s.canvases,
+      refreshWorkspaceLists: s.refreshWorkspaceLists,
+      locale: s.locale,
+    })),
   );
-  const cid = useCanvasStore((s) => conversationCanvas ?? s.activeCanvasId);
+  const { cid, loadingCanvas, selectCanvas } = useCanvasStore(
+    useShallow((s) => ({
+      cid: conversationCanvas ?? s.activeCanvasId,
+      loadingCanvas: s.loadingCanvas,
+      selectCanvas: s.selectCanvas,
+    })),
+  );
+  const attemptedDirRef = useRef<string | null>(null);
+  const [initializing, setInitializing] = useState(false);
+  const [initError, setInitError] = useState<string | null>(null);
   const zh = locale === "zh";
+  const workspaceDir = workspace?.workspace_dir;
+
+  useEffect(() => {
+    setInitError(null);
+  }, [workspaceDir]);
+
+  const bootstrapDefaultCanvas = useCallback(async () => {
+    if (!workspace || !client || cid || loadingCanvas) return;
+    const dir = workspace.workspace_dir;
+    attemptedDirRef.current = dir;
+    setInitError(null);
+    setInitializing(true);
+    try {
+      const created = await client.createCanvas(workspace.name || "Workspace");
+      if (!created?.id) throw new Error(zh ? "无法初始化默认工作区" : "Failed to initialize default workspace.");
+      const current = useWorkspaceStore.getState();
+      if (current.client !== client || current.workspace?.workspace_dir !== dir) return;
+      await refreshWorkspaceLists(client, { skipRepoStatus: true });
+      const afterRefresh = useWorkspaceStore.getState();
+      if (afterRefresh.client !== client || afterRefresh.workspace?.workspace_dir !== dir) return;
+      await selectCanvas(created.id);
+    } catch (err) {
+      const current = useWorkspaceStore.getState();
+      if (current.client !== client || current.workspace?.workspace_dir !== dir) return;
+      setInitError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (useWorkspaceStore.getState().workspace?.workspace_dir === dir) {
+        setInitializing(false);
+      }
+    }
+  }, [workspace, client, cid, loadingCanvas, refreshWorkspaceLists, selectCanvas]);
+
+  useEffect(() => {
+    if (!workspace || !client || cid || loadingCanvas || canvases.length > 0) return;
+    if (attemptedDirRef.current === workspace.workspace_dir) return;
+    void bootstrapDefaultCanvas();
+  }, [workspace, client, cid, loadingCanvas, canvases.length, bootstrapDefaultCanvas]);
+
   if (workspace && cid) return <Workspace cid={cid} dir={workspace.workspace_dir} />;
+
+  const preparing = Boolean(
+    workspace && client && !initError &&
+    (loadingCanvas || initializing || (canvases.length === 0 && attemptedDirRef.current !== workspaceDir)),
+  );
+  if (preparing) {
+    return (
+      <div className="desk desk-empty" data-tauri-drag-region="">
+        <p role="status" className="inline-flex items-center gap-2">
+          <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true" />
+          {zh ? "正在准备工作区…" : "Preparing workspace…"}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="desk desk-empty" data-tauri-drag-region="">
-      <h1>{workspace?.name || "MemCanvas"}</h1>
+      <h1>{workspace?.name || "MemHarness"}</h1>
+      {initError && <p role="alert">{initError}</p>}
       <div className="desk-actions">
-        {!workspace?.project_id && <button className="desk-primary"
-          onClick={() => useModalStore.getState().openCreateCanvasModal()}>
-          {zh ? "新建空白画布" : "New blank canvas"}
-        </button>}
-        <button className="desk-link" onClick={() => useModalStore.getState().openWorkspaceModal()}>
+        {initError && workspace && client && (
+          <button className="desk-primary" onClick={() => void bootstrapDefaultCanvas()}>
+            {zh ? "重试" : "Retry"}
+          </button>
+        )}
+        <button className={initError ? "desk-link" : "desk-primary"} onClick={() => useModalStore.getState().openWorkspaceModal()}>
           <FolderOpen />
           {zh ? "打开项目" : "Open Project"}
         </button>
       </div>
-      <button className="desk-link" onClick={() => setActivePage("canvas")}>
-        <ArrowLeft />
-        {zh ? "返回画布" : "Back to canvas"}
-      </button>
     </div>
   );
 }

@@ -7,8 +7,8 @@ import { MemoryActions } from "../memory/MemoryActions";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { CanvasTools } from "./CanvasPanels";
 import type { DeskNavigation } from "./useDeskNavigation";
-const ProjectMemoryListView = lazy(() =>
-  import("../memory/ProjectMemoryListView").then(m => ({ default: m.ProjectMemoryListView })),
+const UnifiedMemoryWorkspace = lazy(() =>
+  import("../memory/UnifiedMemoryWorkspace").then((m) => ({ default: m.UnifiedMemoryWorkspace })),
 );
 const RepoPage = lazy(() => import("../repo/RepoPage").then((m) => ({ default: m.RepoPage })));
 function LinkedCanvas({ cid, zh, children }: { cid: string; zh: boolean; children: ReactNode }) {
@@ -68,10 +68,10 @@ export function CanvasOverlayHost({ desk }: { desk: DeskNavigation }) {
           {deskTool === "canvas" && (
             <div className="memory-mode" role="group" aria-label={t("记忆视图", "Memory view")}>
               <button type="button" aria-pressed={mode === "list"} onClick={() => setMode("list")}>
-                {t("清单", "List")}
+                {t("项目记忆", "Memory")}
               </button>
               <button type="button" aria-pressed={mode === "graph"} onClick={() => setMode("graph")}>
-                {t("空间图谱", "Graph")}
+                {t("空间画布", "Spatial Graph")}
               </button>
             </div>
           )}
@@ -81,7 +81,7 @@ export function CanvasOverlayHost({ desk }: { desk: DeskNavigation }) {
       {deskTool === "canvas" && mode === "list" && (
         <ErrorBoundary fallbackTitle={t("项目记忆", "Project memory")}>
           <Suspense fallback={<p role="status" className="desk-note m-auto">{t("正在加载…", "Loading…")}</p>}>
-            <ProjectMemoryListView
+            <UnifiedMemoryWorkspace
               key={boardId}
               canvasId={boardId}
               zh={zh}

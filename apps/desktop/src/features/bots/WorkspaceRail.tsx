@@ -7,7 +7,7 @@ import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { useState } from "react";
 import {
   ArrowLeft, BrainCircuit, ChevronDown, Command, GitBranch, Home, ListChecks,
-  MessagesSquare, Network, PanelLeft, Plus, Search, Settings, SunMoon,
+  MessagesSquare, PanelLeft, Plus, Search, Settings, SunMoon,
 } from "lucide-react";
 import { SelectMenu } from "../../components/ui";
 import { ActionMenu } from "../../components/ui/ActionMenu";
@@ -36,9 +36,9 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
     independent, dual, homeLabel, show, back, busy,
   } = desk;
   const { byBot, related, forBot, mine, count, ordered, matchesState } = desk.model;
-  const { setActivePage, wsConnected, repoStatus, toggleThemeQuick } = useWorkspaceStore(
+  const { wsConnected, repoStatus, toggleThemeQuick } = useWorkspaceStore(
     useShallow((s) => ({
-      setActivePage: s.setActivePage, wsConnected: s.wsConnected,
+      wsConnected: s.wsConnected,
       repoStatus: s.repoStatus, toggleThemeQuick: s.toggleThemeQuick,
     })),
   );
@@ -115,14 +115,10 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
             <input ref={searchBox} type="search" value={query} aria-label={t("搜索", "Search")}
               placeholder={t("搜索任务、Bot 或会话", "Search tasks, bots or chats")} onChange={(e) => setQuery(e.target.value)} />
           </label>
-          <button className="desk-row font-medium" onClick={() => setActivePage("memory")}>
-            <BrainCircuit />
-            {t("时序记忆中枢", "Temporal Memory")}
-          </button>
           <button className="desk-row" aria-pressed={deskTool === "canvas"}
             onClick={() => useWorkspaceStore.getState().openProjectMemoryList()}>
-            <Network />
-            {t("项目记忆", "Project memory")}
+            <BrainCircuit />
+            {t("项目记忆", "Memory")}
           </button>
           <button
             className="desk-row"
@@ -173,7 +169,6 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
                 active={activeTaskId || deskTool || monitor ? null : active}
                 openHome={(b) => void openSession(b.home_session_id)}
                 add={() => show("session")}
-                manage={() => setActivePage("agents")}
               />
             ) : (
               <>

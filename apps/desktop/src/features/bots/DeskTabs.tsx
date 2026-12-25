@@ -1,8 +1,10 @@
-import { Columns2, GitBranch, Network, PanelLeft, PanelRight, X } from "lucide-react";
+import { BrainCircuit, Columns2, GitBranch, Network, PanelLeft, PanelRight, X } from "lucide-react";
+import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { Avatar, Icon } from "./DeskControls";
 import type { DeskNavigation } from "./useDeskNavigation";
 
 export function DeskTabs({ desk }: { desk: DeskNavigation }) {
+  const memoryViewMode = useWorkspaceStore((s) => s.memoryViewMode);
   const { deskTool, showDeskTool, sessionsById, t, bot, dual } = desk;
   const { waiting } = desk.model;
   const { showDirectory, showInspector, left, setLeft, right, setRight } = desk.layout;
@@ -63,11 +65,14 @@ export function DeskTabs({ desk }: { desk: DeskNavigation }) {
       )}
       {tools.map((tool) => {
         const canvas = tool === "canvas";
-        const name = canvas ? t("项目画布", "Canvas") : t("文件与 Git", "Files & Git");
+        const isMemoryList = canvas && memoryViewMode === "list";
+        const name = canvas
+          ? (isMemoryList ? t("项目记忆", "Memory") : t("空间画布", "Canvas"))
+          : t("文件与 Git", "Files & Git");
         return (
           <div className="desk-tab" key={tool} data-active={tool === deskTool}>
-            {canvas ? <Network size={14} /> : <GitBranch size={14} />}
-            <button onClick={() => showDeskTool(tool)}>{name}</button>
+            {canvas ? (isMemoryList ? <BrainCircuit size={14} /> : <Network size={14} />) : <GitBranch size={14} />}
+            <button onClick={() => (isMemoryList ? useWorkspaceStore.getState().openProjectMemoryList() : showDeskTool(tool))}>{name}</button>
             <button aria-label={t("关闭", "Close ") + name} onClick={() => closeTool(tool)}>
               <X />
             </button>

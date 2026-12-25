@@ -1,13 +1,13 @@
-import { Home, Plus, Settings2 } from "lucide-react";
+import { Home, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AgentSession, WorkbenchBot } from "../../api/types";
 
 export function SessionDirectory({ bots, workers, independent, related, match, zh, renderSession, openHome,
-  active, add, manage }: {
+  active, add }: {
   bots: WorkbenchBot[]; workers: AgentSession[]; independent: AgentSession[];
   related: (bot: WorkbenchBot) => Set<string>; match: (text: string) => boolean;
   zh: boolean; renderSession: (s: AgentSession) => ReactNode; openHome: (bot: WorkbenchBot) => void;
-  active: string | null; add: () => void; manage: () => void;
+  active: string | null; add: () => void;
 }) {
   const groups = bots.flatMap(bot => {
     const ids = related(bot);
@@ -36,8 +36,5 @@ export function SessionDirectory({ bots, workers, independent, related, match, z
       {standalone.map(renderSession)}
     </>}
     {!groups.length && !standalone.length && <p className="desk-note">{zh ? "没有匹配的会话" : "No matching chats"}</p>}
-    <button className="desk-link desk-manage" onClick={manage}>
-      <Settings2/>{zh ? "管理会话" : "Manage sessions"}
-    </button>
   </nav>;
 }

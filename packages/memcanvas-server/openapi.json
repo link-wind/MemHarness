@@ -19381,6 +19381,138 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VerifyConfigOut": {
+        "properties": {
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "repo_bound": {
+            "title": "Repo Bound",
+            "type": "boolean"
+          },
+          "suggested_command": {
+            "title": "Suggested Command",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "title": "Timeout Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command",
+          "timeout_seconds",
+          "repo_bound",
+          "suggested_command"
+        ],
+        "title": "VerifyConfigOut",
+        "type": "object"
+      },
+      "VerifyConfigUpdateRequest": {
+        "properties": {
+          "command": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Command",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "default": 120,
+            "maximum": 600.0,
+            "minimum": 5.0,
+            "title": "Timeout Seconds",
+            "type": "integer"
+          }
+        },
+        "title": "VerifyConfigUpdateRequest",
+        "type": "object"
+      },
+      "VerifyRunOut": {
+        "properties": {
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "cwd": {
+            "title": "Cwd",
+            "type": "string"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "output_tail": {
+            "title": "Output Tail",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "timed_out": {
+            "title": "Timed Out",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passed",
+          "exit_code",
+          "timed_out",
+          "duration_ms",
+          "command",
+          "cwd",
+          "output_tail"
+        ],
+        "title": "VerifyRunOut",
+        "type": "object"
+      },
+      "VerifyRunRequest": {
+        "properties": {
+          "checkout_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Id"
+          },
+          "command": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
+          }
+        },
+        "title": "VerifyRunRequest",
+        "type": "object"
+      },
       "ViewStateItem": {
         "properties": {
           "collapsed": {
@@ -29111,6 +29243,114 @@
         "summary": "Get Tools",
         "tags": [
           "temporal-memory"
+        ]
+      }
+    },
+    "/api/verify/config": {
+      "get": {
+        "operationId": "get_verify_config_api_verify_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyConfigOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Verify Config",
+        "tags": [
+          "verify-gate"
+        ]
+      },
+      "put": {
+        "operationId": "put_verify_config_api_verify_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyConfigUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyConfigOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Verify Config",
+        "tags": [
+          "verify-gate"
+        ]
+      }
+    },
+    "/api/verify/run": {
+      "post": {
+        "operationId": "post_verify_run_api_verify_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/VerifyRunRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Verify Run",
+        "tags": [
+          "verify-gate"
         ]
       }
     },

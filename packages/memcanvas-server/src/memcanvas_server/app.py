@@ -37,6 +37,7 @@ from memcanvas_server.routers import (
     sessions,
     system,
     temporal_memory,
+    verify_gate,
 )
 from memcanvas_server.routers.common import (
     _ALLOWED_CORS_ORIGINS,
@@ -131,6 +132,7 @@ def create_app(
     app.include_router(temporal_memory.router(state))
     app.include_router(sessions.router(state, workspace_change_lock))
     app.include_router(system.router(state, workspace_change_lock))
+    app.include_router(verify_gate.router(state, workspace_change_lock))
     register_stream_contracts(app)
     system.mount_web(app, web_dist_dir)
     return app

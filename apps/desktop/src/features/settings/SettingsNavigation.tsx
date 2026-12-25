@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { ArrowLeft, UserRoundCog, Bot, DatabaseBackup, Keyboard, NotebookText, Search, Settings2, X } from "lucide-react";
+import { ArrowLeft, Bot, DatabaseBackup, FlaskConical, Keyboard, NotebookText, Search, Settings2, UserRoundCog, X } from "lucide-react";
 import { useModalStore, type SettingsModalTab } from "../../stores/useModalStore";
 import { isImeComposing } from "../../components/ui";
 
@@ -9,6 +9,7 @@ export const settingsPanes = [
   { id: "coding", icon: Bot, zh: "本机 Agent", en: "Local agents", group: "agents" },
   { id: "accounts", icon: UserRoundCog, zh: "AI 提供商账户", en: "AI provider accounts", group: "agents" },
   { id: "memory", icon: NotebookText, zh: "项目记忆", en: "Project Memory", group: "project" },
+  { id: "diagnostics", icon: FlaskConical, zh: "诊断与评测", en: "Diagnostics & Eval", group: "project" },
   { id: "advanced", icon: DatabaseBackup, zh: "导出与备份", en: "Export & Backup", group: "project" },
 ] as const;
 
@@ -32,6 +33,7 @@ const index: [SettingsModalTab, string, string, string, string][] = [
   ["coding", "cli-dsh", "DSH 路径", "DSH path", "CLI"],
   ["accounts", "accounts", "AI 账户", "AI accounts", "用量 额度 登录 订阅 供应商 usage subscription login"],
   ["memory", "memory", "编辑项目记忆", "Edit project memory", "memory.md 长期记忆 知识"],
+  ["diagnostics", "diagnostics", "诊断与评测", "Diagnostics & Eval", "longmemeval 评测 benchmark x-ray 检索诊断 retrieval"],
   ["advanced", "export", "导出画布", "Canvas export", "markdown mermaid md 复制 下载"],
   ["advanced", "backup", "工作区备份", "Workspace backup", "zip 下载 download"],
   ["advanced", "restore", "从 ZIP 恢复", "Restore from ZIP", "还原 覆盖 导入 import"],

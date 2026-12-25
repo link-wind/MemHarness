@@ -70,7 +70,8 @@ it("shows startup states and reconnects the event bus with fresh sidecar credent
   fireEvent.click(screen.getByRole("button", { name: "Retry / Restart Engine" }));
   // Wait for the lazy desk module before checking the reconnected workspace.
   await act(async () => vi.dynamicImportSettled());
-  expect(await screen.findByRole("button", { name: /New blank canvas/i })).toBeVisible();
+  expect(await screen.findByRole("button", { name: /Open Project/i })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /New blank canvas/i })).not.toBeInTheDocument();
   await waitFor(() => expect(sockets[0]?.url).toBe("ws://127.0.0.1:10001/ws/events"));
   act(() => sockets[0].onopen?.());
   expect(sockets[0].sent).toEqual([JSON.stringify({ type: "auth", token: "initial" })]);
@@ -107,13 +108,13 @@ it("lets users navigate from Bot home while initial Git status is pending", asyn
   render(<App />);
   try {
     await waitFor(() => expect(fetchStatus).toHaveBeenCalledOnce());
-    const back = await screen.findByRole("button", { name: "Back to canvas" });
+    await screen.findByRole("button", { name: /Open Project/i });
     expect(useWorkspaceStore.getState()).toMatchObject({
       connectionState: "ready",
       activePage: "bots",
       repoStatus: null,
     });
-    fireEvent.click(back);
+    act(() => { useWorkspaceStore.getState().setActivePage("canvas"); });
     expect(screen.getByRole("button", { name: "Canvas" })).toHaveAttribute("aria-current", "page");
   } finally {
     await act(async () => { resolveStatus(Response.json(status)); });
@@ -262,12 +263,12 @@ it("keeps canvas history and Escape scoped to the visible page", async () => {
     fireEvent.keyDown(window, { key: "Escape" });
   };
   // Default landing page is Bot Home — Canvas shortcuts must not fire here
-  const backToCanvas = await screen.findByRole("button", { name: "Back to canvas" });
+  await screen.findByRole("button", { name: "Open Project" });
   shortcuts();
   expect(undo).not.toHaveBeenCalled();
   expect(redo).not.toHaveBeenCalled();
   expect(cancelLinkMode).not.toHaveBeenCalled();
-  fireEvent.click(backToCanvas);
+  act(() => { useWorkspaceStore.getState().setActivePage("canvas"); });
   const canvas = screen.getByRole("button", { name: "Canvas" });
   expect(canvas).toHaveAttribute("aria-current", "page");
   for (const name of ["Agents", "Files & Git"]) {

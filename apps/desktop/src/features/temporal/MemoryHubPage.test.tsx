@@ -105,7 +105,11 @@ it("places Memory Hub first in ActivityRail while keeping existing navigation bu
   expect(navButtons[4]).toHaveAccessibleName("Files & Git");
 
   fireEvent.click(navButtons[0]);
-  expect(useWorkspaceStore.getState().activePage).toBe("memory");
+  expect(useWorkspaceStore.getState()).toMatchObject({
+    activePage: "bots",
+    deskTool: "canvas",
+    memoryViewMode: "list",
+  });
 });
 
 it("shows live empty-graph banner, opens Remember drawer, posts episodes, and syncs CLI sessions", async () => {

@@ -68,7 +68,8 @@ export const DEFAULT_ENTRY_STORAGE_KEY = "mc:defaultEntry";
 export function readDefaultEntryPage(): DefaultEntryPage {
   try {
     const value = localStorage.getItem(DEFAULT_ENTRY_STORAGE_KEY);
-    if (value === "memory" || value === "canvas" || value === "bots") return value;
+    if (value === "canvas" || value === "bots") return value;
+    if (value === "memory") return "bots";
   } catch { /* Private browsing */ }
   return "bots";
 }
@@ -85,6 +86,7 @@ export function restoredEntry(dir: string, hasCanvas: boolean): Pick<WorkspaceSt
   const fallback = readDefaultEntryPage();
   const saved = readBoundedItem(PAGE_PREFIX + dir);
   const page = saved === "memory" || saved === "bots" || saved === "canvas" || saved === "agents" || saved === "files" ? saved : fallback;
+  if (page === "memory") return { activePage: "bots", deskTool: "canvas", sessionDirectoryOpen: false, memoryViewMode: "list" };
   const linked = hasCanvas && fallback === "bots";
   return {
     activePage: linked ? "bots" : page,
@@ -152,6 +154,11 @@ export function workspaceView(
     pendingDraftNodeIds: null,
     pendingTaskId: null,
     setActivePage(activePage) {
+      if (activePage === "memory") {
+        set({ pendingDeskSession: null, sessionDirectoryOpen: false });
+        get().openProjectMemoryList();
+        return;
+      }
       rememberPage(get().workspace?.workspace_dir, activePage);
       set({ activePage, deskTool: null, memoryPanelOpen: false, pendingDeskSession: null, sessionDirectoryOpen: false,
         canvasOriginId: null, canvasDirectoryOpen: false, canvasInspectorOpen: false });

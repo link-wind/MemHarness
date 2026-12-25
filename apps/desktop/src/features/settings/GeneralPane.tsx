@@ -104,7 +104,6 @@ export function GeneralPane({ t }: { t: Translate }) {
               value={defaultEntryPage}
               onSelect={setDefaultEntryPage}
               options={[
-                { value: "memory", label: t("时序记忆中枢", "Temporal Memory Hub") },
                 { value: "bots", label: t("Bot 主页", "Bot home") },
                 { value: "canvas", label: t("独立画布", "Standalone canvas") },
               ]}
