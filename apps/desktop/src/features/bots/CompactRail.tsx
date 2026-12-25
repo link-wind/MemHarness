@@ -3,7 +3,6 @@ import {
   Command,
   GitBranch,
   MessageSquare,
-  PanelLeft,
   Search,
   Settings,
   SunMoon,
@@ -34,17 +33,18 @@ export function CompactRail({ desk }: { desk: DeskNavigation }) {
   const driftCount = (repoStatus?.stale_code_ref_count ?? 0) + (repoStatus?.missing_code_ref_count ?? 0);
   const inChat = !deskTool && !monitor;
 
-  function openSearch() {
+  function focusChat() {
+    setMonitor(undefined);
+    returnToOrigin();
     setLeft(true);
+  }
+
+  function openSearch() {
+    focusChat();
     requestAnimationFrame(() => {
       searchBox.current?.focus();
       searchBox.current?.select();
     });
-  }
-
-  function focusChat() {
-    setMonitor(undefined);
-    returnToOrigin();
   }
 
   return (
@@ -54,16 +54,6 @@ export function CompactRail({ desk }: { desk: DeskNavigation }) {
       data-tauri-drag-region=""
     >
       <div className="desk-rail-group">
-        <Hint label={t("展开侧栏 ([)", "Expand sidebar ([)")} side="right">
-          <button
-            type="button"
-            className="desk-rail-btn"
-            aria-label={t("展开侧栏", "Expand sidebar")}
-            onClick={() => setLeft(true)}
-          >
-            <PanelLeft />
-          </button>
-        </Hint>
         <Hint label={t("主对话", "Chat")} side="right">
           <button
             type="button"

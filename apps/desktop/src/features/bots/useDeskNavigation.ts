@@ -87,7 +87,8 @@ export function useDeskNavigation(view: BotView, request: Request) {
   const autoCompact = Boolean(deskTool || monitor);
   useEffect(() => {
     setToolLeft(false);
-  }, [deskTool, monitor]);
+    if (!autoCompact) setChatLeft(true);
+  }, [deskTool, monitor, autoCompact]);
   const left = autoCompact ? toolLeft : chatLeft;
   const setLeft = (next: boolean | ((prev: boolean) => boolean)) => {
     if (autoCompact) {

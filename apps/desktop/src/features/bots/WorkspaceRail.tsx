@@ -7,7 +7,7 @@ import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { useState } from "react";
 import {
   ArrowLeft, BrainCircuit, ChevronDown, Command, GitBranch, Home, ListChecks,
-  MessagesSquare, PanelLeft, Plus, Search, Settings, SunMoon,
+  MessagesSquare, Plus, Search, Settings, SunMoon,
 } from "lucide-react";
 import { SelectMenu } from "../../components/ui";
 import { ActionMenu } from "../../components/ui/ActionMenu";
@@ -49,7 +49,7 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
 
   const {
     directory, setDirectory, showDirectory, query, setQuery,
-    left, setLeft, setRight, setResource, searchBox, search, match,
+    left, setRight, setResource, searchBox, search, match,
   } = desk.layout;
   const { taskSource, activeTaskId, jump } = desk.plan;
   const { tools, active, main, openSession, chooseBot } = desk.tabs;
@@ -69,11 +69,6 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
   );
   const botWorkers = workers.filter((s) => mine.has(s.id));
   const dirtyCount = repoStatus?.dirty_files.length ?? 0;
-  const sidebarToggle = (
-    <Icon label={t("切换侧栏", "Toggle sidebar")} onClick={() => setLeft(!left)}>
-      <PanelLeft />
-    </Icon>
-  );
   const sidebarSettings = (
     <div className="desk-tools">
       <Icon label={t("设置", "Settings")} onClick={() => openSettingsModal()}>
@@ -103,7 +98,6 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
         <aside className="desk-side" hidden={showDirectory}>
           <div className="desk-bar desk-brand" data-tauri-drag-region="">
             <strong data-tauri-drag-region="">MemHarness</strong>
-            {sidebarToggle}
             <div className="ml-auto" />
             {(deskTool || monitor || activeTaskId || taskSource || !main || tools.length > 0) && (
               <Icon label={t("返回", "Back")} onClick={back}><ArrowLeft /></Icon>

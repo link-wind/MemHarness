@@ -334,49 +334,40 @@ describe("Single-shell desk & zero-friction startup", () => {
 
     render(<BotHome />);
 
-    // Main chat starts with the full sidebar expanded and no compact rail
-    const collapseBtn = await screen.findByRole("button", { name: "Toggle sidebar" });
-    expect(collapseBtn).toBeVisible();
+    // Main chat starts with the full sidebar expanded, no compact rail, and no manual sidebar collapse button
+    const searchInput = await screen.findByRole("searchbox", { name: "Search" });
+    expect(searchInput).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Workbench rail" })).toBeNull();
-
-    // Manually collapsing switches to the 48px compact icon rail
-    fireEvent.click(collapseBtn);
-    const rail = await screen.findByRole("navigation", { name: "Workbench rail" });
-    expect(rail).toBeVisible();
     expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
 
-    // Clicking Expand sidebar restores the full WorkspaceRail
-    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
-    expect(await screen.findByRole("button", { name: "Toggle sidebar" })).toBeVisible();
-    expect(screen.queryByRole("navigation", { name: "Workbench rail" })).toBeNull();
-
-    // Entering Files & Git auto-collapses the sidebar into the compact icon rail
+    // Entering Files & Git auto-collapses the sidebar into the compact icon rail (without a manual toggle button)
     fireEvent.click(screen.getByRole("button", { name: "Files & Git" }));
     const toolRail = await screen.findByRole("navigation", { name: "Workbench rail" });
     expect(toolRail).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
+    expect(screen.queryByRole("searchbox", { name: "Search" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
     expect(toolRail.querySelector(".desk-rail-badge")).toHaveTextContent("2");
     expect(toolRail.querySelector(".desk-rail-dot.is-warn")).not.toBeNull();
     expect(within(toolRail).getByRole("button", { name: "Files & Git" })).toHaveAttribute("aria-pressed", "true");
 
-    // Temporarily expanding inside Files & Git works, and switching to Memory re-collapses cleanly
-    fireEvent.click(within(toolRail).getByRole("button", { name: "Expand sidebar" }));
-    expect(await screen.findByRole("button", { name: "Toggle sidebar" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Memory" }));
+    // Switching directly to Memory keeps the compact rail active and highlights Memory
+    fireEvent.click(within(toolRail).getByRole("button", { name: "Memory" }));
     const memoryRail = await screen.findByRole("navigation", { name: "Workbench rail" });
     expect(memoryRail).toBeVisible();
     expect(within(memoryRail).getByRole("button", { name: "Memory" })).toHaveAttribute("aria-pressed", "true");
 
-    // Pressing '[' in Memory list toggles the wide sidebar open and back closed
+    // Keyboard shortcut '[' still toggles the wide sidebar open and back closed in Memory list view
     fireEvent.keyDown(window, { key: "[" });
-    expect(await screen.findByRole("button", { name: "Toggle sidebar" })).toBeVisible();
+    expect(await screen.findByRole("searchbox", { name: "Search" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
     fireEvent.keyDown(window, { key: "[" });
     const collapsedAgain = await screen.findByRole("navigation", { name: "Workbench rail" });
     expect(collapsedAgain).toBeVisible();
 
     // Clicking Chat on the compact rail returns to main chat and restores the expanded sidebar
     fireEvent.click(within(collapsedAgain).getByRole("button", { name: "Chat" }));
-    expect(await screen.findByRole("button", { name: "Toggle sidebar" })).toBeVisible();
+    expect(await screen.findByRole("searchbox", { name: "Search" })).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Workbench rail" })).toBeNull();
   });
 });
