@@ -62,7 +62,6 @@ export function usePaletteItems(treeCanvases: WorkspaceTreeCanvas[]): PaletteIte
     const showError = (err: unknown) => pushToast(err instanceof Error ? err.message : String(err), "error");
 
     const actions: PaletteItem[] = [
-      { id: "act-memory-hub", label: zh ? "打开时序记忆中枢" : "Open Temporal Memory Hub", group, run: () => useWorkspaceStore.getState().setActivePage("memory") },
       { id: "act-settings", label: zh ? "打开设置" : "Open Settings", group, run: () => openSettingsModal() },
       ...(isReplay
         ? [{

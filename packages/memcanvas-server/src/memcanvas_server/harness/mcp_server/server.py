@@ -9,7 +9,6 @@ from memcanvas.storage.project_repo import current_project, project, project_sco
 from pydantic import ValidationError
 
 from ..workspace import HarnessWorkspace
-from .temporal_tools import TEMPORAL_TOOL_NAMES, call_temporal_tool, temporal_tool_definitions
 from .thread_read import ThreadRead, thread_read
 
 TOOL = "memharness_thread_read"
@@ -49,12 +48,9 @@ class HarnessMCPServer:
                 "description": "Read a history item. Continue at next_text_offset until null.",
                 "inputSchema": schema,
             },
-            *temporal_tool_definitions(),
         ]
 
     def call_tool(self, name, arguments):
-        if name in TEMPORAL_TOOL_NAMES:
-            return call_temporal_tool(self.workspace_dir, name, arguments)
         if name != TOOL:
             raise InvalidReferenceError(f"Unknown tool: {name}")
         ws = self.workspace

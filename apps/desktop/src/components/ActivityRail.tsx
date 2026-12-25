@@ -1,4 +1,4 @@
-import { Bot, BrainCircuit, FolderGit2, PanelsTopLeft, MessagesSquare, Settings } from "lucide-react";
+import { Bot, FolderGit2, PanelsTopLeft, MessagesSquare, Settings } from "lucide-react";
 import { useAgentThreadsStore } from "../stores/useAgentThreadsStore";
 import { useModalStore } from "../stores/useModalStore";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
@@ -15,7 +15,6 @@ export function ActivityRail() {
   const pending = useAgentThreadsStore((s) => Object.keys(s.inboxById).length);
   const settings = useModalStore((s) => s.openSettingsModal);
   const items = [
-    ["memory", zh ? "记忆中枢" : "Memory Hub", BrainCircuit, 0, 0],
     ["bots", zh ? "Bot 主页" : "Bot home", Bot, 0, pending],
     ["canvas", zh ? "画布" : "Canvas", PanelsTopLeft, 0, 0],
     ["agents", zh ? "智能体" : "Agents", MessagesSquare, running, pending],

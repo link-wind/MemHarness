@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type SettingsModalTab = "general" | "accounts" | "coding" | "memory" | "diagnostics" | "advanced" | "shortcuts";
+export type SettingsModalTab = "general" | "accounts" | "coding" | "memory" | "advanced" | "shortcuts";
 
 interface ModalState {
   settingsModalOpen: boolean;

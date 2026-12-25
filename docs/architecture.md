@@ -1,36 +1,36 @@
 # MemHarness Architecture (v0.8+)
 
 > Status: Production Active · `MemHarness v0.8.0`
-> Memory Engines: External `MemCanvas@v0.4.0` (`memcanvas-core`, `memcanvas-mcp`) + Built-in Bi-Temporal Graph (`memharness_memory.temporal`)
-> Surfaces: Tauri v2 + React 19 Desktop Workbench (incl. Temporal Memory Hub) · FastAPI Local Sidecar · Headless CLI · Dual MCP (`memcanvas-mcp` + `memharness-mcp`)
+> Memory Engine: External `MemCanvas@v0.4.0` (`memcanvas-core`, `memcanvas-mcp`)
+> Surfaces: Tauri v2 + React 19 Single-Shell Desktop Workbench (with Verify Gate) · FastAPI Local Sidecar · Headless CLI · Dual MCP (`memcanvas-mcp` + `memharness-mcp`)
 
-## 1. Dual-Repository, Unified Memory Architecture
+## 1. Dual-Repository, Single-Engine Memory Architecture
 
-MemHarness separates the **pure contractual memory engine** (`MemCanvas`) from the **local-first agent harness, cross-tool bi-temporal memory hub, and visual workbench**:
+MemHarness separates the **pure contractual memory engine** (`MemCanvas`) from the **local-first agent harness, verification gate, and single-shell visual workbench**:
 
 | Repository / Package | Role | Key Responsibilities |
 | :--- | :--- | :--- |
-| **`MemCanvas@v0.4.0`** (external Git pin) | Contractual memory engine | `memcanvas-core` (canvases, capsules, contracts, L1/L2 validation, stratified `ContextCompiler`, FTS5/BM25 retrieval, code drift detection) and `memcanvas-mcp` (stdio JSON-RPC 2.0 MCP server) |
-| **`packages/memharness-memory`** | Memory adapter & bi-temporal engine | `MemoryProvider` / `MemCanvasProvider` lifecycle adapter (bridging turn recall & durable writeback across both memory stores) + zero-Docker SQLite WAL bi-temporal graph (`temporal_memory.db`), `HybridRetriever` (FTS5 `fact_fts`/`episode_fts` + vector + 1–2 hop graph + RRF + abstention guard), `open_temporal_store` factory (offline defaults with optional OpenAI-compatible Embeddings & LLM extraction + graceful fallback), and `sync_local_sessions` |
-| **`packages/memcanvas-server`** | Local protocol edge & harness backend | FastAPI REST/SSE/WS daemon (including `/api/temporal/*`), `RunManager`, `CodingAgentRunner` (`codex`, `claude`, `agy`, `gemini`, `dsh`, custom CLI), multi-agent coordination, worktree checkout orchestration, provider instance profiles, and built-in `memharness-mcp` (`memharness_thread_read` + 6 cross-tool temporal memory tools) |
+| **`MemCanvas@v0.4.0`** (external Git pin) | Single memory engine | `memcanvas-core` (canvases, capsules, contracts, L1/L2 validation, stratified `ContextCompiler`, FTS5/BM25 retrieval, code drift detection) and `memcanvas-mcp` (stdio JSON-RPC 2.0 MCP server) |
+| **`packages/memharness-memory`** | Memory adapter | Thin `MemoryProvider` / `MemCanvasProvider` lifecycle adapter delegating directly to `MemCanvas` (`memcanvas.db`) |
+| **`packages/memcanvas-server`** | Local protocol edge & harness backend | FastAPI REST/SSE/WS daemon (including `/api/verify/*` Verify Gate), `RunManager`, `CodingAgentRunner` (`codex`, `claude`, `agy`, `gemini`, `dsh`, custom CLI), multi-agent coordination, worktree checkout orchestration, provider instance profiles, and built-in `memharness-mcp` (`memharness_thread_read`) |
 | **`packages/memharness-guards`** | Deterministic repo guards | Standalone CLI and library for monotonic static architecture ratchets |
-| **`packages/memharness-cli`** | Headless CLI | Non-UI entrypoint (`init`, `audit`, `run --worktree --verify`, `guards`, `status`, `server`, `mcp`, `remember`, `recall`, `sync-sessions`, `mcp-install`) |
-| **`apps/desktop`** | Desktop & web workbench | React 19 + Vite + Tailwind v4 + Zustand + `@xyflow/react` + `elkjs` UI hosted inside a thin Tauri v2 Rust shell, including Bot Home, Project Memory, Repo/Worktree Review, and Temporal Memory Hub |
+| **`packages/memharness-cli`** | Headless CLI | Non-UI entrypoint (`init`, `audit`, `run --worktree --verify`, `guards`, `status`, `server`, `mcp`) |
+| **`apps/desktop`** | Desktop & web workbench | React 19 + Vite + Tailwind v4 + Zustand + `@xyflow/react` + `elkjs` single-shell UI hosted inside a thin Tauri v2 Rust shell, covering Bot Home, Project Memory, Verify Gate, and Repo/Worktree Review |
 
 ```mermaid
 flowchart TB
   subgraph Clients["Clients & Surfaces"]
-    UI["apps/desktop\n(React 19 · TipTap · React Flow · Temporal Memory Hub)"]
+    UI["apps/desktop\n(React 19 · Single-Shell Workbench · Verify Gate)"]
     SHELL["Tauri v2 Rust Shell\n(Sidecar Handshake · Win32 Job Object · dialog:allow-open)"]
     CLI["memharness-cli & memharness-guards"]
     EXT["External Coding Agents\n(Claude Code / Codex / Cursor / T3 via MCP)"]
   end
 
   subgraph Server["packages/memcanvas-server (FastAPI Sidecar)"]
-    API["REST · /api/temporal/* · SSE · WS (/ws/events)\n(Bearer-Only Auth · First-Frame WS Auth)"]
+    API["REST · /api/verify/* · SSE · WS (/ws/events)\n(Bearer-Only Auth · First-Frame WS Auth)"]
     RUNTIME["RunManager & CodingAgentRunner\n(Direct / Managed Worktrees · Host MCP Secret Proxy)"]
-    HMCP["memharness-mcp\n(thread_read + 6 Temporal Tools)"]
-    MEMADAPT["packages/memharness-memory\n(MemCanvasProvider + Temporal Bridge & Factory)"]
+    HMCP["memharness-mcp\n(memharness_thread_read)"]
+    MEMADAPT["packages/memharness-memory\n(MemCanvasProvider)"]
   end
 
   subgraph Engine["External MemCanvas@v0.4.0"]
@@ -38,11 +38,10 @@ flowchart TB
     MCP["memcanvas-mcp\n(stdio JSON-RPC 2.0)"]
   end
 
-  subgraph Storage["Three-SQLite Isolated Workspace (WAL + EventBridge + Unified Backup)"]
+  subgraph Storage["Dual-SQLite Isolated Workspace (WAL + EventBridge + Unified Backup)"]
     MEMDB[("memcanvas.db\n(Canvases · Capsules · Nodes · Edges · Corpus)")]
     HARDB[("harness.db\n(Runs · Spans · Sessions · Tasks · Checkouts)")]
-    TMPDB[("temporal_memory.db (lazy)\n(Episodes · Entities · Fact Edges · FTS5)")]
-    FS["workspace.json · MEMORY.md · artifacts/ · corpus/"]
+    FS["workspace.json · MEMORY.md · verify_gate.json · artifacts/ · corpus/"]
   end
 
   UI <--> API
@@ -51,8 +50,8 @@ flowchart TB
   EXT <--> MCP & HMCP
   API --> RUNTIME & MEMADAPT
   RUNTIME --> MEMADAPT
-  MEMADAPT --> CORE & TMPDB
-  HMCP <--> HARDB & TMPDB
+  MEMADAPT --> CORE
+  HMCP <--> HARDB
   CORE <--> MEMDB
   MCP <--> MEMDB
   RUNTIME <--> HARDB
@@ -62,23 +61,20 @@ flowchart TB
 
 ---
 
-## 2. Three-SQLite Persistence, Unified Backup & `EventBridge`
+## 2. Dual-SQLite Persistence, Unified Backup & `EventBridge`
 
-Each local workspace cleanly isolates contractual project memory, high-frequency execution state, and optional cross-tool bi-temporal memory across WAL-mode SQLite databases:
+Each local workspace cleanly isolates contractual project memory and high-frequency execution state across two WAL-mode SQLite databases:
 
 - **`memcanvas.db`** (owned by `memcanvas-core` & `memcanvas-mcp`):
   - Working tree (`canvases`, `working_nodes`, `working_edges`), immutable snapshots & capsules (`snapshots`, `capsule_imports`), corpus/FTS5 indexes, `approved_memory_sources`, `scope_grants`, transactional `events` outbox, and UI layout state (`canvas_view_state`).
 - **`harness.db`** (owned by `memcanvas-server`):
   - Agent execution & observability (`agent_runs`, `agent_spans`, sessions, drafts), multi-agent task coordination (`coordination_tasks`, `task_drafts`, `task_confirmations`, `orchestration_plans`, `plan_items`, `plan_item_attempts`, `coordination_events`, `coordination_decisions`), `workbench_bots`, `workbench_timeline`, and managed worktrees (`execution_checkouts`).
-- **`temporal_memory.db`** (lazily initialized; owned by `memharness-memory`):
-  - Bi-temporal episodes (`episodes` + `episode_fts`), canonicalized entities (`entities`), versioned & soft-invalidated fact edges (`fact_edges` + `fact_fts`), and cross-tool sync metadata (`tool_sync_state`).
-  - Constructed everywhere via `open_temporal_store` (offline `LocalHybridEmbedder` + `RuleFactExtractor` by default; opt-in OpenAI-compatible Embeddings & LLM extraction via `MEMHARNESS_TEMPORAL_*` env vars with automatic fallback).
-  - Integrated into the main turn lifecycle via `MemCanvasProvider`: `recall_ambient` lazily recalls up to 5 active bi-temporal facts (bounded to 360 tokens) without creating missing DBs, and `capture_turn` idempotently mirrors durable verified memory updates into `temporal_memory.db`.
-  - Included in workspace ZIP backups whenever present on disk, validated on restore by `validate_temporal_database`, cleaned of stale WAL/SHM sidecars on activation, and guarded under `ServerState._switch_lock` with `temporal.updated` WS notifications on mutations.
+- **Verify Gate (`verify_gate.json` & `/api/verify/*`):**
+  - Persists per-workspace verification commands and timeouts (`GET`/`PUT /api/verify/config`) with auto-suggested repo commands (`uv run pytest`, `npm test`, `cargo test`), and executes bounded verification runs (`POST /api/verify/run`) against either the bound repo root or a managed checkout worktree.
 - **Lossless Legacy Split & `EventBridge`:**
   - `split_legacy_memory_db` migrates legacy harness tables out of `memcanvas.db` into `harness.db` while converting legacy `approved_memory_sources` views cleanly and preserving accepted memory candidates.
   - Cross-process writes from `memcanvas-mcp` into `memcanvas.db` are observed by `EventBridge` via monotonic `events.seq` polling and forwarded through `WebSocketEventHub` with local event deduplication.
-- **Crash Recovery:** On startup and workspace switch, orphaned `running` runs are transitioned to `interrupted`, and backup restores validate both `harness.db` and optional `temporal_memory.db` before activation.
+- **Crash Recovery:** On startup and workspace switch, orphaned `running` runs are transitioned to `interrupted`, and backup restores validate `harness.db` before activation.
 
 ---
 

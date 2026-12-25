@@ -208,8 +208,6 @@ class WorkspaceTransfer:
                 "memcanvas.db-shm",
                 "harness.db-wal",
                 "harness.db-shm",
-                "temporal_memory.db-wal",
-                "temporal_memory.db-shm",
             ):
                 stale = staging / sidecar
                 if stale.exists():

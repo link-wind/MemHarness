@@ -125,15 +125,7 @@ def test_builtin_and_stdio(tmp_path, monkeypatch, frozen, name):
     if name == "memcanvas":
         assert len(names) == 5 and "memcanvas_compile" in names
     else:
-        assert names == {
-            "memharness_thread_read",
-            "memory_search",
-            "memory_remember",
-            "memory_timeline",
-            "memory_namespaces",
-            "memory_conflicts",
-            "memory_forget",
-        }
+        assert names == {"memharness_thread_read"}
     assert (ws / "memcanvas.db").is_file()
 
 

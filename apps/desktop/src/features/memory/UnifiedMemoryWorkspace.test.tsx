@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MemCanvasApiClient } from "../../api/client";
@@ -6,7 +6,6 @@ import type { RepoStatusResponse } from "../../api/types";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useModalStore } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { SettingsPage } from "../settings/SettingsPage";
 import { UnifiedMemoryWorkspace } from "./UnifiedMemoryWorkspace";
 
 function makeMockClient() {
@@ -30,15 +29,10 @@ function makeMockClient() {
     listMemoryCandidates: vi.fn(async () => []),
     latestMemoryTidy: vi.fn(async () => null),
     listMemorySalvage: vi.fn(async () => ({ candidates: [] })),
-    getHostMcpServers: vi.fn(async () => ({
-      builtin_memcanvas_enabled: true,
-      servers: [],
-      shadowed_by_agent: {},
-    })),
   };
 }
 
-describe("UnifiedMemoryWorkspace & Diagnostics relocation", () => {
+describe("UnifiedMemoryWorkspace", () => {
   beforeEach(() => {
     useCanvasStore.setState({
       activeCanvasId: "c1",
@@ -56,7 +50,7 @@ describe("UnifiedMemoryWorkspace & Diagnostics relocation", () => {
     useModalStore.setState(useModalStore.getInitialState(), true);
   });
 
-  it("switches across the 2 daily tabs without rendering cross-tool sync, LongMemEval, or Retrieval X-Ray inline", async () => {
+  it("renders ProjectMemoryListView directly without secondary temporal or diagnostic controls", () => {
     const client = makeMockClient();
     useWorkspaceStore.setState({
       client: client as unknown as MemCanvasApiClient,
@@ -67,25 +61,19 @@ describe("UnifiedMemoryWorkspace & Diagnostics relocation", () => {
 
     render(<UnifiedMemoryWorkspace canvasId="c1" zh={false} />);
 
-    // Default tab: Rules & Memory
-    expect(screen.getByRole("tab", { name: "Rules & Memory" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("region", { name: "Project memory list" })).toBeVisible();
+    expect(screen.queryByRole("tab", { name: "Rules & Memory" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Timeline Graph" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Connected CLIs" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Diagnostics" })).toBeNull();
     expect(screen.queryByText("LongMemEval_S")).toBeNull();
     expect(screen.queryByText("Retrieval X-Ray")).toBeNull();
     expect(screen.queryByText("Compiled Context Packet")).toBeNull();
     expect(screen.queryByText("Baseline Metric Comparison")).toBeNull();
-
-    // Timeline Graph tab
-    fireEvent.click(screen.getByRole("tab", { name: "Timeline Graph" }));
-    expect(screen.getByTestId("active-edge-count")).toBeVisible();
-    expect(screen.getByTestId("invalidated-edge-count")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Sync Local Sessions" })).toBeNull();
-    expect(screen.queryByText("Compiled Context Packet")).toBeNull();
-    expect(screen.queryByText("Baseline Metric Comparison")).toBeNull();
+    expect(screen.queryByText(/Code reference drift detected/)).toBeNull();
   });
 
-  it("shows a concise drift warning strip on Rules & Memory when code refs are stale or missing", async () => {
+  it("shows a concise drift warning strip and opens drift sync when code refs are stale or missing", () => {
     const client = makeMockClient();
     const repoStatus = {
       bound: true,
@@ -114,39 +102,5 @@ describe("UnifiedMemoryWorkspace & Diagnostics relocation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Inspect drift" }));
     expect(useModalStore.getState().driftSyncCanvasId).toBe("c1");
-  });
-
-  it("opens Settings on diagnostics tab where Retrieval X-Ray and LongMemEval_S render cleanly", async () => {
-    const client = makeMockClient();
-    useWorkspaceStore.setState({
-      client: client as unknown as MemCanvasApiClient,
-      locale: "en",
-      repoStatus: null,
-      pushToast: vi.fn(),
-    });
-
-    render(<UnifiedMemoryWorkspace canvasId="c1" zh={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Diagnostics" }));
-
-    expect(useModalStore.getState().settingsModalOpen).toBe(true);
-    expect(useModalStore.getState().settingsModalTab).toBe("diagnostics");
-
-    cleanup();
-    render(<SettingsPage />);
-
-    expect(screen.getByRole("tab", { name: "Diagnostics & Eval" })).toHaveAttribute("aria-selected", "true");
-
-    await waitFor(() => {
-      expect(screen.getByText("Compiled Context Packet")).toBeVisible();
-    });
-    expect(screen.getByRole("tab", { name: "Retrieval X-Ray" })).toHaveAttribute("aria-selected", "true");
-
-    fireEvent.click(screen.getByRole("tab", { name: "LongMemEval_S" }));
-    expect(screen.getByRole("img", { name: "LongMemEval 5-axis radar chart" })).toBeVisible();
-    expect(screen.getByText("Baseline Metric Comparison")).toBeVisible();
-
-    const search = screen.getByRole("searchbox", { name: "Search settings" });
-    fireEvent.change(search, { target: { value: "longmemeval" } });
-    expect(screen.getByRole("option", { name: /Diagnostics & Eval/ })).toBeVisible();
   });
 });

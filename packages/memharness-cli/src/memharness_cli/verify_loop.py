@@ -280,7 +280,6 @@ def execute_verified_run(
                     run_id=run_id or f"run_{uuid.uuid4().hex}",
                     prompt=raw_prompt,
                     final_answer=answer,
-                    source_tool={"claude": "claude_code", "codex": "codex"}.get(adapter.id, "manual"),
                     changed_files=audit.changed_files,
                 )
             break

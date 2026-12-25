@@ -1,7 +1,6 @@
 import { ChevronRight, FolderOpen, X } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CodingAgentId } from "../../api/types";
-import { ErrorBoundary } from "../../components/ErrorBoundary";
 import {
   Button,
   Dialog,
@@ -26,10 +25,6 @@ import {
 import { SettingsDirtyProvider, useSettingsDirtyState } from "./useSettingsDirty";
 import "./settings.css";
 
-const DiagnosticsPane = lazy(() =>
-  import("./DiagnosticsPane").then((m) => ({ default: m.DiagnosticsPane })),
-);
-
 // hasOpenModalOrMenu() includes `.prefs-layout` itself so outer shortcuts stay
 // paused while Settings is visible. Ignore `.prefs-layout` when checking whether
 // a modal/dialog/menu is open *above* Settings.
@@ -53,15 +48,6 @@ function Pane({ id, t, choose }: { id: SettingsModalTab; t: Translate; choose: (
           <ShortcutList zh={zh} />
         </div>
       </SettingsGroup>
-    );
-  }
-  if (id === "diagnostics") {
-    return (
-      <ErrorBoundary fallbackTitle={t("诊断与评测", "Diagnostics & Eval")}>
-        <Suspense fallback={<Feedback message={t("正在加载诊断与评测…", "Loading diagnostics…")} />}>
-          <DiagnosticsPane />
-        </Suspense>
-      </ErrorBoundary>
     );
   }
   if (!api) return <Feedback message={t("正在连接服务…", "Connecting to server…")} />;
@@ -176,8 +162,8 @@ function SettingsContent({ t }: { t: Translate }) {
             {id === "accounts" && <span>{t("当前设备", "This device")}</span>}
             {(group === "project" || id === "coding") && <span title={workspace?.workspace_dir}><FolderOpen size={14} /><b>{workspace?.name || t("当前项目", "Current project")}</b></span>}
           </header>
-          {/* Preserve drafts, but never reuse restore authorization, diagnostics polling, or background account probes. */}
-          {(active || (id !== "advanced" && id !== "accounts" && id !== "diagnostics" && visited.includes(id))) && <Pane id={id} t={t} choose={choose} />}
+          {/* Preserve drafts, but never reuse restore authorization or background account probes. */}
+          {(active || (id !== "advanced" && id !== "accounts" && visited.includes(id))) && <Pane id={id} t={t} choose={choose} />}
         </section>;
       })}
     </div>

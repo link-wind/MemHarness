@@ -156,7 +156,7 @@ describe("SettingsPage", () => {
     expect(api.updateWorkspaceMemory).toHaveBeenCalledWith("# Updated");
 
     expect(screen.getByRole("tab", { name: "Project Memory" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getAllByRole("tab")).toHaveLength(7);
+    expect(screen.getAllByRole("tab")).toHaveLength(6);
 
   });
 

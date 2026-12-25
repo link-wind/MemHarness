@@ -28,7 +28,6 @@ from memcanvas_server.routers import (
     projects,
     sessions,
     system,
-    temporal_memory,
     verify_gate,
 )
 from memcanvas_server.runtime import endpoint
@@ -269,7 +268,6 @@ def test_domain_routers_assemble_independently(tmp_path):
             ),
             (git.router(state, Coordinator(state), lock), "/api/repo/file"),
             (system.router(state, lock), "/api/health"),
-            (temporal_memory.router(state), "/api/temporal/snapshot"),
             (verify_gate.router(state, lock), "/api/verify/config"),
         )
         paths = {}

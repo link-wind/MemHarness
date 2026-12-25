@@ -129,7 +129,6 @@ def test_shared_file_and_harness_stdio(tmp_path):
     with server.workspace:
         tools = {t["name"]: t for t in server.tool_definitions()}
         assert "memharness_thread_read" in tools
-        assert {"memory_search", "memory_remember", "memory_timeline"}.issubset(tools)
         tool = tools["memharness_thread_read"]
         args = {"session_id": "session", "item_id": "run:turn:user", "text_offset": 2,
                 "max_chars": 1}

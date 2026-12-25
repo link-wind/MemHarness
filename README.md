@@ -1,8 +1,8 @@
 # MemHarness
 
-**Flat `CLAUDE.md` files rot as codebases evolve, and unisolated coding agents lose cross-tool memory or silently regress invariants.** MemHarness (`v0.8`) combines a **cross-tool bi-temporal memory hub** (`temporal_memory.db` with 3-way hybrid retrieval, soft-invalidation, and MCP integration for Claude Code, Codex CLI, Cursor, and T3 Code), **code-anchored contractual memory** ([MemCanvas](https://github.com/link-wind/MemCanvas)), a **deterministic verification harness** (`init` / `audit` / `run --verify` / `memharness-guards`), and an **isolated multi-CLI execution runtime**.
+**Flat `CLAUDE.md` files rot as codebases evolve, and unisolated coding agents lose project invariants or silently regress them.** MemHarness (`v0.8`) combines **code-anchored contractual memory** ([MemCanvas](https://github.com/link-wind/MemCanvas), single memory engine backed by `memcanvas.db`), a **deterministic verification harness** (`init` / `audit` / `run --verify` / `memharness-guards` and Desktop Verify Gate `/api/verify/*`), an **isolated multi-CLI execution runtime** (`harness.db`), and a **single-shell desktop workbench**.
 
-> **Version:** `v0.8.0` · **Memory Engine:** Bi-Temporal Graph (`temporal_memory.db`) + `MemCanvas@v0.4.0` · **License:** Local-first / source-available workspace · **Deep-Dive:** [docs/engineering-deep-dive.md](docs/engineering-deep-dive.md)
+> **Version:** `v0.8.0` · **Memory Engine:** `MemCanvas@v0.4.0` (`memcanvas.db`) + Execution Store (`harness.db`) · **License:** Local-first / source-available workspace · **Deep-Dive:** [docs/engineering-deep-dive.md](docs/engineering-deep-dive.md)
 
 ---
 
@@ -26,7 +26,6 @@ Three strictly separated layers keep portable project memory independent from ex
 │ Layer 2 — Contractual Memory Plane (MemCanvas@v0.4.0)                      │
 │  ├── packages/memharness-memory/  `MemCanvasProvider` lifecycle adapter    │
 │  ├── .memcanvas/memcanvas.db      Portable memory (18 tables + FTS5)       │
-│  ├── .memcanvas/temporal_memory.db  Optional cross-tool fact graph         │
 │  ├── Drift & Validation           Line-level SHA-256 `code_ref` drift,     │
 │  │                                L1/L2 contract validation, TaskPacket    │
 │  └── Cross-Process EventBridge    Dual-cursor polling -> Ride-Along queue  │
@@ -36,67 +35,11 @@ Three strictly separated layers keep portable project memory independent from ex
 ┌────────────────────────────────────────────────────────────────────────────┐
 │ Layer 3 — Optional Visual Control Plane (apps/desktop)                     │
 │  ├── Tauri v2 (Rust) Sidecar      Mutex+Condvar watchdog, PGID/Win32 Job   │
-│  └── React 19 + Zustand           O(active) rAF streaming, acyclic store   │
-│                                   DAG, graph/diff/worktree workbench       │
+│  └── React 19 + Zustand           Single-shell workbench, Verify Gate,     │
+│                                   O(active) rAF streaming, acyclic store   │
+│                                   DAG, graph/diff/worktree review          │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
-
----
-
-## Official `LongMemEval_S` Benchmark (500 Questions)
-
-The runner evaluates retrieval and abstention on [LongMemEval_S](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned). Each retriever sees only the sessions, dates, session IDs, question and question date. The scorer alone sees the answers, gold session IDs, question type, question ID and other evaluation metadata. The loader drops turn-level `has_answer` flags.
-
-`memharness_bitemporal` writes every turn to a fresh in-memory `TemporalMemoryStore` and calls `HybridRetriever.search_sessions` at the end of the question's calendar date (`YYYY-MM-DDT23:59:59Z`, matching the dataset's day-granularity timestamps with synthetic same-day HH:MM times; later-day memories remain ineligible). The session-level cosine and BM25 + vector baselines rank the supplied haystack. `full_context` measures the latest sessions in a 4,096-token window. The report lists the average full history cost separately under `avg_full_haystack_tokens`.
-
-The retrieval score (`overall_accuracy` in JSON) averages per-question scores. IE and TR use Recall@5, MS uses All-Recall@5, KU uses latest-weighted NDCG@5 and AB measures abstention on unanswerable questions. The runner also reports false abstention on answerable questions. It does not grade generated answers.
-
-*Reproduced report: [`benchmarks/results/longmemeval_s.json`](benchmarks/results/longmemeval_s.json) · Run ID: `longmemeval-s-500-20261225T101324Z` · Mode: `retrieval_bitemporal` (500 questions, `21.49s`, avg full haystack: `130,019` tokens)*
-
-| Baseline | Retrieval Score | R@5 | NDCG@5 | Avg Ctx Tokens | IE | MS | KU | TR | AB | F-Abs |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `Recency Window (4k)` | 3.1% | 3.3% | 3.5% | 3,074 | 6.0 | 0.0 | 4.6 | 2.6 | 0.0 | 0.0% |
-| `Flat Vector RAG (Session)` | 48.0% | 58.2% | 51.1% | 1,500 | 64.0 | 28.9 | 56.4 | 53.7 | 0.0 | 0.0% |
-| `BM25 + Vector (Session RRF)` | 69.3% | 79.7% | 72.9% | 1,500 | 86.0 | 55.4 | 76.6 | 75.1 | 0.0 | 0.0% |
-| **`MemHarness Bi-Temporal (Live Engine)`** | **83.3%** | **91.7%** | **87.6%** | **550** (`236.4×` vs 130k) | **92.0** | **76.9** | **88.2** | **89.9** | **26.7** | **2.8%** |
-
-```bash
-# Full run for the desktop evaluation view
-uv run python -m benchmarks.longmemeval.runner --output benchmarks/results/longmemeval_s.json
-
-# Keep a stratified smoke test separate from the full report
-uv run python -m benchmarks.longmemeval.runner --limit 50 --output /tmp/longmemeval-smoke.json
-```
-
----
-
-## Cross-Tool Bi-Temporal Memory Hub CLI
-
-Share one isolated SQLite WAL bi-temporal graph (`temporal_memory.db`) across Claude Code, Codex CLI, Cursor, and T3 Code:
-
-```bash
-# Print or apply MCP server config for your coding tools (dry-run by default)
-uv run memharness mcp-install --target claude --apply
-uv run memharness mcp-install --target codex
-
-# Incrementally import local Claude Code & Codex CLI JSONL sessions (idempotent)
-uv run memharness sync-sessions --source all --limit 20
-
-# Ingest & recall bi-temporal memories from the terminal
-uv run memharness remember "WebSocket gateway switched from query token auth to first-frame JSON auth." --namespace mem://projects/memharness/auth
-uv run memharness recall "WebSocket auth" --as-of 2026-12-25 --budget 1024
-```
-
-Coding turns recall up to five relevant facts from an existing graph within a 360-token budget. Completed server turns and successful `run --capture-verified` turns mirror durable MemCanvas updates under `mem://projects/<slug>`. Replaying the same run and update index leaves the graph unchanged. Ambient recall and workspace backup never create a missing graph. Backups include the graph when present, and restore validates it before activation.
-
-Both services run locally by default. To opt into an OpenAI-compatible service, set its mode, base URL (including any `/v1` prefix), and model in the environment of the server, CLI, or MCP process.
-
-| Feature | Mode | Connection settings |
-| --- | --- | --- |
-| Embeddings | `MEMHARNESS_TEMPORAL_EMBEDDER=local` or `openai` | `MEMHARNESS_EMBEDDING_BASE_URL`, `MEMHARNESS_EMBEDDING_MODEL`, optional `MEMHARNESS_EMBEDDING_API_KEY` and `MEMHARNESS_EMBEDDING_DIM` (default 1536) |
-| Fact extraction | `MEMHARNESS_TEMPORAL_EXTRACTOR=rule` or `llm` | `MEMHARNESS_LLM_BASE_URL`, `MEMHARNESS_LLM_MODEL`, optional `MEMHARNESS_LLM_API_KEY` |
-
-Remote embeddings send search prompts, newly ingested episode text, entity names, and fact text to `/embeddings`. Remote extraction sends episode text, namespace, and event time to `/chat/completions`. If a request fails, the engine uses local embeddings or bilingual rules. Vectors of different lengths contribute zero cosine similarity, while text and graph search remain available.
 
 ---
 

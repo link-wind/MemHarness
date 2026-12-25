@@ -9,7 +9,6 @@ RESEARCH_SUITES = {
     "test_autonomous_probe.py",
     "test_backends_and_bench.py",
     "test_hard_and_rq3_topologies.py",
-    "test_longmemeval.py",
     "test_main_sweep_tooling.py",
     "test_paper_stats_suite.py",
     "test_real_scicanvas.py",

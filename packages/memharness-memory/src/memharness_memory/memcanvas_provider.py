@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, cast, get_args
+from typing import Any
 
 from memcanvas.compiler.task_packet import CodingTaskPacket, build_coding_task_packet
 from memcanvas.engine.ambient import project_memory
-from memcanvas.engine.artifacts import load_workspace_repo_root
 from memcanvas.engine.auto_memory import capture_turn_memory
 from memcanvas.engine.hooks import MemoryChangeHook
 from memcanvas.engine.memory_ops import (
@@ -21,12 +19,6 @@ from memcanvas.engine.memory_salvage import SalvageTurn, scan_salvage_candidates
 from memcanvas.engine.repo_sync import analyze_canvas_drift
 from memcanvas.workspace import MemCanvasWorkspace
 
-from .temporal.bridge import recall_temporal_context, record_temporal_turn
-from .temporal.models import ToolSource
-from .temporal.session_sync import project_slug
-
-_logger = logging.getLogger(__name__)
-
 
 class MemCanvasProvider:
     """Adapter binding an independent MemCanvasWorkspace to MemHarness's MemoryProvider."""
@@ -36,9 +28,6 @@ class MemCanvasProvider:
     def __init__(self, workspace: MemCanvasWorkspace, workspace_dir: Path) -> None:
         self.workspace = workspace
         self.workspace_dir = workspace_dir
-        # Project metadata can live under projects/prj_*, but the three databases are siblings.
-        db_path = workspace.store.db_path
-        self._temporal_dir = None if str(db_path) == ":memory:" else Path(db_path).parent
 
     def compile_task_packet(
         self,
@@ -80,7 +69,7 @@ class MemCanvasProvider:
         omitted: Sequence[str] = (),
         redact: Callable[[str], str] | None = None,
     ) -> tuple[list[dict[str, Any]], str]:
-        hits, rules = project_memory(
+        return project_memory(
             self.workspace,
             self.workspace_dir,
             canvas_id,
@@ -89,31 +78,6 @@ class MemCanvasProvider:
             omitted=omitted,
             redact=redact,
         )
-
-        if self._temporal_dir is None:
-            return hits, rules
-        try:
-            temporal, section = recall_temporal_context(self._temporal_dir, prompt, redact=redact)
-        except Exception:
-            _logger.warning("Temporal memory recall failed", exc_info=True)
-            return hits, rules
-        if section:
-            for hit in temporal:
-                hits.append(
-                    {
-                        **hit,
-                        "canvas_id": canvas_id,
-                        "node_id": hit["edge_id"],
-                        "kind": "temporal_fact",
-                        "version": 1,
-                        "stale": False,
-                        "source_refs": [],
-                        "drifted": False,
-                        "drifted_files": [],
-                    }
-                )
-            rules = f"{rules}\n\n{section}" if rules else section
-        return hits, rules
 
     def capture_turn(
         self,
@@ -124,10 +88,8 @@ class MemCanvasProvider:
         prompt: str,
         final_answer: str,
         changed_files: Sequence[str] = (),
-        source_tool: str = "manual",
-        namespace: str | None = None,
     ) -> list[dict[str, Any]]:
-        captured = capture_turn_memory(
+        return capture_turn_memory(
             self.workspace,
             self.workspace_dir,
             canvas_id=canvas_id,
@@ -137,28 +99,6 @@ class MemCanvasProvider:
             final_answer=final_answer,
             changed_files=changed_files,
         )
-
-        if captured and self._temporal_dir is not None:
-            try:
-                if not namespace:
-                    root = load_workspace_repo_root(self.workspace_dir) or self.workspace_dir
-                    slug = project_slug(root.parent.name if root.name == ".memcanvas" else root.name)
-                    namespace = f"mem://projects/{slug}"
-                if source_tool not in get_args(ToolSource):
-                    source_tool = "manual"
-                record_temporal_turn(
-                    self._temporal_dir,
-                    run_id=run_id,
-                    prompt=prompt,
-                    final_answer=final_answer,
-                    captured_updates=captured,
-                    source_tool=cast(ToolSource, source_tool),
-                    namespace=namespace,
-                    changed_files=changed_files,
-                )
-            except Exception:
-                _logger.warning("Temporal memory write failed for run %s", run_id, exc_info=True)
-        return captured
 
     def analyze_drift(
         self,

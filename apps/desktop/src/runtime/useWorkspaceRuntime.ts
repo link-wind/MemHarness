@@ -39,10 +39,6 @@ export function useWorkspaceRuntime() {
       const kind = event.event_type;
       if (kind === "catalog.updated") return;
       const reset = kind === "sync.reset";
-      if (reset || kind === "temporal.updated") {
-        window.dispatchEvent(new Event("memharness:temporal-updated"));
-        if (!reset) return;
-      }
       const id = event.canvas_id ?? useCanvasStore.getState().activeCanvasId;
       if (reset) {
         hydrateCatalog(client);

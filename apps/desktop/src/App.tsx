@@ -35,7 +35,6 @@ const WorkspaceTreeModal = lazy(() => import("./features/modals/WorkspaceTreeMod
 
 
 const AgentsPage = lazy(() => import("./features/agents/AgentsPage").then(m => ({ default: m.AgentsPage })));
-const MemoryHubPage = lazy(() => import("./features/temporal/MemoryHubPage").then(m => ({ default: m.MemoryHubPage })));
 const RepoPage = lazy(() => import("./features/repo/RepoPage").then(m => ({ default: m.RepoPage })));
 const RightInspector = lazy(() => import("./features/inspector/RightInspector").then(m => ({ default: m.RightInspector })));
 const loadBotHome = () => import("./features/bots/BotHome");
@@ -366,7 +365,7 @@ export function App() {
           )}
           {hideCanvas && !botVisible && <ErrorBoundary key={page} fallbackTitle={page}>
             <Suspense fallback={<StartupStatus zh={zh} />}>
-              {page === "memory" ? <MemoryHubPage /> : page === "agents" ? <AgentsPage /> : <RepoPage />}
+              {page === "agents" ? <AgentsPage /> : <RepoPage />}
             </Suspense>
           </ErrorBoundary>}
         </div>
