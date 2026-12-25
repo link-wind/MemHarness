@@ -262,7 +262,7 @@ dependencies = [
 
 [[package]]
 name = "memcanvas-server"
-version = "0.7.1"
+version = "0.8.0"
 source = { editable = "packages/memcanvas-server" }
 dependencies = [
     { name = "fastapi" },
@@ -289,7 +289,7 @@ requires-dist = [
 
 [[package]]
 name = "memharness-cli"
-version = "0.7.1"
+version = "0.8.0"
 source = { editable = "packages/memharness-cli" }
 dependencies = [
     { name = "memcanvas-core" },
@@ -308,12 +308,12 @@ requires-dist = [
 
 [[package]]
 name = "memharness-guards"
-version = "0.7.1"
+version = "0.8.0"
 source = { editable = "packages/memharness-guards" }
 
 [[package]]
 name = "memharness-memory"
-version = "0.7.1"
+version = "0.8.0"
 source = { editable = "packages/memharness-memory" }
 dependencies = [
     { name = "memcanvas-core" },
@@ -324,7 +324,7 @@ requires-dist = [{ name = "memcanvas-core", git = "https://github.com/link-wind/
 
 [[package]]
 name = "memharness-workspace"
-version = "0.7.1"
+version = "0.8.0"
 source = { virtual = "." }
 dependencies = [
     { name = "memcanvas-core" },

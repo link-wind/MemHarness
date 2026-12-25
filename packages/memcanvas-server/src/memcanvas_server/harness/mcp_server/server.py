@@ -93,7 +93,7 @@ class HarnessMCPServer:
             result = {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "memharness-mcp", "version": "0.7.1"},
+                "serverInfo": {"name": "memharness-mcp", "version": "0.8.0"},
             }
         elif method == "ping":
             result = {}

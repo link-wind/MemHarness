@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "memharness-guards"
-version = "0.7.1"
+version = "0.8.0"
 description = "Engineering Harness: deterministic static architecture ratchets for agentic repositories"
 requires-python = ">=3.12"
 dependencies = []

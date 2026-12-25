@@ -166,7 +166,7 @@ class CodexAppServer:
             1,
             "initialize",
             {
-                "clientInfo": {"name": "memcanvas", "title": "MemCanvas", "version": "0.7.1"},
+                "clientInfo": {"name": "memcanvas", "title": "MemCanvas", "version": "0.8.0"},
             },
         )
         await self.send(method="initialized", params={})

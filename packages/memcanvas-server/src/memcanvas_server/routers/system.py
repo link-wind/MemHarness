@@ -33,7 +33,7 @@ def router(state: ServerState, workspace_change_lock: asyncio.Lock) -> APIRouter
 
     @api.get("/api/health")
     def health(request: Request) -> dict[str, Any]:
-        payload: dict[str, Any] = {"status": "ok", "version": "0.7.1"}
+        payload: dict[str, Any] = {"status": "ok", "version": "0.8.0"}
         if _is_valid_bearer_header(request.headers.get("Authorization"), state.auth_token):
             payload["workspace"] = state.workspace_info()
         return payload

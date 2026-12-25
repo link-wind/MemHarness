@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -169,13 +170,25 @@ def _tools_sync(state: ServerState) -> list[ConnectedToolStatusOut]:
 
 
 def _find_eval_report_path(workspace_dir: Path) -> Path | None:
-    candidates = [
+    rel = Path("benchmarks") / "results" / "longmemeval_s.json"
+    exe_dir = Path(sys.executable).resolve().parent
+    candidates: list[Path] = [
         workspace_dir / "eval" / "longmemeval_s.json",
         workspace_dir / "longmemeval_s.json",
-        Path.cwd() / "benchmarks" / "results" / "longmemeval_s.json",
     ]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / rel)
+    candidates.extend(
+        [
+            exe_dir.parent / "Resources" / rel,
+            exe_dir / "Resources" / rel,
+            exe_dir / "_internal" / rel,
+            Path.cwd() / rel,
+        ]
+    )
     for parent in Path(__file__).resolve().parents:
-        candidate = parent / "benchmarks" / "results" / "longmemeval_s.json"
+        candidate = parent / rel
         if candidate not in candidates:
             candidates.append(candidate)
     return next((p for p in candidates if p.is_file()), None)

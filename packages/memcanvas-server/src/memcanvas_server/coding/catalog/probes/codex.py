@@ -50,7 +50,7 @@ async def _rpc(peer, number, method, **params):
 
 
 async def _listing(peer):
-    await _rpc(peer, 1, "initialize", clientInfo={"name": "memcanvas", "version": "0.7"})
+    await _rpc(peer, 1, "initialize", clientInfo={"name": "memcanvas", "version": "0.8.0"})
     await peer.send(method="initialized", params={})
     kind = classify_codex_account(await _rpc(peer, 2, "account/read", refreshToken=False))
     if kind == "signed_out":

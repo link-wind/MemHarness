@@ -1,6 +1,6 @@
 [project]
 name = "memharness-workspace"
-version = "0.7.1"
+version = "0.8.0"
 description = "MemHarness: Local-First Agent Harness & Auditable Memory Control Plane (powered by MemCanvas)"
 readme = "README.md"
 requires-python = ">=3.12"

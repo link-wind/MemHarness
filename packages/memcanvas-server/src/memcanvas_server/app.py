@@ -88,7 +88,7 @@ def create_app(
 
     workspace_change_lock = asyncio.Lock()
     lifespan = workspace_lifespan(state, coordinator, workspace_change_lock, event_poll_interval)
-    app = FastAPI(title="MemCanvas Local Server", version="0.7.1", lifespan=lifespan)
+    app = FastAPI(title="MemCanvas Local Server", version="0.8.0", lifespan=lifespan)
     app.state.memcanvas = state
 
     @app.middleware("http")

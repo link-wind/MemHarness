@@ -21,6 +21,8 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -39,7 +41,10 @@ HIDDEN_IMPORTS = (
     "memcanvas",
     "memcanvas_mcp",
     "memcanvas_server",
+    "memharness_memory",
+    "memharness_memory.temporal",
 )
+EVAL_REPORT = ROOT / "benchmarks" / "results" / "longmemeval_s.json"
 EXCLUDED_MODULES = (
     "fastembed",
     "huggingface_hub",
@@ -171,10 +176,28 @@ def _smoke_test_harness_mcp(binary: Path, directory: Path, env: dict[str, str]) 
         raise RuntimeError(f"Invalid harness MCP initialize response: {init_resp!r}")
     tools = (list_resp.get("result") or {}).get("tools") or []
     tool_names = {tool.get("name") for tool in tools if isinstance(tool, dict)}
-    if "memharness_thread_read" not in tool_names:
+    required_tools = {"memharness_thread_read", "memory_search", "memory_remember"}
+    if not required_tools.issubset(tool_names):
         raise RuntimeError(
             f"Unexpected harness MCP tool list: {sorted(n for n in tool_names if n)}"
         )
+
+
+def _smoke_test_http(host: str, port: int, token: str) -> None:
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(f"http://{host}:{port}/api/health", timeout=10) as resp:
+        health = json.loads(resp.read().decode("utf-8"))
+    if health.get("status") != "ok":
+        raise RuntimeError(f"Unexpected /api/health response: {health!r}")
+    if EVAL_REPORT.is_file():
+        req = urllib.request.Request(
+            f"http://{host}:{port}/api/temporal/eval",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        with opener.open(req, timeout=10) as resp:
+            report = json.loads(resp.read().decode("utf-8"))
+        if report.get("is_preview") is not False or report.get("total_questions", 0) < 1:
+            raise RuntimeError(f"Unexpected /api/temporal/eval payload: {report!r}")
 
 
 def smoke_test(binary: Path) -> None:
@@ -191,6 +214,8 @@ def smoke_test(binary: Path) -> None:
             env["PATH"] = os.pathsep.join((os.path.join(system_root, "System32"), system_root))
         else:
             env["PATH"] = os.defpath
+        smoke_token = "memharness-smoke-token"
+        env["MEMCANVAS_AUTH_TOKEN"] = smoke_token
         log = directory / "stderr.log"
         started = time.monotonic()
         with (
@@ -230,6 +255,7 @@ def smoke_test(binary: Path) -> None:
                 if frame is None:
                     raise RuntimeError("Sidecar exited before sending a ready handshake.")
                 print(f"Engine ready in {time.monotonic() - started:.3f}s", flush=True)
+                _smoke_test_http(frame["host"], frame["port"], smoke_token)
                 proc.stdin.close()
                 try:
                     returncode = proc.wait(timeout=5)
@@ -306,6 +332,8 @@ def main() -> None:
         ]
         for module in HIDDEN_IMPORTS:
             spec_args.extend(("--hidden-import", module))
+        if EVAL_REPORT.is_file():
+            spec_args.extend(("--add-data", f"{EVAL_REPORT}{os.pathsep}benchmarks/results"))
         if args.include_research:
             parser.error(
                 "--include-research is deprecated and unsupported: "
