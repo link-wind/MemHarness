@@ -85,6 +85,8 @@ function makeDesk(overrides: Partial<DeskNavigation> = {}): DeskNavigation {
       showInspector: false,
       query: "",
       setQuery: noop,
+      searchOpen: false,
+      setSearchOpen: noop,
       left: true,
       setLeft: noop,
       right: false,
@@ -334,18 +336,34 @@ describe("Single-shell desk & zero-friction startup", () => {
 
     render(<BotHome />);
 
-    // Main chat starts with the full sidebar expanded, no compact rail, and no manual sidebar collapse button
-    const searchInput = await screen.findByRole("searchbox", { name: "Search" });
-    expect(searchInput).toBeVisible();
+    // Main chat starts with the calm 3-tier wide sidebar: no permanent search box, no Tasks/All sessions clutter, no collapse button
+    const viewsNav = await screen.findByRole("navigation", { name: "Project views" });
+    expect(viewsNav).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Workbench rail" })).toBeNull();
+    expect(screen.queryByRole("searchbox", { name: "Search" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tasks" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "All sessions" })).toBeNull();
+    expect(screen.queryByText("Sessions")).toBeNull();
+    // Single-line Bot row keeps a small avatar and no redundant Home chat child
+    const botBtn = document.querySelector<HTMLButtonElement>('[data-bot="b1"]');
+    expect(botBtn).not.toBeNull();
+    expect(botBtn?.querySelector("img.desk-avatar")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Home chat" })).toBeNull();
+
+    // Clicking the quiet Search button opens the inline search box on demand; Escape closes it
+    fireEvent.click(screen.getByRole("button", { name: "Search (⌘K)" }));
+    const searchInput = await screen.findByRole("searchbox", { name: "Search" });
+    expect(searchInput).toBeVisible();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("searchbox", { name: "Search" })).toBeNull();
 
     // Entering Files & Git auto-collapses the sidebar into the compact icon rail (without a manual toggle button)
-    fireEvent.click(screen.getByRole("button", { name: "Files & Git" }));
+    fireEvent.click(within(viewsNav).getByRole("button", { name: "Files & Git" }));
     const toolRail = await screen.findByRole("navigation", { name: "Workbench rail" });
     expect(toolRail).toBeVisible();
-    expect(screen.queryByRole("searchbox", { name: "Search" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Project views" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
     expect(toolRail.querySelector(".desk-rail-badge")).toHaveTextContent("2");
     expect(toolRail.querySelector(".desk-rail-dot.is-warn")).not.toBeNull();
@@ -359,7 +377,7 @@ describe("Single-shell desk & zero-friction startup", () => {
 
     // Keyboard shortcut '[' still toggles the wide sidebar open and back closed in Memory list view
     fireEvent.keyDown(window, { key: "[" });
-    expect(await screen.findByRole("searchbox", { name: "Search" })).toBeVisible();
+    expect(await screen.findByRole("navigation", { name: "Project views" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
     fireEvent.keyDown(window, { key: "[" });
     const collapsedAgain = await screen.findByRole("navigation", { name: "Workbench rail" });
@@ -367,7 +385,7 @@ describe("Single-shell desk & zero-friction startup", () => {
 
     // Clicking Chat on the compact rail returns to main chat and restores the expanded sidebar
     fireEvent.click(within(collapsedAgain).getByRole("button", { name: "Chat" }));
-    expect(await screen.findByRole("searchbox", { name: "Search" })).toBeVisible();
+    expect(await screen.findByRole("navigation", { name: "Project views" })).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Workbench rail" })).toBeNull();
   });
 });

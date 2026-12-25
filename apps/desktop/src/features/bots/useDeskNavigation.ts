@@ -77,6 +77,7 @@ export function useDeskNavigation(view: BotView, request: Request) {
     (s) => !s.archived && !view.tasks.some((task) => task.session_ids.includes(s.id)),
   );
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [chatLeft, setChatLeft] = useState(true);
   const [toolLeft, setToolLeft] = useState(false);
   const [right, setRight] = useState(false);
@@ -222,9 +223,9 @@ export function useDeskNavigation(view: BotView, request: Request) {
   useDeskKeys(activePage, (e) =>
     handleDeskKeyDown(e, {
       deskTool, inGraph, showDirectory, showInspector, memoryPanelOpen, monitor, search,
-      searchBoxRef: searchBox, taskId: planState.taskId, main, directory,
+      searchOpen, searchBoxRef: searchBox, taskId: planState.taskId, main, directory,
       setLeftSidebarOpen, setRightSidebarOpen, setMemoryPanelOpen,
-      setLeft, setRight, setQuery, setDirectory, back,
+      setLeft, setRight, setQuery, setSearchOpen, setDirectory, back,
     }),
   );
 
@@ -262,6 +263,8 @@ export function useDeskNavigation(view: BotView, request: Request) {
       showInspector,
       query,
       setQuery,
+      searchOpen,
+      setSearchOpen,
       left,
       setLeft,
       right,

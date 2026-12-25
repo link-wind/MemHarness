@@ -1,18 +1,14 @@
 import { useShallow } from "zustand/react/shallow";
-import { ProjectPicker } from "./ProjectPicker";
+import { BrainCircuit, GitBranch, Plus, Search, Settings, SunMoon } from "lucide-react";
+
+import { ActionMenu } from "../../components/ui/ActionMenu";
 import { useEntityEntry } from "../../stores/keyed";
 import { useAttentionStore } from "../../stores/useAttentionStore";
 import { useModalStore } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { useState } from "react";
-import {
-  ArrowLeft, BrainCircuit, ChevronDown, Command, GitBranch, Home, ListChecks,
-  MessagesSquare, Plus, Search, Settings, SunMoon,
-} from "lucide-react";
-import { SelectMenu } from "../../components/ui";
-import { ActionMenu } from "../../components/ui/ActionMenu";
 import { CanvasDirectory } from "./CanvasPanels";
 import { Avatar, Icon, SessionRow } from "./DeskControls";
+import { ProjectPicker } from "./ProjectPicker";
 import { SessionDirectory } from "./SessionDirectory";
 import { Status } from "./Status";
 import type { DeskNavigation } from "./useDeskNavigation";
@@ -32,34 +28,34 @@ function BotUnreadDot({ botId, zh }: { botId: string; zh: boolean }) {
 
 export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
   const {
-    view, request, deskTool, showDeskTool, zh, t, bot, workers,
-    independent, dual, homeLabel, show, back, busy,
+    view, request, deskTool, showDeskTool, activeRunBySession, zh, t, bot, workers,
+    independent, dual, show, back, busy,
   } = desk;
-  const { byBot, related, forBot, mine, count, ordered, matchesState } = desk.model;
+  const { byBot, related, forBot, mine, count, ordered } = desk.model;
   const { wsConnected, repoStatus, toggleThemeQuick } = useWorkspaceStore(
     useShallow((s) => ({
       wsConnected: s.wsConnected,
-      repoStatus: s.repoStatus, toggleThemeQuick: s.toggleThemeQuick,
+      repoStatus: s.repoStatus,
+      toggleThemeQuick: s.toggleThemeQuick,
     })),
   );
-  const { openWorkspaceModal, openSettingsModal, openCommandPalette } = useModalStore.getState();
-  const [filter, setFilter] = useState(false);
-  const [taskState, setTaskState] = useState("");
-  const [ownerId, setOwnerId] = useState("");
+  const { openWorkspaceModal, openSettingsModal } = useModalStore.getState();
 
   const {
-    directory, setDirectory, showDirectory, query, setQuery,
-    left, setRight, setResource, searchBox, search, match,
+    directory, showDirectory, query, setQuery, searchOpen, setSearchOpen,
+    left, searchBox, search, match,
   } = desk.layout;
   const { taskSource, activeTaskId, jump } = desk.plan;
   const { tools, active, main, openSession, chooseBot } = desk.tabs;
-  const { monitor, setMonitor, startWatch } = desk.watcher;
-  const results = ordered.filter(
-    (task) =>
-      (!filter || ((!ownerId || task.bot_id === ownerId) && matchesState(task, taskState))) &&
-      (match("#" + task.number + " " + task.title) ||
-        match(view.bots.find((b) => b.id === task.bot_id)?.name ?? "")),
-  );
+  const { monitor, startWatch } = desk.watcher;
+
+  const taskResults = search
+    ? ordered.filter(
+        (task) =>
+          match("#" + task.number + " " + task.title) ||
+          match(view.bots.find((b) => b.id === task.bot_id)?.name ?? ""),
+      )
+    : [];
   const visibleBots = view.bots.filter(
     (b) =>
       (!b.archived || search || bot.id === b.id) &&
@@ -68,15 +64,27 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
         workers.some((s) => related(b).has(s.id) && match(s.title))),
   );
   const botWorkers = workers.filter((s) => mine.has(s.id));
+  const visibleIndependent = independent.filter((s) => match(s.title));
   const dirtyCount = repoStatus?.dirty_files.length ?? 0;
+  const driftCount = (repoStatus?.stale_code_ref_count ?? 0) + (repoStatus?.missing_code_ref_count ?? 0);
+  const canGoBack = Boolean(deskTool || monitor || activeTaskId || taskSource || !main || tools.length > 0);
+  const showingSearch = Boolean(searchOpen || search);
+
+  function toggleSearch() {
+    if (showingSearch) {
+      setQuery("");
+      setSearchOpen(false);
+    } else {
+      setSearchOpen(true);
+      requestAnimationFrame(() => {
+        searchBox.current?.focus();
+        searchBox.current?.select();
+      });
+    }
+  }
+
   const sidebarSettings = (
     <div className="desk-tools">
-      <Icon label={t("设置", "Settings")} onClick={() => openSettingsModal()}>
-        <Settings />
-      </Icon>
-      <Icon label={t("命令面板 (⌘⇧K)", "Command palette (⌘⇧K)")} onClick={() => openCommandPalette()}>
-        <Command />
-      </Icon>
       {(!wsConnected || busy > 0) && (
         <span className="desk-live-chip" role="status">
           <i className={"desk-live-dot" + (!wsConnected ? " is-offline" : "")} aria-hidden />
@@ -89,67 +97,65 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
       <Icon label={t("切换主题", "Toggle theme")} onClick={() => toggleThemeQuick()}>
         <SunMoon />
       </Icon>
+      <Icon label={t("设置", "Settings")} onClick={() => openSettingsModal()}>
+        <Settings />
+      </Icon>
     </div>
   );
+
   return (
     <>
       {showDirectory && <CanvasDirectory zh={zh}>{sidebarSettings}</CanvasDirectory>}
       {left && (
         <aside className="desk-side" hidden={showDirectory}>
-          <div className="desk-bar desk-brand" data-tauri-drag-region="">
-            <strong data-tauri-drag-region="">MemHarness</strong>
-            <div className="ml-auto" />
-            {(deskTool || monitor || activeTaskId || taskSource || !main || tools.length > 0) && (
-              <Icon label={t("返回", "Back")} onClick={back}><ArrowLeft /></Icon>
-            )}
-          </div>
-          <ProjectPicker zh={zh} add={() => openWorkspaceModal()} />
-          <label className="desk-search">
-            <Search />
-            <input ref={searchBox} type="search" value={query} aria-label={t("搜索", "Search")}
-              placeholder={t("搜索任务、Bot 或会话", "Search tasks, bots or chats")} onChange={(e) => setQuery(e.target.value)} />
-          </label>
-          <button className="desk-row" aria-pressed={deskTool === "canvas"}
-            onClick={() => useWorkspaceStore.getState().openProjectMemoryList()}>
-            <BrainCircuit />
-            {t("项目记忆", "Memory")}
-          </button>
-          <button
-            className="desk-row"
-            aria-label={t("文件与 Git", "Files & Git")}
-            aria-pressed={deskTool === "files"}
-            onClick={() => showDeskTool("files")}
-          >
-            <GitBranch />
-            <span>{t("文件与 Git", "Files & Git")}</span>
-            <small>{dirtyCount || ""}</small>
-          </button>
-          <button
-            className="desk-row"
-            aria-pressed={filter}
-            onClick={() => {
-              setDirectory(false);
-              setFilter(!filter);
-              setRight(true);
-              setResource("home");
-              setMonitor(undefined);
-            }}
-          >
-            <ListChecks />
-            {t("任务", "Tasks")}
-            <small>{view.tasks.length || ""}</small>
-          </button>
-          <button
-            className="desk-row"
-            aria-pressed={directory}
-            onClick={() => {
-              setDirectory(!directory);
-              setFilter(false);
-            }}
-          >
-            <MessagesSquare />
-            {t("所有会话", "All sessions")}
-          </button>
+          <div className="desk-mac-drag" data-tauri-drag-region="" />
+          <ProjectPicker
+            zh={zh}
+            add={() => openWorkspaceModal()}
+            searchOpen={showingSearch}
+            onToggleSearch={toggleSearch}
+            back={canGoBack ? back : undefined}
+          />
+          {showingSearch && (
+            <label className="desk-search">
+              <Search />
+              <input
+                ref={searchBox}
+                type="search"
+                value={query}
+                aria-label={t("搜索", "Search")}
+                placeholder={t("筛选会话或任务…", "Filter chats or tasks…")}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+          )}
+          <nav className="desk-nav" aria-label={t("项目视图", "Project views")}>
+            <button
+              className="desk-row"
+              aria-pressed={deskTool === "canvas"}
+              onClick={() => useWorkspaceStore.getState().openProjectMemoryList()}
+            >
+              <BrainCircuit />
+              <span>{t("项目记忆", "Memory")}</span>
+              {driftCount > 0 && (
+                <i
+                  className="desk-nav-dot is-warn"
+                  aria-hidden
+                  title={t(`${driftCount} 处引用漂移`, `${driftCount} drifted`)}
+                />
+              )}
+            </button>
+            <button
+              className="desk-row"
+              aria-label={t("文件与 Git", "Files & Git")}
+              aria-pressed={deskTool === "files"}
+              onClick={() => showDeskTool("files")}
+            >
+              <GitBranch />
+              <span>{t("文件与 Git", "Files & Git")}</span>
+              <small>{dirtyCount || ""}</small>
+            </button>
+          </nav>
           <div className="desk-list">
             {directory ? (
               <SessionDirectory
@@ -166,47 +172,10 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
               />
             ) : (
               <>
-                {filter || search ? (
-                  <div className="desk-section">
-                    {filter && (
-                      <div className="grid grid-cols-2 gap-1">
-                        <SelectMenu
-                          ariaLabel={t("任务状态", "Task status")}
-                          variant="ghost"
-                          size="xs"
-                          value={taskState}
-                          onSelect={setTaskState}
-                          options={[
-                            { value: "", label: t("全部状态", "All states") },
-                            { value: "needs_you", label: t("待你处理", "Needs you") },
-                            { value: "working", label: t("进行中", "Working") },
-                            { value: "waiting", label: t("等待中", "Waiting") },
-                            { value: "done", label: t("已完成", "Done") },
-                            { value: "canceled", label: t("已取消", "Canceled") },
-                            { value: "question", label: t("待回复", "Needs reply") },
-                            { value: "decision", label: t("待决策", "Needs decision") },
-                            { value: "approval", label: t("待审批", "Needs approval") },
-                            { value: "failed", label: t("失败", "Failed") },
-                            { value: "awaiting_verification", label: t("待验收", "Awaiting review") },
-                          ]}
-                        />
-                        <SelectMenu
-                          ariaLabel={t("负责人", "Owner")}
-                          variant="ghost"
-                          size="xs"
-                          value={ownerId}
-                          onSelect={setOwnerId}
-                          options={[
-                            { value: "", label: t("全部负责人", "All owners") },
-                            ...view.bots.map((b) => ({ value: b.id, label: b.name })),
-                          ]}
-                        />
-                      </div>
-                    )}
-                    {filter && !results.length && (
-                      <p className="desk-note">{t("没有匹配的任务", "No matching tasks")}</p>
-                    )}
-                    {results.map((task) => (
+                {taskResults.length > 0 && (
+                  <div className="desk-group-block">
+                    <div className="desk-heading">{t("任务", "Tasks")}</div>
+                    {taskResults.map((task) => (
                       <button
                         key={task.number}
                         className="desk-row"
@@ -217,80 +186,89 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
                       >
                         <Status status={task.status} zh={zh} />
                         <span>
-                          #{task.number}　{task.title}
+                          #{task.number} {task.title}
                         </span>
                       </button>
                     ))}
                   </div>
-                ) : null}
-                <div className="desk-heading">
-                  <ChevronDown />
-                  Bots
-                  <div className="ml-auto" />
-                  <Icon label={t("新建 Bot", "New bot")} onClick={() => show("create")}>
-                    <Plus />
-                  </Icon>
-                </div>
-                {visibleBots.map((b) => (
-                  <div key={b.id}>
-                      <ActionMenu
-                        items={[
-                          { label: dual, run: () => startWatch(b) },
-                          { label: t("编辑 Bot", "Edit bot"), disabled: !!b.archived, run: () => show("edit", b) },
-                          { label: t("关联独立会话", "Link a session"), disabled: !!b.archived, run: () => show("link", b) },
-                          { label: t("归档 Bot", "Archive bot"), disabled: !!b.coordinator || !!b.archived, run: () => show("archive", b) },
-                        ]}
-                      trigger={
-                        <button
-                          className="desk-bot"
-                          data-bot={b.id}
-                          aria-pressed={b.id === bot.id}
-                          onClick={() => chooseBot(b)}
-                        >
-                          <Avatar bot={b} />
-                          <span>
-                            <strong>{b.name}</strong>
-                            <small>{count(b)}</small>
-                          </span>
-                          {forBot(b).length > 0 ? (
-                            <Status status="needs_you" zh={zh} />
-                          ) : (
-                            <BotUnreadDot botId={b.id} zh={zh} />
-                          )}
-                        </button>
-                      }
-                    />
-                    {b.id === bot.id && botWorkers.length > 0 && (
-                      <div className="desk-children">
-                        <button
-                          className="desk-row"
-                          aria-current={main && !monitor && !activeTaskId ? "page" : undefined}
-                          onClick={() => chooseBot(b)}
-                        >
-                          <Home />
-                          {homeLabel}
-                        </button>
-                        {botWorkers.map((session) => (
-                          <SessionRow key={session.id} session={session} desk={desk} />
-                        ))}
-                      </div>
-                    )}
+                )}
+                <div className="desk-group-block">
+                  <div className="desk-heading">
+                    <span>{t("工作台", "Agents")}</span>
+                    <span className="desk-hover-action ml-auto">
+                      <Icon label={t("新建 Bot", "New bot")} onClick={() => show("create")}>
+                        <Plus />
+                      </Icon>
+                    </span>
                   </div>
-                ))}
-                <div className="desk-heading">
-                  <ChevronDown />
-                  {t("独立会话", "Independent")}
-                  <div className="ml-auto" />
-                  <Icon label={t("新建独立会话", "New independent session")} onClick={() => show("session")}>
-                    <Plus />
-                  </Icon>
+                  {visibleBots.map((b) => {
+                    const isSelected = b.id === bot.id && main && !monitor && !activeTaskId && !deskTool;
+                    const isRunning =
+                      Boolean(activeRunBySession[b.home_session_id]) ||
+                      workers.some((s) => related(b).has(s.id) && Boolean(activeRunBySession[s.id]));
+                    const summary = count(b);
+                    return (
+                      <div key={b.id}>
+                        <ActionMenu
+                          items={[
+                            { label: dual, run: () => startWatch(b) },
+                            { label: t("新建独立会话", "New independent session"), run: () => show("session") },
+                            { label: t("编辑 Bot", "Edit bot"), disabled: !!b.archived, run: () => show("edit", b) },
+                            { label: t("关联独立会话", "Link a session"), disabled: !!b.archived, run: () => show("link", b) },
+                            { label: t("归档 Bot", "Archive bot"), disabled: !!b.coordinator || !!b.archived, run: () => show("archive", b) },
+                          ]}
+                          trigger={
+                            <button
+                              className="desk-bot"
+                              data-bot={b.id}
+                              aria-pressed={b.id === bot.id}
+                              aria-current={isSelected ? "page" : undefined}
+                              title={summary ? `${b.name} · ${summary}` : b.name}
+                              onClick={() => chooseBot(b)}
+                            >
+                              <Avatar bot={b} />
+                              <span>{b.name}</span>
+                              {forBot(b).length > 0 ? (
+                                <Status status="needs_you" zh={zh} />
+                              ) : isRunning ? (
+                                <i
+                                  className="desk-live-dot"
+                                  role="status"
+                                  aria-label={t("运行中", "Running")}
+                                />
+                              ) : (
+                                <BotUnreadDot botId={b.id} zh={zh} />
+                              )}
+                            </button>
+                          }
+                        />
+                        {b.id === bot.id && botWorkers.length > 0 && (
+                          <div className="desk-children">
+                            {botWorkers.map((session) => (
+                              <SessionRow key={session.id} session={session} desk={desk} />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                {independent
-                  .filter((s) => match(s.title))
-                  .map((session) => (
-                    <SessionRow key={session.id} session={session} desk={desk} />
-                  ))}
-                {search && !visibleBots.length && !independent.some((s) => match(s.title)) && (
+                {visibleIndependent.length > 0 && (
+                  <div className="desk-group-block">
+                    <div className="desk-heading">
+                      <span>{t("独立会话", "Sessions")}</span>
+                      <span className="desk-hover-action ml-auto">
+                        <Icon label={t("新建独立会话", "New independent session")} onClick={() => show("session")}>
+                          <Plus />
+                        </Icon>
+                      </span>
+                    </div>
+                    {visibleIndependent.map((session) => (
+                      <SessionRow key={session.id} session={session} desk={desk} />
+                    ))}
+                  </div>
+                )}
+                {search && !visibleBots.length && !visibleIndependent.length && !taskResults.length && (
                   <p className="desk-note">{t("没有匹配的记录", "No results")}</p>
                 )}
               </>

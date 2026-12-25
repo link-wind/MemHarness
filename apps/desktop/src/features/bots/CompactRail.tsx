@@ -1,9 +1,7 @@
 import {
   BrainCircuit,
-  Command,
   GitBranch,
   MessageSquare,
-  Search,
   Settings,
   SunMoon,
 } from "lucide-react";
@@ -16,7 +14,7 @@ import type { DeskNavigation } from "./useDeskNavigation";
 
 export function CompactRail({ desk }: { desk: DeskNavigation }) {
   const { deskTool, showDeskTool, t, busy } = desk;
-  const { setLeft, searchBox } = desk.layout;
+  const { setLeft } = desk.layout;
   const { returnToOrigin } = desk.tabs;
   const { monitor, setMonitor } = desk.watcher;
   const { waiting } = desk.model;
@@ -27,7 +25,7 @@ export function CompactRail({ desk }: { desk: DeskNavigation }) {
       toggleThemeQuick: s.toggleThemeQuick,
     })),
   );
-  const { openSettingsModal, openCommandPalette } = useModalStore.getState();
+  const { openSettingsModal } = useModalStore.getState();
 
   const dirtyCount = repoStatus?.dirty_files.length ?? 0;
   const driftCount = (repoStatus?.stale_code_ref_count ?? 0) + (repoStatus?.missing_code_ref_count ?? 0);
@@ -37,14 +35,6 @@ export function CompactRail({ desk }: { desk: DeskNavigation }) {
     setMonitor(undefined);
     returnToOrigin();
     setLeft(true);
-  }
-
-  function openSearch() {
-    focusChat();
-    requestAnimationFrame(() => {
-      searchBox.current?.focus();
-      searchBox.current?.select();
-    });
   }
 
   return (
@@ -108,16 +98,6 @@ export function CompactRail({ desk }: { desk: DeskNavigation }) {
             )}
           </button>
         </Hint>
-        <Hint label={t("搜索 (⌘K)", "Search (⌘K)")} side="right">
-          <button
-            type="button"
-            className="desk-rail-btn"
-            aria-label={t("搜索", "Search")}
-            onClick={openSearch}
-          >
-            <Search />
-          </button>
-        </Hint>
       </div>
 
       <div className="desk-rail-group mt-auto">
@@ -135,16 +115,6 @@ export function CompactRail({ desk }: { desk: DeskNavigation }) {
             </span>
           </Hint>
         )}
-        <Hint label={t("命令面板 (⌘⇧K)", "Command palette (⌘⇧K)")} side="right">
-          <button
-            type="button"
-            className="desk-rail-btn"
-            aria-label={t("命令面板 (⌘⇧K)", "Command palette (⌘⇧K)")}
-            onClick={() => openCommandPalette()}
-          >
-            <Command />
-          </button>
-        </Hint>
         <Hint label={t("切换主题", "Toggle theme")} side="right">
           <button
             type="button"

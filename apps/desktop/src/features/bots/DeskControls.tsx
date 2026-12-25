@@ -1,4 +1,3 @@
-import { MessageSquare } from "lucide-react";
 import { type MouseEventHandler, type ReactNode } from "react";
 import type { AgentSession, WorkbenchBot } from "../../api/types";
 import { Hint } from "../../components/ui/ActionMenu";
@@ -43,15 +42,22 @@ export function SessionRow({ session: s, desk }: { session: AgentSession; desk: 
     (activeRunBySession[s.id] ? "running" : (attempt?.status ?? latest.get(s.id)?.status));
   const unread = useEntityEntry(useAttentionStore, "unreadDoneBySession", s.id) ?? 0;
   const isCurrent = active === s.id && !activeTaskId && !monitor && !deskTool;
+  const tag =
+    attempt?.current === false
+      ? t("历史", "History")
+      : attempt && attempt.attempt > 1
+        ? "#" + attempt.attempt
+        : "";
+  const tooltip = `${s.title || s.id}${s.executor && s.executor !== "builtin" ? ` · ${s.executor}` : ""}`;
   return (
     <button
       className="desk-row"
       key={s.id}
-      title={s.title + " · " + s.id}
+      title={tooltip}
       aria-current={isCurrent ? "page" : undefined}
       onClick={() => openSession(s.id)}
     >
-      {state ? <Status status={state} zh={zh} /> : <MessageSquare />}
+      {state ? <Status status={state} zh={zh} /> : <i className="desk-session-dot" aria-hidden />}
       <span>{s.title || s.id}</span>
       {unread > 0 && !isCurrent && (
         <i
@@ -61,15 +67,7 @@ export function SessionRow({ session: s, desk }: { session: AgentSession; desk: 
           aria-label={t("有已完成更新", "Unread completion")}
         />
       )}
-      <small>
-        {attempt?.current === false
-          ? t("历史", "History")
-          : attempt && attempt.attempt > 1
-            ? "#" + attempt.attempt
-            : s.executor === "builtin"
-              ? ""
-              : s.executor}
-      </small>
+      {tag && <small>{tag}</small>}
     </button>
   );
 }

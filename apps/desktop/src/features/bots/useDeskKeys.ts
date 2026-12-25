@@ -23,6 +23,7 @@ export function handleDeskKeyDown(
     memoryPanelOpen: boolean;
     monitor: unknown;
     search: string;
+    searchOpen: boolean;
     searchBoxRef: { readonly current: HTMLInputElement | null };
     taskId: string | null;
     main: boolean;
@@ -33,6 +34,7 @@ export function handleDeskKeyDown(
     setLeft: (fn: (v: boolean) => boolean) => void;
     setRight: (fn: (v: boolean) => boolean) => void;
     setQuery: (v: string) => void;
+    setSearchOpen: (v: boolean) => void;
     setDirectory: (v: boolean) => void;
     back: () => void;
   },
@@ -54,6 +56,7 @@ export function handleDeskKeyDown(
     e.preventDefault();
     if (ctx.showDirectory) ctx.setLeftSidebarOpen(false);
     ctx.setLeft(() => true);
+    ctx.setSearchOpen(true);
     requestAnimationFrame(() => {
       ctx.searchBoxRef.current?.focus();
       ctx.searchBoxRef.current?.select();
@@ -61,12 +64,18 @@ export function handleDeskKeyDown(
     return;
   }
   if (e.key !== "Escape") return;
-  if (e.target === ctx.searchBoxRef.current && ctx.search) {
+  if (e.target === ctx.searchBoxRef.current) {
     e.preventDefault();
-    ctx.setQuery("");
+    if (ctx.search) ctx.setQuery("");
+    else ctx.setSearchOpen(false);
     return;
   }
   if (isEditableTarget(e.target) || document.querySelector("[data-mc-overlay='true']")) return;
+  if (ctx.searchOpen && !ctx.search) {
+    e.preventDefault();
+    ctx.setSearchOpen(false);
+    return;
+  }
   if (ctx.deskTool === "canvas" && ctx.memoryPanelOpen) {
     e.preventDefault();
     ctx.setMemoryPanelOpen(false);
