@@ -38,6 +38,8 @@ it("flushes on node switch and serializes edits without stealing the new selecti
   api.upsertNode.mockResolvedValueOnce({ node: updated, working_rev: 5 });
 
   render(<NodeInspectorTab />);
+  expect(screen.queryByRole("button", { name: "Ask Agent" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Agent" })).toBeNull();
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "A changed" } });
   act(() => useCanvasStore.getState().setSelectedNodeId("B"));
   expect(screen.getByLabelText("Title")).toHaveValue("B");

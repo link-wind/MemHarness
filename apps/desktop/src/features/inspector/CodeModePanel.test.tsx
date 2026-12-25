@@ -195,7 +195,7 @@ describe("Code Mode Copilot", () => {
       streamSignal = signal;
       return new Promise((resolve) => signal?.addEventListener("abort", () => resolve()));
     });
-    render(<RightInspector />);
+    render(<AgentRunTab />);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Map the project" } });
     fireEvent.click(screen.getByRole("button", { name: /^Run$/ }));
     act(() => emit(event("run.started")));
@@ -382,23 +382,17 @@ describe("Code Mode Copilot", () => {
     expect(useInspectorStore.getState().liveCodingSummary).toEqual(summary);
   });
 
-  it("routes a node quick action to a code draft with an explicit node focus", async () => {
+  it("keeps Canvas RightInspector focused on node details without right-bar Ask Agent controls", () => {
     useCanvasStore.setState({ selectedNodeId: nodeId });
-    render(<RightInspector />);
-    fireEvent.click(screen.getByRole("button", { name: "Implement with Code Agent" }));
-    const prompt = screen.getByRole("textbox", { name: "Coding task" });
-    expect(prompt).toHaveValue('Implement or fix "Parser". Follow its contracts and verify the changes.');
-    expect(useWorkspaceStore.getState().rightSidebarOpen).toBe(true);
-    expect(useInspectorStore.getState()).toMatchObject({
-      rightPanelMode: "agent", copilotMode: "code", draftMode: true, focusedCodingNodeId: nodeId,
-    });
+    const { rerender } = render(<RightInspector />);
+    expect(screen.queryByRole("button", { name: "Ask Agent" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Implement with Code Agent" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agent" })).toBeNull();
 
     act(() => useCanvasStore.setState({ selectedNodeId: null }));
-    fireEvent.click(screen.getByRole("button", { name: "Run" }));
-    await waitFor(() => expect(useInspectorStore.getState().agentRunning).toBe(false));
-    expect(client.streamCodingAgent).toHaveBeenCalledWith(canvasId, expect.objectContaining({
-      focused_node_id: nodeId, prompt: expect.stringContaining("Parser"),
-    }), expect.any(Function), expect.any(AbortSignal));
+    rerender(<RightInspector />);
+    expect(screen.getByText("Select a node to inspect and edit")).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Coding task" })).toBeNull();
   });
 
   it("exposes ACP transport selector for Antigravity and submits transport='acp'", async () => {

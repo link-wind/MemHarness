@@ -12,7 +12,7 @@ export function useBoardNodes(model: NonNullable<ReturnType<typeof useBoardViewp
     locale, canvases, client, pushToast, setRightSidebarOpen, detail, applyingHistory, lintResult,
     replaySnapshot, loadingReplay, selectedNodeId, impactResult, linkSourceNodeId, setSelectedNodeId,
     saveViewStates, archiveNode, toggleNodePinToContext, expandCapsule, runTraceImpact, startLinkMode,
-    activeCompileHighlight, resolveSourceRef, askAgentAboutNode, setRightPanelMode, toggleUnfold,
+    activeCompileHighlight, resolveSourceRef, setRightPanelMode, toggleUnfold,
     availableIds, isReplay, projecting, readOnly, openCapsule, sourceEdges, activeNodes,
     hiddenCountsByNodeId, approvalTargetIds, setBaseNodes, capsuleDimensions, multiSelectedIds,
     autoPosCacheRef, lastAutoLaidOutSigRef, topologySig, handleDropFileOnNode,
@@ -193,10 +193,6 @@ export function useBoardNodes(model: NonNullable<ReturnType<typeof useBoardViewp
               setRightSidebarOpen(true);
             },
             onStartLinkFromNode: readOnly ? undefined : (nid) => startLinkMode(nid),
-            onAskAgentAboutNode: (title, nid) => {
-              askAgentAboutNode(title, nid);
-              setRightSidebarOpen(true);
-            },
             onTraceImpactNode: readOnly ? undefined : (nid) => void runTraceImpact(nid),
             onTogglePinNode: readOnly ? undefined : (nid) => void toggleNodePinToContext(nid),
             onArchiveNode: readOnly
@@ -253,7 +249,6 @@ export function useBoardNodes(model: NonNullable<ReturnType<typeof useBoardViewp
     linkSourceNodeId,
     expandCapsule,
     resolveSourceRef,
-    askAgentAboutNode,
     startLinkMode,
     runTraceImpact,
     toggleNodePinToContext,

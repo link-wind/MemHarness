@@ -1,5 +1,5 @@
 import { createThread } from "../agents/dispatch";
-import { AlertTriangle, ArrowLeft, Bot, Check, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Trash2 } from "lucide-react";
 import { Badge, Dialog } from "../../components/ui";
 import { ArtifactImage } from "./ArtifactImage";
 import { SafeHtmlFrame } from "./SafeHtmlFrame";
@@ -13,24 +13,15 @@ export function NodeInspectorTab(props: Parameters<typeof useNodeInspector>[0]) 
   const model = useNodeInspector(props);
   if (!model) return null;
   const {
-    embedded, locale, client, replaySnapshot, setSelectedNodeId, setHoveredNodeId, archiveNode,
-    enterSnapshotReplay, askAgentAboutNode, agentRunning, t, isReplay, selectedNode, nodeTitleById,
+    locale, client, replaySnapshot, setSelectedNodeId, setHoveredNodeId, archiveNode,
+    enterSnapshotReplay, t, isReplay, selectedNode, nodeTitleById,
     selectedCapsule, connectedEdges, saveState, lightboxAtt, setLightboxAtt, confirmArchive,
     setConfirmArchive, staleFindings,
   } = model;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Minimal Context Header: ← Agent + Autosave whisper + Ask Agent */}
+      {/* Minimal Context Header: Autosave whisper + Dispatch + Archive */}
       <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-3 py-1">
-        {!embedded && <button
-          type="button"
-          onClick={() => setSelectedNodeId(null)}
-          className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-[13.5px] font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink-primary cursor-pointer"
-        >
-          <ArrowLeft size={15} aria-hidden="true" />
-          <span>Agent</span>
-        </button>}
-
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 whitespace-nowrap">
           {!isReplay && saveState === "saving" && (
             <span className="text-xs text-ink-muted">
@@ -45,15 +36,6 @@ export function NodeInspectorTab(props: Parameters<typeof useNodeInspector>[0]) 
           )}
           {!isReplay && <button type="button" className="rounded-sm px-1.5 py-1 text-xs font-medium text-accent-link hover:bg-surface-active"
             onClick={() => void createThread(selectedNode)}>{locale === "zh" ? "派发" : "Dispatch"}</button>}
-          <button
-            type="button"
-            disabled={agentRunning}
-            onClick={() => askAgentAboutNode(selectedNode.title, selectedNode.id)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border-subtle bg-surface-subtle px-2.5 text-[13px] font-medium text-ink-secondary transition-colors hover:border-border-default hover:text-ink-primary cursor-pointer disabled:opacity-45"
-          >
-            <Bot size={14} aria-hidden="true" />
-            <span>{locale === "zh" ? "问 Agent" : "Ask Agent"}</span>
-          </button>
 
           {!isReplay && (confirmArchive ? (
             <button

@@ -23,3 +23,27 @@ export async function createThread(node?: NodeModel) {
     reportError(err);
   }
 }
+
+export async function openPromptInChat(prompt: string, title?: string, targetCanvasId?: string | null) {
+  const text = prompt.trim();
+  if (!text) return;
+  const canvasId = targetCanvasId ?? useCanvasStore.getState().activeCanvasId;
+  if (!canvasId) return;
+  const workspace = useWorkspaceStore.getState();
+  const zh = workspace.locale === "zh";
+  try {
+    const threads = useAgentThreadsStore.getState();
+    const session = await threads.createSession(canvasId, {
+      title: title?.trim() || (zh ? "新会话" : "New session"),
+    });
+    if (!session) return;
+    threads.setDraft(session.id, text);
+    if (useWorkspaceStore.getState().activePage !== "bots") {
+      useWorkspaceStore.getState().setActivePage("bots");
+    }
+    useWorkspaceStore.getState().showDeskTool(null);
+    useWorkspaceStore.getState().openAgentsSession(session.id, canvasId);
+  } catch (err) {
+    reportError(err);
+  }
+}

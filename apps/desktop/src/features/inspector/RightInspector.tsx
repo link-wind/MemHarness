@@ -1,3 +1,4 @@
+import { FileStack } from "lucide-react";
 import { motion } from "motion/react";
 
 import { FAST_TRANSITION, ResizeHandle } from "../../components/ui";
@@ -8,7 +9,6 @@ import {
   MIN_RIGHT_SIDEBAR_WIDTH,
   useWorkspaceStore,
 } from "../../stores/useWorkspaceStore";
-import { AgentRunTab } from "./AgentRunTab";
 import { ContextInspectorTab } from "./ContextInspectorTab";
 import { NodeInspectorTab } from "./NodeInspectorTab";
 
@@ -21,25 +21,20 @@ export function RightInspector({ embedded = false }: { embedded?: boolean }) {
   const selectedNodeId = useCanvasStore((s) => s.selectedNodeId);
   const detail = useCanvasStore((s) => s.detail);
   const rightPanelMode = useInspectorStore((s) => s.rightPanelMode);
-  const agentRunning = useInspectorStore((s) => s.agentRunning);
 
-  if ((!embedded && !rightSidebarOpen) || (!detail && !agentRunning)) return null;
+  if ((!embedded && !rightSidebarOpen) || !detail) return null;
 
-  const showContextInspector = rightPanelMode === "context" && Boolean(detail);
-  const showNodeDetails = !showContextInspector && Boolean(selectedNodeId) && rightPanelMode === "auto";
-  const viewKey = showContextInspector ? "context" : showNodeDetails ? "node" : "agent";
+  const showContextInspector = rightPanelMode === "context";
+  const showNodeDetails = !showContextInspector && Boolean(selectedNodeId);
+  const viewKey = showContextInspector ? "context" : showNodeDetails ? "node" : "empty";
   const panelLabel =
     locale === "zh"
       ? showContextInspector
         ? "AI 上下文预览"
-        : showNodeDetails
-          ? "节点详情"
-          : "Agent 助手"
+        : "节点详情"
       : showContextInspector
         ? "AI context preview"
-        : showNodeDetails
-          ? "Node details"
-          : "Agent copilot";
+        : "Node details";
 
   return (
     <>
@@ -69,7 +64,10 @@ export function RightInspector({ embedded = false }: { embedded?: boolean }) {
           ) : showNodeDetails ? (
             <NodeInspectorTab embedded={embedded} />
           ) : (
-            <AgentRunTab />
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-xs text-ink-muted">
+              <FileStack size={22} aria-hidden="true" />
+              <p>{locale === "zh" ? "选择节点以查看和编辑" : "Select a node to inspect and edit"}</p>
+            </div>
           )}
         </motion.div>
       </aside>

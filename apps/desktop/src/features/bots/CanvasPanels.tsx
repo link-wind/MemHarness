@@ -97,15 +97,16 @@ export function CanvasDetails({ zh }: Props) {
   const { rightPanelMode, setRightPanelMode } = useInspectorStore(
     useShallow((s) => ({ rightPanelMode: s.rightPanelMode, setRightPanelMode: s.setRightPanelMode })),
   );
-  const modes = [["auto", zh ? "节点" : "Node"], ["agent", "Agent"], ["context", zh ? "上下文" : "Context"]] as const;
+  const modes = [["auto", zh ? "节点" : "Node"], ["context", zh ? "上下文" : "Context"]] as const;
+  const activeMode = rightPanelMode === "context" ? "context" : "auto";
   return <div className="desk-resources desk-map-details">
     <div className="desk-bar">
       {modes.map(([mode, label]) => <button className="desk-link" key={mode}
-        aria-pressed={rightPanelMode === mode} onClick={() => setRightPanelMode(mode)}>{label}</button>)}
+        aria-pressed={activeMode === mode} onClick={() => setRightPanelMode(mode)}>{label}</button>)}
       <button className="desk-icon ml-auto" aria-label={zh ? "收起详情" : "Close inspector"}
         onClick={() => close(false)}><X /></button>
     </div>
-    {rightPanelMode === "auto" && !selected ?
+    {activeMode === "auto" && !selected ?
       <div className="desk-node-hint"><FileStack size={22} />
         <p>{zh ? "选择节点以查看和编辑" : "Select a node to inspect and edit"}</p>
         <button className="desk-link" onClick={() => useWorkspaceStore.getState().setLeftSidebarOpen(true)}>

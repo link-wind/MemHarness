@@ -58,7 +58,6 @@ describe("P1 Spatial UX & Workbench Engineering", () => {
 
   it("exposes 4-way connectable handles, NodeToolbar quick actions, and spatial hover sync on CanvasNodeCard", () => {
     const onStartLink = vi.fn();
-    const onAskAgent = vi.fn();
     const onTraceImpact = vi.fn();
     const data: CanvasFlowNodeData = {
       locale: "en",
@@ -73,7 +72,6 @@ describe("P1 Spatial UX & Workbench Engineering", () => {
         metadata: {},
       },
       onStartLinkFromNode: onStartLink,
-      onAskAgentAboutNode: onAskAgent,
       onTraceImpactNode: onTraceImpact,
     };
 
@@ -110,8 +108,7 @@ describe("P1 Spatial UX & Workbench Engineering", () => {
     // NodeToolbar quick actions trigger directly from the selected card
     fireEvent.click(screen.getByRole("button", { name: "Link" }));
     expect(onStartLink).toHaveBeenCalledWith("n_core");
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    expect(onAskAgent).toHaveBeenCalledWith("Core Engine", "n_core");
+    expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Trace impact" }));
     expect(onTraceImpact).toHaveBeenCalledWith("n_core");
 

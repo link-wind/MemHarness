@@ -7,6 +7,7 @@ import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useInspectorStore } from "../../stores/useInspectorStore";
 import { useModalStore } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import { openPromptInChat } from "../agents/dispatch";
 import { driftReviewWarning, formatCodeImpact, reviewedDriftHashes } from "./driftReview";
 
 export const driftSyncPanelId = "canvas-drift-sync";
@@ -22,7 +23,6 @@ export function DriftSyncPanel({ canvasId, onClose }: { canvasId: string; onClos
   const refreshActiveCanvas = useCanvasStore((s) => s.refreshActiveCanvas);
   const focusCanvasNode = useWorkspaceStore((s) => s.focusCanvasNode);
   const runTraceImpact = useCanvasStore((s) => s.runTraceImpact);
-  const prepareAgentSyncPrompt = useInspectorStore((s) => s.prepareAgentSyncPrompt);
   const setRightPanelMode = useInspectorStore((s) => s.setRightPanelMode);
   const setRightSidebarOpen = useWorkspaceStore((s) => s.setRightSidebarOpen);
   const openWorkspaceModal = useModalStore((s) => s.openWorkspaceModal);
@@ -251,8 +251,11 @@ export function DriftSyncPanel({ canvasId, onClose }: { canvasId: string; onClos
           disabled={busy || !report?.suggested_sync_prompt.trim()}
           onClick={() => {
             if (!report) return;
-            useWorkspaceStore.getState().showDeskTool("canvas");
-            prepareAgentSyncPrompt(report.suggested_sync_prompt);
+            void openPromptInChat(
+              report.suggested_sync_prompt,
+              zh ? "同步代码漂移" : "Sync code drift",
+              canvasId,
+            );
             onClose();
           }}
         >

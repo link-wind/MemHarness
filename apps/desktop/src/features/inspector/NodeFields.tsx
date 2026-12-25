@@ -1,12 +1,12 @@
-import { ArrowUpRight, Code2, ExternalLink, Maximize2, Pin, Plug, RefreshCw } from "lucide-react";
+import { ArrowUpRight, ExternalLink, Maximize2, Pin, Plug, RefreshCw } from "lucide-react";
 import { Badge, Button, cn, Input, SelectMenu } from "../../components/ui";
 import { NodeKindPicker } from "../../components/NodeKindPicker";
 import { type useNodeInspector } from "./useNodeInspector";
 
 export function NodeFields(model: NonNullable<ReturnType<typeof useNodeInspector>>) {
   const {
-    locale, gitBound, pushToast, importCapsule, drillIntoCanvas, expandCapsule, toggleNodePinToContext,
-    updateNodeMetadata, resolveSourceRef, sendNodeToCodeAgent, agentRunning, t, isReplay, selectedNode,
+    locale, pushToast, importCapsule, drillIntoCanvas, expandCapsule, toggleNodePinToContext,
+    updateNodeMetadata, resolveSourceRef, t, isReplay, selectedNode,
     isPinnedToContext, selectedCapsule, newerCapsuleAvailable, saveState, edit, flush, retry, reload,
     setShowSourceField, showSourceField, upgradingCapsule, setUpgradingCapsule, titleInputRef,
     editKind, editTitle, editContent, editProgress, editSourceRef, progressOptions, zoneOptions,
@@ -302,16 +302,6 @@ export function NodeFields(model: NonNullable<ReturnType<typeof useNodeInspector
                 )}
               </div>
             </div>
-          )}
-          {!isReplay && gitBound && selectedNode.kind !== "capsule" && (
-            <Button
-              size="sm"
-              disabled={agentRunning}
-              onClick={() => sendNodeToCodeAgent(selectedNode.title, selectedNode.id)}
-            >
-              <Code2 size={14} aria-hidden="true" />
-              {locale === "zh" ? "用 Code Agent 实现 / 修复" : "Implement with Code Agent"}
-            </Button>
           )}
         </section>
   </>);

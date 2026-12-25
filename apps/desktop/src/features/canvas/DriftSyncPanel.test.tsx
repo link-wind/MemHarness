@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MemCanvasApiClient } from "../../api/client";
 import type { CanvasDetailResponse, DriftItem, DriftReport, RepoStatusResponse } from "../../api/types";
+import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useInspectorStore } from "../../stores/useInspectorStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
@@ -231,25 +232,24 @@ describe("DriftSyncPanel", () => {
     ]);
   });
 
-  it.each(["bots", "canvas"] as const)("opens an agent draft in the %s inspector without running it", async (activePage) => {
+  it.each(["bots", "canvas"] as const)("routes drift sync prompt to main chat instead of right-bar inspector from %s", async (activePage) => {
+    const createSession = vi.fn(async () => ({ id: "sess-drift", canvas_id: canvasId, title: "Sync code drift" }));
+    useAgentThreadsStore.setState({ createSession: createSession as never, draftsBySession: {} });
+    useCanvasStore.setState({ activeCanvasId: canvasId });
     useWorkspaceStore.setState({ activePage, deskTool: activePage === "bots" ? "canvas" : null });
     const close = vi.fn();
     render(<DriftSyncPanel canvasId={canvasId} onClose={close} />);
     await screen.findByText("Stale references");
     fireEvent.click(screen.getByRole("button", { name: "Ask Agent to Sync" }));
 
-    expect(useInspectorStore.getState()).toMatchObject({
-      agentPrompt: report.suggested_sync_prompt,
-      rightPanelMode: "agent",
-      draftMode: true,
-      agentRunning: false,
-    });
+    await waitFor(() => expect(createSession).toHaveBeenCalledWith(canvasId, { title: "Sync code drift" }));
+    expect(useAgentThreadsStore.getState().draftsBySession["sess-drift"]).toBe(report.suggested_sync_prompt);
     expect(useWorkspaceStore.getState()).toMatchObject({
-      activePage,
-      deskTool: activePage === "bots" ? "canvas" : null,
-      canvasInspectorOpen: activePage === "bots",
-      rightSidebarOpen: activePage === "canvas",
+      activePage: "bots",
+      deskTool: null,
+      pendingDeskSession: { id: "sess-drift", canvasId },
     });
+    expect(useInspectorStore.getState().rightPanelMode).not.toBe("agent");
     expect(close).toHaveBeenCalledOnce();
   });
 });

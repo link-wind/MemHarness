@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MemCanvasApiClient } from "../../api/client";
 import type { CanvasModel, InitFromRepoResponse, RepoStatusResponse, WorkspaceInfo } from "../../api/types";
+import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useInspectorStore } from "../../stores/useInspectorStore";
 import { useModalStore } from "../../stores/useModalStore";
@@ -245,6 +246,9 @@ describe("Open Project", () => {
       canvas, nodes: [], edges: [], imports: [], imported_capsules: {}, view_states: [],
     });
 
+    const createSession = vi.fn(async () => ({ id: "sess-onboard", canvas_id: canvas.id, title: "Project analysis" }));
+    useAgentThreadsStore.setState({ createSession: createSession as never, draftsBySession: {} });
+
     useModalStore.getState().openWorkspaceModal();
     render(<WorkspaceModal />);
 
@@ -254,9 +258,11 @@ describe("Open Project", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open Project" }));
 
     await waitFor(() => expect(useModalStore.getState().workspaceModalOpen).toBe(false));
+    await waitFor(() => expect(createSession).toHaveBeenCalledWith(canvas.id, { title: "Project analysis" }));
     expect(client.streamAgent).not.toHaveBeenCalled();
-    expect(useInspectorStore.getState().agentPrompt).toBe("Deep onboard audio-player modules.");
-    expect(useWorkspaceStore.getState().canvasInspectorOpen).toBe(true);
+    expect(useAgentThreadsStore.getState().draftsBySession["sess-onboard"]).toBe("Deep onboard audio-player modules.");
+    expect(useInspectorStore.getState().rightPanelMode).not.toBe("agent");
+    expect(useWorkspaceStore.getState().canvasInspectorOpen).toBe(false);
   });
 
   it("reopens an existing project without importing or scanning it again", async () => {

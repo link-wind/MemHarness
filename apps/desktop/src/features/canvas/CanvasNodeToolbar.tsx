@@ -1,5 +1,5 @@
 import { NodeToolbar, Position } from "@xyflow/react";
-import { Bot, Link2, Pin, Trash2, Zap } from "lucide-react";
+import { Link2, Pin, Trash2, Zap } from "lucide-react";
 import { motion } from "motion/react";
 
 import type { NodeModel } from "../../api/types";
@@ -13,7 +13,6 @@ export interface CanvasNodeToolbarProps {
   isVisible: boolean;
   isPinnedToContext: boolean;
   onStartLinkFromNode?: (nodeId: string) => void;
-  onAskAgentAboutNode?: (title: string, nodeId: string) => void;
   onTraceImpactNode?: (nodeId: string) => void;
   onTogglePinNode?: (nodeId: string) => void;
   onArchiveNode?: (nodeId: string) => void;
@@ -25,7 +24,6 @@ export function CanvasNodeToolbar({
   isVisible,
   isPinnedToContext,
   onStartLinkFromNode,
-  onAskAgentAboutNode,
   onTraceImpactNode,
   onTogglePinNode,
   onArchiveNode,
@@ -61,20 +59,6 @@ export function CanvasNodeToolbar({
         >
           {locale === "zh" ? "派发" : "Dispatch"}
         </button>
-        {onAskAgentAboutNode && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onAskAgentAboutNode(node.title, node.id);
-            }}
-            title={locale === "zh" ? "围绕此节点提问 Agent" : "Ask Agent about node"}
-            className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink-primary cursor-pointer"
-          >
-            <Bot size={13} aria-hidden="true" />
-            <span>{locale === "zh" ? "问 Agent" : "Ask"}</span>
-          </button>
-        )}
         {onTraceImpactNode && (
           <button
             type="button"

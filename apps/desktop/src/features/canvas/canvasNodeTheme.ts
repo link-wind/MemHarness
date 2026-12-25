@@ -39,7 +39,6 @@ export interface CanvasFlowNodeData extends Record<string, unknown> {
   onOpenSourceRef?: (sourceRef: string) => void;
   onInspectNode?: (nodeId: string) => void;
   onStartLinkFromNode?: (nodeId: string) => void;
-  onAskAgentAboutNode?: (title: string, nodeId: string) => void;
   onTraceImpactNode?: (nodeId: string) => void;
   onTogglePinNode?: (nodeId: string) => void;
   onArchiveNode?: (nodeId: string) => void;

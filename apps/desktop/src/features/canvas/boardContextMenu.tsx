@@ -15,7 +15,7 @@ export function boardContextMenu(model: NonNullable<ReturnType<typeof useBoardPr
   const {
     fitView, locale, pushToast, setRightSidebarOpen, detail, setSelectedNodeId, createNodeAt,
     archiveNode, toggleNodePinToContext, compactSubcanvas, runTraceImpact, startLinkMode,
-    askAgentAboutNode, setRightPanelMode, isReplay, activeNodes, multiSelectedIds, contextMenu,
+    setRightPanelMode, isReplay, activeNodes, multiSelectedIds, contextMenu,
     clearMultiSelection, handleAutoLayout,
   } = model;
   if (!detail) return null;
@@ -170,15 +170,6 @@ export function boardContextMenu(model: NonNullable<ReturnType<typeof useBoardPr
         icon: <Bot size={13} aria-hidden />,
         disabled: isReplay,
         onSelect: () => void createThread(targetNode),
-      },
-      {
-        id: "node-ask",
-        label: zh ? "向 Agent 提问" : "Ask Agent",
-        icon: <Bot size={13} aria-hidden="true" />,
-        onSelect: () => {
-          askAgentAboutNode(targetNode.title, targetNode.id);
-          setRightSidebarOpen(true);
-        },
       },
       {
         id: "node-impact",

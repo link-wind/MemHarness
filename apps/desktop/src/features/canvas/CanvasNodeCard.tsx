@@ -57,7 +57,6 @@ export const CanvasNodeCard = memo(function CanvasNodeCard({ data, selected, dra
     onExpandCapsule,
     onInspectNode,
     onStartLinkFromNode,
-    onAskAgentAboutNode,
     onTraceImpactNode,
     onTogglePinNode,
     onArchiveNode,
@@ -161,7 +160,7 @@ export const CanvasNodeCard = memo(function CanvasNodeCard({ data, selected, dra
       !isMultiSelected &&
       !isLinkSource &&
       !isLinkTarget &&
-      (onStartLinkFromNode || onAskAgentAboutNode || onTraceImpactNode || onArchiveNode)
+      (onStartLinkFromNode || onTraceImpactNode || onArchiveNode)
   );
 
   const headerClass = isImpactDimmed
@@ -213,7 +212,6 @@ export const CanvasNodeCard = memo(function CanvasNodeCard({ data, selected, dra
         isVisible={showNodeToolbar}
         isPinnedToContext={isPinnedToContext}
         onStartLinkFromNode={onStartLinkFromNode}
-        onAskAgentAboutNode={onAskAgentAboutNode}
         onTraceImpactNode={onTraceImpactNode}
         onTogglePinNode={onTogglePinNode}
         onArchiveNode={onArchiveNode}

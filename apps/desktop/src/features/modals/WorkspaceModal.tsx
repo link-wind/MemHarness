@@ -7,9 +7,9 @@ import { enterProject } from "../../stores/projectNavigation";
 import { SwitchCancelledError } from "../../runtime/switchGuard";
 import { findLocalWorkspace, isTauriRuntime, pickWorkspaceFolder } from "../../platform/bridge";
 import { useCanvasStore } from "../../stores/useCanvasStore";
-import { useInspectorStore } from "../../stores/useInspectorStore";
 import { useModalStore } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import { openPromptInChat } from "../agents/dispatch";
 
 export function WorkspaceModal() {
   const open = useModalStore((s) => s.workspaceModalOpen);
@@ -80,9 +80,11 @@ function ProjectForm({ advancedOpen, close, zh }: {
     const store = useWorkspaceStore.getState();
     close();
     if (prepareAnalysis && prompt) {
-      store.showDeskTool("canvas");
-      useInspectorStore.getState().prepareAgentSyncPrompt(zh
-        ? prompt + "\n请用中文总结项目架构、关键决策和验证建议。" : prompt);
+      void openPromptInChat(
+        zh ? prompt + "\n请用中文总结项目架构、关键决策和验证建议。" : prompt,
+        zh ? "项目架构分析" : "Project analysis",
+        result.canvas_id,
+      );
     }
     store.pushToast(t("项目画布已就绪", "Project canvas is ready"), "success");
   };
