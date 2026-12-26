@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import type { NodeModel } from "../../api/types";
 import { cn, FAST_TRANSITION, SPRING_SNAPPY } from "../../components/ui";
 import type { Locale } from "../../i18n/translations";
-import { createThread } from "../agents/dispatch";
+import { requestNodeDispatch } from "../agents/dispatch";
 
 export interface CanvasNodeToolbarProps {
   node: NodeModel;
@@ -55,7 +55,7 @@ export function CanvasNodeToolbar({
         <button
           type="button"
           className="h-7 rounded-full px-2 text-xs font-medium text-accent-link hover:bg-surface-active"
-          onClick={(e) => { e.stopPropagation(); void createThread(node); }}
+          onClick={(e) => { e.stopPropagation(); requestNodeDispatch(node); }}
         >
           {locale === "zh" ? "派发" : "Dispatch"}
         </button>

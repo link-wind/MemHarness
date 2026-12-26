@@ -9,10 +9,12 @@ import { ResizablePaneShell } from "../../components/ui";
 import { isMacTauri } from "../../platform/bridge";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useAttentionSync } from "../../stores/useAttentionStore";
+import { useCanvasMissionStore } from "../../stores/useCanvasMissionStore";
 import { useCommandRegistry } from "../../stores/useCommandRegistry";
 import { useModalStore } from "../../stores/useModalStore";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import { CanvasAgentPeek } from "./CanvasAgentPeek";
 import { CanvasOverlayHost } from "./CanvasOverlayHost";
 import { CanvasDetails } from "./CanvasPanels";
 import { BotOfferActions } from "./BotOfferCard";
@@ -230,9 +232,13 @@ function Desktop({ view, request }: { view: BotView; request: Request }) {
     useCommandRegistry.getState().setDeskContext(commands, sessions);
   }, [commandSig, sessionSig, deskGroup, memoryLabel]);
   useEffect(() => () => useCommandRegistry.getState().clearDeskContext(), []);
+  const peekSessionId = useCanvasMissionStore((s) => s.peekSessionId);
+  const showPeek = desk.deskTool === "canvas" && Boolean(peekSessionId);
   const hasLeft = left || showDirectory;
-  const hasRight = showInspector || (right && !monitor && !deskTool);
-  const rightSlot = showInspector ? (
+  const hasRight = showPeek || showInspector || (right && !monitor && !deskTool);
+  const rightSlot = showPeek ? (
+    <CanvasAgentPeek desk={desk} sessionId={peekSessionId!} />
+  ) : showInspector ? (
     <CanvasDetails zh={zh} />
   ) : right && !monitor && !deskTool ? (
     <ResourcePanel desk={desk} />

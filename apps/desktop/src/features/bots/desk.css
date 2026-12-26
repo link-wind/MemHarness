@@ -118,6 +118,26 @@
   flex: none;
   color: var(--muted);
 }
+.desk-new-chat {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 8px;
+  margin-bottom: 8px;
+  border-radius: 7px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.desk-new-chat:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--color-border-default);
+}
 .desk-nav {
   display: flex;
   flex-direction: column;
@@ -192,6 +212,9 @@
 }
 .desk-rail-dot.is-warn {
   background: var(--color-warning-accent);
+}
+.desk-rail-dot.is-live {
+  background: var(--running-ink);
 }
 .desk-rail-badge {
   position: absolute;
@@ -509,6 +532,10 @@
 }
 .desk-live-dot.is-offline {
   background: var(--attention-ink);
+}
+.desk-live-dot.is-idle {
+  background: var(--muted);
+  opacity: 0.45;
 }
 .desk-toggle-wrap {
   position: relative;
@@ -895,6 +922,136 @@
   padding: 8px 12px;
 }
 .desk-memory-actions > span { min-width: 65px; }
+.desk-canvas-roster {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.desk-roster-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 170px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+  color: var(--fg);
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.desk-roster-pill strong {
+  font-weight: 600;
+  flex: none;
+}
+.desk-roster-pill span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--secondary);
+}
+.desk-roster-pill:hover {
+  background: var(--hover);
+}
+.desk-roster-pill.is-active {
+  border-color: var(--color-accent-link);
+}
+.desk-roster-pill.is-warn {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-ink);
+}
+.desk-roster-pill.is-warn span {
+  color: inherit;
+}
+.desk-roster-more {
+  font-size: 11px;
+  color: var(--muted);
+}
+.desk-dispatch-dock > .desk-dispatch-target {
+  flex: 0 1 auto;
+  max-width: 210px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--fg);
+}
+.desk-dispatch-input {
+  flex: 1 1 180px;
+  min-width: 140px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-surface);
+  color: var(--fg);
+  font-size: 12.5px;
+  outline: none;
+}
+.desk-dispatch-input:focus {
+  border-color: var(--color-accent-link);
+}
+.desk-dispatch-input::placeholder {
+  color: var(--muted);
+}
+.desk-agent-peek {
+  border-left: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+.desk-peek-bar {
+  border-bottom: 1px solid var(--color-border-subtle);
+  gap: 6px;
+  padding: 4px 8px;
+}
+.desk-peek-exec {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--chat-fill);
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+.desk-peek-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--fg);
+}
+.desk-peek-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--chat-fill);
+}
+.desk-peek-node-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+  color: var(--secondary);
+  font-size: 11px;
+}
+.desk-peek-node-chip:hover {
+  color: var(--fg);
+  border-color: var(--color-border-default);
+}
 .desk-linked-git,
 .desk-linked-canvas {
   position: relative;

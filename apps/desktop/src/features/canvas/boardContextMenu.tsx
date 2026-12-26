@@ -1,6 +1,7 @@
+import { useCanvasMissionStore } from "../../stores/useCanvasMissionStore";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { createThread } from "../agents/dispatch";
+import { requestNodeDispatch } from "../agents/dispatch";
 
 import {
   BookOpen, Bot, CheckCircle2, FolderArchive, Layers, LayoutGrid, Link2, Maximize2, Pin,
@@ -95,6 +96,17 @@ export function boardContextMenu(model: NonNullable<ReturnType<typeof useBoardPr
     if (inMulti) {
       return [
         {
+          id: "batch-dispatch",
+          label: zh
+            ? `派发 Agent 处理这 ${multiSelectedIds.length} 个节点`
+            : `Dispatch Agent to ${multiSelectedIds.length} Nodes`,
+          icon: <Bot size={13} aria-hidden="true" />,
+          disabled: isReplay,
+          onSelect: () => {
+            useCanvasMissionStore.getState().requestDispatch(multiSelectedIds);
+          },
+        },
+        {
           id: "batch-compact",
           label: zh
             ? `折叠 ${multiSelectedIds.length} 项为子画布胶囊`
@@ -169,7 +181,7 @@ export function boardContextMenu(model: NonNullable<ReturnType<typeof useBoardPr
         label: zh ? "派发给智能体" : "Dispatch to Agents",
         icon: <Bot size={13} aria-hidden />,
         disabled: isReplay,
-        onSelect: () => void createThread(targetNode),
+        onSelect: () => requestNodeDispatch(targetNode),
       },
       {
         id: "node-impact",

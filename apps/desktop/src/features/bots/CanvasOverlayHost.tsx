@@ -3,6 +3,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { CanvasSlot } from "../../components/CanvasSurface";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { useCanvasStore } from "../../stores/useCanvasStore";
+import { CanvasActiveAgentsBar } from "../canvas/CanvasActiveAgentsBar";
 import { MemoryActions } from "../memory/MemoryActions";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { CanvasTools } from "./CanvasPanels";
@@ -75,6 +76,7 @@ export function CanvasOverlayHost({ desk }: { desk: DeskNavigation }) {
               </button>
             </div>
           )}
+          {deskTool === "canvas" && mode === "graph" && <CanvasActiveAgentsBar canvasId={boardId} zh={zh} />}
           {deskTool === "canvas" && mode === "graph" && <CanvasTools zh={zh} />}
         </div>
       )}

@@ -10,10 +10,11 @@ import { useShallow } from "zustand/react/shallow";
 import { Hint } from "../../components/ui/ActionMenu";
 import { useModalStore } from "../../stores/useModalStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import { useCanvasAgentSummary } from "../canvas/nodeAgentPresence";
 import type { DeskNavigation } from "./useDeskNavigation";
 
 export function CompactRail({ desk }: { desk: DeskNavigation }) {
-  const { deskTool, showDeskTool, t, busy } = desk;
+  const { deskTool, showDeskTool, t, busy, boardId } = desk;
   const { setLeft } = desk.layout;
   const { returnToOrigin } = desk.tabs;
   const { monitor, setMonitor } = desk.watcher;
@@ -25,11 +26,23 @@ export function CompactRail({ desk }: { desk: DeskNavigation }) {
       toggleThemeQuick: s.toggleThemeQuick,
     })),
   );
+  const canvasAgents = useCanvasAgentSummary(boardId);
   const { openSettingsModal } = useModalStore.getState();
 
   const dirtyCount = repoStatus?.dirty_files.length ?? 0;
   const driftCount = (repoStatus?.stale_code_ref_count ?? 0) + (repoStatus?.missing_code_ref_count ?? 0);
   const inChat = !deskTool && !monitor;
+  const canvasWarn = canvasAgents.needsYou > 0 || driftCount > 0;
+  const canvasLive = !canvasWarn && canvasAgents.running > 0;
+
+  const canvasHint =
+    canvasAgents.needsYou > 0
+      ? t(`记忆画布 (${canvasAgents.needsYou} 项待处理)`, `Memory Canvas (${canvasAgents.needsYou} needs you)`)
+      : canvasAgents.running > 0
+        ? t(`记忆画布 (${canvasAgents.running} 个 Agent 工作中)`, `Memory Canvas (${canvasAgents.running} working)`)
+        : driftCount > 0
+          ? t(`记忆画布 (${driftCount} 处漂移)`, `Memory Canvas (${driftCount} drifted)`)
+          : t("记忆画布", "Memory Canvas");
 
   function focusChat() {
     if (inChat) {
@@ -60,23 +73,17 @@ export function CompactRail({ desk }: { desk: DeskNavigation }) {
             {waiting.length > 0 && !inChat && <i className="desk-rail-dot is-warn" aria-hidden />}
           </button>
         </Hint>
-        <Hint
-          label={
-            driftCount > 0
-              ? t(`项目记忆 (${driftCount} 处漂移)`, `Memory (${driftCount} drifted)`)
-              : t("项目记忆", "Memory")
-          }
-          side="right"
-        >
+        <Hint label={canvasHint} side="right">
           <button
             type="button"
             className="desk-rail-btn"
-            aria-label={t("项目记忆", "Memory")}
+            aria-label={t("记忆画布", "Memory Canvas")}
             aria-pressed={deskTool === "canvas"}
-            onClick={() => useWorkspaceStore.getState().openProjectMemoryList()}
+            onClick={() => showDeskTool("canvas")}
           >
             <BrainCircuit />
-            {driftCount > 0 && <i className="desk-rail-dot is-warn" aria-hidden />}
+            {canvasWarn && <i className="desk-rail-dot is-warn" aria-hidden />}
+            {canvasLive && <i className="desk-rail-dot is-live" aria-hidden />}
           </button>
         </Hint>
         <Hint

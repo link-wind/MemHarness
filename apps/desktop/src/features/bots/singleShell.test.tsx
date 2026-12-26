@@ -204,7 +204,7 @@ describe("Single-shell desk & zero-friction startup", () => {
     await waitFor(() => expect(selectCanvas).toHaveBeenCalledWith("c_auto"));
     await waitFor(() => expect(botHome).toHaveBeenCalled());
     expect(botHome.mock.calls[0][0]).toBe("c_auto");
-    expect(await screen.findByRole("button", { name: "Memory" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Memory Canvas" })).toBeVisible();
   });
 
   it("does not loop when default canvas creation fails and allows Retry", async () => {
@@ -253,28 +253,28 @@ describe("Single-shell desk & zero-friction startup", () => {
     expect(screen.getByRole("button", { name: "Open Project" })).toBeVisible();
   });
 
-  it("exposes one unified Memory button in the persistent rail and removes legacy agents/memory teleports", () => {
-    const openMemory = vi.spyOn(useWorkspaceStore.getState(), "openProjectMemoryList");
+  it("exposes one unified Memory Canvas button in the persistent rail and removes legacy agents/memory teleports", () => {
+    const showDeskTool = vi.fn((tool) => useWorkspaceStore.getState().showDeskTool(tool));
     const setActivePage = vi.spyOn(useWorkspaceStore.getState(), "setActivePage");
-    useWorkspaceStore.setState({ locale: "en", activePage: "bots", deskTool: "canvas", memoryViewMode: "list" });
+    useWorkspaceStore.setState({ locale: "en", activePage: "bots", deskTool: "canvas", memoryViewMode: "graph" });
 
     const { rerender } = render(
       <>
-        <CompactRail desk={makeDesk()} />
-        <WorkspaceRail desk={makeDesk()} />
+        <CompactRail desk={makeDesk({ showDeskTool })} />
+        <WorkspaceRail desk={makeDesk({ showDeskTool })} />
       </>,
     );
 
     expect(screen.queryByRole("button", { name: /Temporal Memory/i })).toBeNull();
-    const memoryButtons = screen.getAllByRole("button", { name: "Memory" });
+    const memoryButtons = screen.getAllByRole("button", { name: "Memory Canvas" });
     expect(memoryButtons).toHaveLength(1);
     expect(memoryButtons[0]).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(memoryButtons[0]);
-    expect(openMemory).toHaveBeenCalledTimes(1);
+    expect(showDeskTool).toHaveBeenCalledWith("canvas");
     expect(setActivePage).not.toHaveBeenCalledWith("memory");
 
-    const deskWithDir = makeDesk();
+    const deskWithDir = makeDesk({ showDeskTool });
     deskWithDir.layout.directory = true;
     rerender(
       <>
@@ -347,26 +347,24 @@ describe("Single-shell desk & zero-friction startup", () => {
 
     render(<BotHome />);
 
-    // Main chat starts with BOTH the persistent leftmost 48px rail AND the expanded secondary workspace sidebar
+    // Main chat starts with BOTH the persistent leftmost 48px rail AND the expanded thread-first sidebar
     const rail = await screen.findByRole("navigation", { name: "Workbench rail" });
     const sidebar = await screen.findByRole("complementary", { name: "Workspace sidebar" });
     expect(rail).toBeVisible();
     expect(sidebar).toBeVisible();
     expect(rail.querySelector(".desk-rail-badge")).toHaveTextContent("2");
     expect(rail.querySelector(".desk-rail-dot.is-warn")).not.toBeNull();
-    expect(within(sidebar).queryByRole("button", { name: "Memory" })).toBeNull();
+    expect(within(sidebar).queryByRole("button", { name: "Memory Canvas" })).toBeNull();
     expect(within(sidebar).queryByRole("button", { name: "Files & Git" })).toBeNull();
+    expect(within(sidebar).getByRole("button", { name: "New thread" })).toBeVisible();
+    expect(within(sidebar).getByText("Threads")).toBeVisible();
+    expect(within(sidebar).queryByText("Agent profiles")).toBeNull();
     expect(screen.queryByRole("searchbox", { name: "Search" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Tasks" })).toBeNull();
     expect(screen.queryByRole("button", { name: "All sessions" })).toBeNull();
-    expect(screen.queryByText("Sessions")).toBeNull();
-    // Single-line Bot row keeps a small avatar and no redundant Home chat child
-    const botBtn = sidebar.querySelector<HTMLButtonElement>('[data-bot="b1"]');
-    expect(botBtn).not.toBeNull();
-    expect(botBtn?.querySelector("img.desk-avatar")).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Home chat" })).toBeNull();
+    expect(sidebar.querySelector("img.desk-avatar")).toBeNull();
 
     // Clicking the quiet Search button opens the inline search box on demand; Escape closes it
     fireEvent.click(screen.getByRole("button", { name: "Search (⌘K)" }));
@@ -388,19 +386,12 @@ describe("Single-shell desk & zero-friction startup", () => {
     expect(screen.queryByRole("complementary", { name: "Workspace sidebar" })).toBeNull();
     expect(within(rail).getByRole("button", { name: "Files & Git" })).toHaveAttribute("aria-pressed", "true");
 
-    // Switching directly to Memory keeps the rail permanently fixed and highlights Memory
-    fireEvent.click(within(rail).getByRole("button", { name: "Memory" }));
+    // Switching directly to Memory Canvas opens Spatial Graph with the leftmost rail permanently fixed
+    fireEvent.click(within(rail).getByRole("button", { name: "Memory Canvas" }));
     expect(screen.getByRole("navigation", { name: "Workbench rail" })).toBeVisible();
     expect(screen.queryByRole("complementary", { name: "Workspace sidebar" })).toBeNull();
-    expect(within(rail).getByRole("button", { name: "Memory" })).toHaveAttribute("aria-pressed", "true");
-
-    // Keyboard shortcut '[' still toggles the secondary sidebar open and back closed while rail stays fixed
-    fireEvent.keyDown(window, { key: "[" });
-    expect(screen.getByRole("navigation", { name: "Workbench rail" })).toBeVisible();
-    expect(await screen.findByRole("complementary", { name: "Workspace sidebar" })).toBeVisible();
-    fireEvent.keyDown(window, { key: "[" });
-    expect(screen.getByRole("navigation", { name: "Workbench rail" })).toBeVisible();
-    expect(screen.queryByRole("complementary", { name: "Workspace sidebar" })).toBeNull();
+    expect(within(rail).getByRole("button", { name: "Memory Canvas" })).toHaveAttribute("aria-pressed", "true");
+    expect(useWorkspaceStore.getState().memoryViewMode).toBe("graph");
 
     // Clicking Chat on the persistent rail returns to main chat and restores the secondary sidebar
     fireEvent.click(within(rail).getByRole("button", { name: "Chat" }));

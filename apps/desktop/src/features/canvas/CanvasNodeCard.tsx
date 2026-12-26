@@ -3,8 +3,8 @@ import { Plug } from "lucide-react";
 import { memo, useState } from "react";
 
 import { cn } from "../../components/ui";
-import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { useCanvasStore } from "../../stores/useCanvasStore";
+import { CanvasNodeAgentStrip } from "./CanvasNodeAgentStrip";
 import { CanvasNodeBody } from "./CanvasNodeBody";
 import { CanvasNodeHeader } from "./CanvasNodeHeader";
 import {
@@ -17,6 +17,7 @@ import {
 import { CanvasNodeToolbar } from "./CanvasNodeToolbar";
 import { CAPSULE_ZONE_THEME } from "./capsuleTheme";
 import { getNodeZone } from "./layout";
+import { useNodeAgentActivities } from "./nodeAgentPresence";
 
 export type {
   CanvasFlowNodeData,
@@ -63,13 +64,10 @@ export const CanvasNodeCard = memo(function CanvasNodeCard({ data, selected, dra
     onDropFileOnNode,
   } = data as CanvasFlowNodeData;
 
-  const activeRuns = useAgentThreadsStore((s) => {
-    let n = 0;
-    for (const id in s.activeRunBySession) {
-      if (s.sessionsById[id]?.canvas_id === node.canvas_id && s.sessionsById[id].bound_node_ids.includes(node.id)) n++;
-    }
-    return n;
-  });
+  const agentActivities = useNodeAgentActivities(node.canvas_id, node.id, locale === "zh");
+  const activeRuns = agentActivities.filter((a) => a.state === "running" || a.state === "needs_you").length;
+  const hasNeedsYou = agentActivities.some((a) => a.state === "needs_you");
+  const hasRunning = agentActivities.some((a) => a.state === "running");
   const isHoverLinked = useCanvasStore((s) => s.hoveredNodeId === node.id);
   const [dragOver, setDragOver] = useState(false);
 
@@ -190,10 +188,13 @@ export const CanvasNodeCard = memo(function CanvasNodeCard({ data, selected, dra
       data-hover-linked={isHoverLinked ? "true" : undefined}
       data-compile-state={compileState}
       data-approval-state={effectiveApprovalState}
+      data-agent-state={hasNeedsYou ? "needs_you" : hasRunning ? "running" : undefined}
       className={cn(
         "mc-node group relative rounded-md border text-ink-primary transition-[border-color,box-shadow,background-color] duration-150",
         preview ? "w-[328px]" : isCapsule || imageAtt ? "w-[292px]" : "w-[264px]",
         cardSurfaceClass,
+        !replayMode && hasNeedsYou && "border-warning-border ring-2 ring-warning-border/45",
+        !replayMode && !hasNeedsYou && hasRunning && "border-module-border ring-2 ring-module-accent/30",
         zoneTheme && "border-l-[3px]",
         zoneTheme?.accentLeft,
         isAnnotation && "border-l-[3px]",
@@ -274,6 +275,10 @@ export const CanvasNodeCard = memo(function CanvasNodeCard({ data, selected, dra
           onOpenCapsule={onOpenCapsule}
           onInspectNode={onInspectNode}
         />
+
+        {!replayMode && !isOverview && (
+          <CanvasNodeAgentStrip activities={agentActivities} zh={locale === "zh"} />
+        )}
 
         {!isOverview && highlightExtensionPoints && hasExtensionPoint && (
           <div className="flex items-center justify-between gap-2 border-t border-dashed border-warning-border bg-warning-bg px-3 py-1 font-mono text-[11px] text-warning-ink">

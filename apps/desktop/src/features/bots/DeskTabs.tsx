@@ -1,17 +1,19 @@
-import { BrainCircuit, Columns2, GitBranch, Network, PanelRight, X } from "lucide-react";
+import { BrainCircuit, Columns2, GitBranch, MessageSquare, Network, PanelRight, X } from "lucide-react";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { Avatar, Icon } from "./DeskControls";
+import { Icon } from "./DeskControls";
 import type { DeskNavigation } from "./useDeskNavigation";
 
 export function DeskTabs({ desk }: { desk: DeskNavigation }) {
   const memoryViewMode = useWorkspaceStore((s) => s.memoryViewMode);
-  const { deskTool, showDeskTool, sessionsById, t, bot, dual } = desk;
+  const { deskTool, showDeskTool, sessionsById, t, bot, home, view, dual } = desk;
   const { waiting } = desk.model;
   const { showInspector, right, setRight } = desk.layout;
   const { taskId, taskSource, setTaskSource, activeTaskId, currentTask, setActiveTaskId, returnToTask } =
     desk.plan;
   const { tools, active, tabs, main, returnToOrigin, closeTool, select, openSession, closeTab } = desk.tabs;
   const { startWatch } = desk.watcher;
+  const multiBot = view.bots.filter((b) => !b.archived).length > 1;
+  const homeTabLabel = multiBot ? bot.name : (home?.title?.trim() || t("默认对话", "Main chat"));
   const resourceToggle = (
     <span className="desk-toggle-wrap">
       <Icon label={t("切换资源栏", "Toggle resources")} onClick={() => setRight(!right)}>
@@ -24,7 +26,7 @@ export function DeskTabs({ desk }: { desk: DeskNavigation }) {
     <div className="desk-bar desk-tabs" data-tauri-drag-region="">
       <button
         className="desk-tab"
-        aria-label={deskTool && main && !activeTaskId ? t("Bot 主页", "Bot Home") : undefined}
+        aria-label={deskTool && main && !activeTaskId ? t("默认对话", "Main chat") : undefined}
         aria-pressed={main && !activeTaskId && !deskTool}
         onClick={() => {
           if (taskId && !taskSource) setTaskSource(active);
@@ -32,8 +34,8 @@ export function DeskTabs({ desk }: { desk: DeskNavigation }) {
           select(bot.home_session_id);
         }}
       >
-        <Avatar bot={bot} />
-        <span>{bot.name}</span>
+        <MessageSquare size={14} aria-hidden="true" />
+        <span>{homeTabLabel}</span>
       </button>
       {tabs.map((id) => (
         <div key={id} className="desk-tab" data-active={id === active && !activeTaskId && !deskTool}>
