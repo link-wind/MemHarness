@@ -1,4 +1,5 @@
 import type { NodeProgress } from "../../api/types";
+import { useCanvasMissionStore } from "../../stores/useCanvasMissionStore";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { CanvasBatchToolbar } from "./CanvasBatchToolbar";
@@ -41,6 +42,10 @@ export function BoardDock(model: NonNullable<ReturnType<typeof boardContextMenu>
           locale={locale}
           selectedCount={multiSelectedIds.length}
           canCompact={canCompactSelection}
+          onDispatch={() => {
+            useCanvasMissionStore.getState().openDispatch(multiSelectedIds);
+            clearMultiSelection();
+          }}
           onCompact={async (title) => {
             const ok = await compactSubcanvas({
               node_ids: multiSelectedIds,

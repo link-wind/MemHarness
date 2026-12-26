@@ -1,4 +1,10 @@
-import type { CodingAgentId, NodeModel } from "../../api/types";
+import type {
+  CodingAgentId,
+  CodingPermissionMode,
+  CodingTransport,
+  ExecutionLocation,
+  NodeModel,
+} from "../../api/types";
 import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { useCanvasMissionStore } from "../../stores/useCanvasMissionStore";
 import { useCanvasStore } from "../../stores/useCanvasStore";
@@ -34,7 +40,21 @@ export function requestNodeDispatch(node: NodeModel) {
     return;
   }
   useCanvasStore.getState().setSelectedNodeId(node.id);
-  useCanvasMissionStore.getState().requestDispatch([node.id]);
+  useCanvasMissionStore.getState().openDispatch([node.id]);
+}
+
+export interface CanvasDispatchParams {
+  canvasId: string;
+  nodeIds: string[];
+  nodeTitles: string[];
+  prompt: string;
+  codingAgent: CodingAgentId;
+  providerInstanceId?: string;
+  model?: string;
+  reasoningEffort?: string | null;
+  permissionMode?: CodingPermissionMode;
+  executionLocation?: ExecutionLocation;
+  transport?: CodingTransport;
 }
 
 export async function dispatchFromCanvas({
@@ -43,13 +63,13 @@ export async function dispatchFromCanvas({
   nodeTitles,
   prompt,
   codingAgent,
-}: {
-  canvasId: string;
-  nodeIds: string[];
-  nodeTitles: string[];
-  prompt: string;
-  codingAgent: CodingAgentId;
-}) {
+  providerInstanceId,
+  model,
+  reasoningEffort,
+  permissionMode,
+  executionLocation,
+  transport,
+}: CanvasDispatchParams) {
   const text = prompt.trim();
   if (!text || !nodeIds.length) return null;
   const zh = useWorkspaceStore.getState().locale === "zh";
@@ -60,19 +80,41 @@ export async function dispatchFromCanvas({
       : primaryTitle;
   try {
     const threads = useAgentThreadsStore.getState();
+    const nextInstance = providerInstanceId && providerInstanceId !== codingAgent ? providerInstanceId : undefined;
     const session = await threads.createSession(canvasId, {
       title,
       bound_node_ids: nodeIds,
       executor: codingAgent,
+      ...(nextInstance ? { provider_instance_id: nextInstance } : {}),
+      ...(model ? { model } : {}),
+      ...(reasoningEffort !== undefined ? { reasoning_effort: reasoningEffort } : {}),
     });
     if (!session) return null;
+    if (model) {
+      useWorkspaceStore.getState().rememberModelChoice({
+        executor: codingAgent,
+        ...(nextInstance ? { provider_instance_id: nextInstance } : {}),
+        model,
+        reasoning_effort: reasoningEffort ?? null,
+      });
+    }
     useCanvasMissionStore.getState().openPeek(session.id);
     void threads
       .launch(canvasId, "coding", {
+        idempotency_key: crypto.randomUUID(),
         session_id: session.id,
         prompt: text,
         coding_agent: codingAgent,
+        ...(nextInstance ? { provider_instance_id: nextInstance } : {}),
+        ...(model ? { model } : {}),
+        ...(reasoningEffort !== undefined ? { reasoning_effort: reasoningEffort } : {}),
+        ...(permissionMode ? { permission_mode: permissionMode } : {}),
+        ...(executionLocation ? { execution_location: executionLocation } : {}),
+        ...(transport ? { transport } : {}),
         focused_node_id: nodeIds[0],
+      })
+      .then(() => {
+        void useWorkspaceStore.getState().refreshRepoStatus(canvasId);
       })
       .catch(reportError);
     useWorkspaceStore

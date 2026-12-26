@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Maximize2, X } from "lucide-react";
+import { Maximize2, Plus, X } from "lucide-react";
 
 import { useEntityEntry } from "../../stores/keyed";
 import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
@@ -23,7 +23,7 @@ export function CanvasAgentPeek({
   const session = useEntityEntry(useAgentThreadsStore, "sessionsById", sessionId);
   const activeRunId = useEntityEntry(useAgentThreadsStore, "activeRunBySession", sessionId);
   const detail = useCanvasStore((s) => s.detail);
-  const closePeek = useCanvasMissionStore((s) => s.closePeek);
+  const { closePeek, openDispatch } = useCanvasMissionStore.getState();
 
   useEffect(() => {
     const store = useAgentThreadsStore.getState();
@@ -54,9 +54,20 @@ export function CanvasAgentPeek({
         <strong className="desk-peek-title" title={session?.title || sessionId}>
           {session?.title || sessionId}
         </strong>
+        {boundNodes.length > 0 && (
+          <button
+            type="button"
+            className="desk-icon ml-auto"
+            aria-label={t("在此节点再派发一个 Agent", "Dispatch another agent on these nodes")}
+            title={t("在此节点再派发一个 Agent", "Dispatch another agent on these nodes")}
+            onClick={() => openDispatch(boundNodes.map((n) => n.id))}
+          >
+            <Plus size={14} aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
-          className="desk-icon ml-auto"
+          className={boundNodes.length > 0 ? "desk-icon" : "desk-icon ml-auto"}
           aria-label={t("在主对话全屏打开", "Open in full chat")}
           title={t("在主对话全屏打开", "Open in full chat")}
           onClick={() => {

@@ -1,4 +1,4 @@
-import { createThread } from "../agents/dispatch";
+import { requestNodeDispatch } from "../agents/dispatch";
 import { AlertTriangle, Check, Trash2 } from "lucide-react";
 import { Badge, Dialog } from "../../components/ui";
 import { ArtifactImage } from "./ArtifactImage";
@@ -35,7 +35,7 @@ export function NodeInspectorTab(props: Parameters<typeof useNodeInspector>[0]) 
             </span>
           )}
           {!isReplay && <button type="button" className="rounded-sm px-1.5 py-1 text-xs font-medium text-accent-link hover:bg-surface-active"
-            onClick={() => void createThread(selectedNode)}>{locale === "zh" ? "派发" : "Dispatch"}</button>}
+            onClick={() => requestNodeDispatch(selectedNode)}>{locale === "zh" ? "派发" : "Dispatch"}</button>}
 
           {!isReplay && (confirmArchive ? (
             <button

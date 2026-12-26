@@ -1,16 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { SendHorizontal } from "lucide-react";
-import { useShallow } from "zustand/react/shallow";
+import { Sparkles } from "lucide-react";
 
-import type { CodingAgentId, NodeKind } from "../../api/types";
-import { Button, isImeComposing, SelectMenu } from "../../components/ui";
+import type { NodeKind } from "../../api/types";
+import { Button } from "../../components/ui";
 import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { useCanvasMissionStore } from "../../stores/useCanvasMissionStore";
 import { isCanvasReadOnly, useCanvasStore } from "../../stores/useCanvasStore";
 import { useSessionDraft } from "../../stores/useSessionDraft";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { dispatchFromCanvas } from "../agents/dispatch";
-import { formatExecutorName } from "../canvas/nodeAgentPresence";
 import { useComposerMediaStore } from "../chat/composer/useComposerMediaStore";
 
 export function memoryKind(kind: NodeKind, zh: boolean) {
@@ -50,61 +46,13 @@ export function MemoryActions({
   const detail = useCanvasStore((s) => s.detail);
   const selected = useCanvasStore((s) => s.selectedNodeId);
   const readOnly = useCanvasStore(isCanvasReadOnly);
-  const { codingAgents, preferredCodingAgent } = useWorkspaceStore(
-    useShallow((s) => ({
-      codingAgents: s.codingAgents,
-      preferredCodingAgent: s.preferredCodingAgent,
-    })),
-  );
-  const dispatchFocusNonce = useCanvasMissionStore((s) => s.dispatchFocusNonce);
-
   const [picked, setPicked] = useMemorySelection();
-  const [prompt, setPrompt] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [executor, setExecutor] = useState<CodingAgentId>(preferredCodingAgent || "codex");
-  const inputRef = useRef<HTMLInputElement>(null);
-  const handledNonceRef = useRef(0);
-
-  useEffect(() => {
-    setExecutor(preferredCodingAgent || "codex");
-  }, [preferredCodingAgent]);
-
-  useEffect(() => {
-    if (!dispatchFocusNonce || dispatchFocusNonce === handledNonceRef.current) return;
-    handledNonceRef.current = dispatchFocusNonce;
-    const mission = useCanvasMissionStore.getState();
-    const requested = mission.dispatchNodeIds;
-    if (requested.length > 1) {
-      setPicked(requested);
-    } else if (requested.length === 1) {
-      setPicked((prev) => (prev.length ? [] : prev));
-    }
-    mission.clearDispatchRequest();
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
-  }, [dispatchFocusNonce, setPicked]);
 
   const nodes = detail?.nodes.filter((n) => n.status === "active") ?? [];
   const highlighted = nodes.find((n) => n.id === selected);
   const selectedNodes = nodes.filter((n) => picked.includes(n.id));
   const chosen = selectedNodes.length ? selectedNodes : highlighted ? [highlighted] : [];
   const ids = chosen.map((n) => n.id);
-
-  const agentOptions = useMemo(() => {
-    const installed = codingAgents.filter((a) => a.available);
-    const source = installed.length ? installed : codingAgents;
-    if (source.length) {
-      return source.map((a) => ({
-        value: a.id,
-        label: a.name || formatExecutorName(a.id),
-      }));
-    }
-    return [
-      { value: "codex" as CodingAgentId, label: "Codex" },
-      { value: "claude" as CodingAgentId, label: "Claude" },
-    ];
-  }, [codingAgents]);
 
   function reference() {
     if (!detail) return;
@@ -123,31 +71,6 @@ export function MemoryActions({
     useWorkspaceStore.getState().showDeskTool(null);
   }
 
-  async function handleDispatch() {
-    if (!detail || !ids.length || archived || busy) return;
-    const text = prompt.trim();
-    if (!text) {
-      inputRef.current?.focus();
-      return;
-    }
-    setBusy(true);
-    try {
-      const created = await dispatchFromCanvas({
-        canvasId: detail.canvas.id,
-        nodeIds: ids,
-        nodeTitles: chosen.map((n) => n.title),
-        prompt: text,
-        codingAgent: executor,
-      });
-      if (created) {
-        setPrompt("");
-        setPicked([]);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (readOnly) {
     return (
       <div className="desk-memory-actions">
@@ -157,22 +80,13 @@ export function MemoryActions({
   }
 
   return (
-    <form
-      className="desk-memory-actions desk-dispatch-dock"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void handleDispatch();
-      }}
-    >
-      <span
-        className="desk-dispatch-target"
-        title={chosen.map((n) => n.title).join(" · ")}
-      >
+    <div className="desk-memory-actions">
+      <span title={chosen.map((n) => n.title).join(" · ")}>
         {chosen.length > 1
-          ? t(`已选 ${chosen.length} 个节点`, `${chosen.length} nodes`)
+          ? t(`已选 ${chosen.length} 个节点`, `${chosen.length} nodes selected`)
           : chosen.length
             ? chosen[0].title
-            : t("点选画布节点即可原地派发 Agent", "Select a canvas node to dispatch an agent")}
+            : t("点选节点可派发智能体或引用到对话", "Select a node to dispatch an agent or quote to chat")}
       </span>
 
       {highlighted && (
@@ -187,7 +101,7 @@ export function MemoryActions({
             }
           }}
         >
-          {picked.includes(highlighted.id) ? t("移出", "Remove") : t("+ 多选", "+ Pick")}
+          {picked.includes(highlighted.id) ? t("移出选择", "Remove") : t("+ 多选", "+ Pick")}
         </Button>
       )}
       {!!picked.length && (
@@ -201,46 +115,9 @@ export function MemoryActions({
           {t("清空", "Clear")}
         </Button>
       )}
-
-      {ids.length > 0 && !archived && (
-        <>
-          <input
-            ref={inputRef}
-            type="text"
-            value={prompt}
-            disabled={busy}
-            aria-label={t("画布任务指令", "Canvas dispatch instruction")}
-            placeholder={t("对所选节点下达任务，回车原地派发…", "Instruct agent on selected node(s)…")}
-            className="desk-dispatch-input"
-            onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && isImeComposing(e)) e.preventDefault();
-            }}
-          />
-          <SelectMenu
-            size="xs"
-            variant="subtle"
-            placement="top"
-            ariaLabel={t("选择执行器", "Choose agent")}
-            value={executor}
-            options={agentOptions}
-            onSelect={setExecutor}
-          />
-          <Button
-            type="submit"
-            size="xs"
-            variant="primary"
-            disabled={!prompt.trim() || busy}
-          >
-            <SendHorizontal size={12} aria-hidden="true" />
-            {t("原地派发", "Dispatch")}
-          </Button>
-        </>
-      )}
-
       {!task && ids.length > 0 && (
         <Button size="xs" disabled={archived} onClick={reference}>
-          {t("引用", "Quote")}
+          {t("引用到对话", "Quote")}
         </Button>
       )}
       {ids.length > 0 && (
@@ -249,22 +126,33 @@ export function MemoryActions({
           disabled={archived}
           onClick={() => {
             const draft = useAgentThreadsStore.getState().draftsBySession[sessionId] ?? "";
-            const goal =
-              prompt.trim() ||
-              chosen
-                .reduce(
-                  (text, n) => text.replaceAll(`@[${n.title}](${n.canvas_id}@HEAD:${n.id})`, ""),
-                  draft,
-                )
-                .trim();
+            const goal = chosen
+              .reduce(
+                (text, n) => text.replaceAll(`@[${n.title}](${n.canvas_id}@HEAD:${n.id})`, ""),
+                draft,
+              )
+              .trim();
             setPicked([]);
-            setPrompt("");
             onDraft(ids, task ? undefined : goal);
           }}
         >
           {task ? t("加入草案", "Add to draft") : t("拆成草案", "Plan draft")}
         </Button>
       )}
-    </form>
+      {ids.length > 0 && (
+        <Button
+          size="xs"
+          variant="primary"
+          disabled={archived}
+          onClick={() => {
+            useCanvasMissionStore.getState().openDispatch(ids);
+            if (picked.length) setPicked([]);
+          }}
+        >
+          <Sparkles size={12} aria-hidden="true" />
+          {t("派发智能体", "Dispatch agent")}
+        </Button>
+      )}
+    </div>
   );
 }

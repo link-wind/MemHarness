@@ -7,6 +7,7 @@ import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { requestNodeDispatch } from "../agents/dispatch";
 import { CanvasAgentPeek } from "../bots/CanvasAgentPeek";
+import { CanvasDispatchPane } from "../bots/CanvasDispatchPane";
 import type { DeskNavigation } from "../bots/useDeskNavigation";
 import { MemoryActions } from "../memory/MemoryActions";
 import { CanvasActiveAgentsBar } from "./CanvasActiveAgentsBar";
@@ -157,7 +158,7 @@ describe("Canvas live agent presence and inline dispatch", () => {
     expect(useCanvasMissionStore.getState().peekSessionId).toBe("s_codex");
   });
 
-  it("dispatches an agent inline from selected canvas nodes without leaving the canvas", async () => {
+  it("opens the right-hand CanvasDispatchPane from MemoryActions and dispatches with full options without leaving canvas", async () => {
     const createdSession: AgentSession = {
       id: "s_new",
       canvas_id: "c1",
@@ -165,20 +166,69 @@ describe("Canvas live agent presence and inline dispatch", () => {
       executor: "codex",
       bound_node_ids: ["n_auth"],
       archived: false,
-    } as AgentSession;
+      model: "",
+      turn_count: 0,
+      updated_at: "2026-01-01T00:00:00Z",
+    };
     const createSession = vi.fn().mockResolvedValue(createdSession);
     const launch = vi.fn().mockResolvedValue(undefined);
 
     useAgentThreadsStore.setState({ createSession, launch });
     useCanvasStore.setState({ detail: canvasDetail, activeCanvasId: "c1", selectedNodeId: "n_auth" });
     useWorkspaceStore.setState({
+      locale: "en",
       activePage: "bots",
       deskTool: "canvas",
       memoryViewMode: "graph",
       preferredCodingAgent: "codex",
+      repoStatus: {
+        bound: true,
+        repo_root: "/tmp/repo",
+        is_git_repo: true,
+        dirty_files: [],
+      } as never,
+      codingAgents: [
+        {
+          id: "codex",
+          name: "Codex",
+          available: true,
+          supports_model_override: true,
+          supports_read_only: true,
+          supports_dangerous_auto: true,
+          supports_acp: false,
+          supports_stream_json: true,
+          supports_resume: true,
+          supported_permissions: ["read-only", "ask", "auto"],
+          acp_supported_permissions: [],
+          acp_supports_model_override: false,
+          description: "",
+          executable: "codex",
+          permission_notes: null,
+          version: "1.0",
+        },
+      ],
     });
 
-    render(
+    const desk = {
+      zh: false,
+      t: (_cn: string, en: string) => en,
+      boardId: "c1",
+      cid: "c1",
+      archived: false,
+      view: { writable: true },
+      plan: {
+        draftTarget: undefined,
+        closed: false,
+        activeTaskId: null,
+        setActiveTaskId: vi.fn(),
+        setSeedGoal: vi.fn(),
+        setDraftSeedNodes: vi.fn(),
+        taskForSession: () => undefined,
+      },
+      tabs: { returnToOrigin: vi.fn(), openSession: vi.fn() },
+    } as unknown as DeskNavigation;
+
+    const { rerender } = render(
       <MemoryActions
         task={null}
         sessionId="s_home"
@@ -188,28 +238,42 @@ describe("Canvas live agent presence and inline dispatch", () => {
       />,
     );
 
-    const input = screen.getByRole("textbox", { name: "Canvas dispatch instruction" });
-    fireEvent.change(input, { target: { value: "Add refresh token rotation lock" } });
-    fireEvent.click(screen.getByRole("button", { name: "Dispatch" }));
+    // Bottom bar has no cramped inline textbox — clicking Dispatch agent opens the right-hand drawer
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Dispatch agent" }));
+    expect(useCanvasMissionStore.getState().draftNodeIds).toEqual(["n_auth"]);
+
+    // Render the right-hand CanvasDispatchPane for those draft nodes
+    rerender(<CanvasDispatchPane desk={desk} nodeIds={useCanvasMissionStore.getState().draftNodeIds} />);
+    const textarea = screen.getByRole("textbox", { name: "Dispatch task instruction" });
+    fireEvent.change(textarea, { target: { value: "Add refresh token rotation lock\nInclude unit tests" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dispatch & run" }));
 
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
-    expect(createSession).toHaveBeenCalledWith("c1", {
+    expect(createSession).toHaveBeenCalledWith("c1", expect.objectContaining({
       title: "Auth Service",
       bound_node_ids: ["n_auth"],
       executor: "codex",
-    });
-    expect(launch).toHaveBeenCalledWith("c1", "coding", {
-      session_id: "s_new",
-      prompt: "Add refresh token rotation lock",
-      coding_agent: "codex",
-      focused_node_id: "n_auth",
-    });
-    // User stays on the live canvas and the right-hand Peek Drawer opens automatically
+    }));
+    expect(launch).toHaveBeenCalledWith(
+      "c1",
+      "coding",
+      expect.objectContaining({
+        session_id: "s_new",
+        prompt: "Add refresh token rotation lock\nInclude unit tests",
+        coding_agent: "codex",
+        permission_mode: "ask",
+        execution_location: "direct",
+        focused_node_id: "n_auth",
+      }),
+    );
+    // Drawer transitions seamlessly from draft -> live peek without leaving canvas
     expect(useWorkspaceStore.getState().deskTool).toBe("canvas");
+    expect(useCanvasMissionStore.getState().draftNodeIds).toEqual([]);
     expect(useCanvasMissionStore.getState().peekSessionId).toBe("s_new");
   });
 
-  it("handles repeated requestNodeDispatch triggers without causing an infinite render loop (#185)", async () => {
+  it("handles repeated requestNodeDispatch and openDispatch triggers cleanly without render loops (#185)", () => {
     useCanvasStore.setState({ detail: canvasDetail, activeCanvasId: "c1", selectedNodeId: null });
     useWorkspaceStore.setState({
       activePage: "bots",
@@ -218,24 +282,16 @@ describe("Canvas live agent presence and inline dispatch", () => {
       preferredCodingAgent: "codex",
     });
 
-    render(
-      <MemoryActions
-        task={null}
-        sessionId="s_home"
-        archived={false}
-        zh={false}
-        onDraft={vi.fn()}
-      />,
-    );
-
     requestNodeDispatch(nodeA);
-    const input = await screen.findByRole("textbox", { name: "Canvas dispatch instruction" });
-    expect(input).toBeVisible();
-    expect(useCanvasMissionStore.getState().dispatchNodeIds).toEqual([]);
+    requestNodeDispatch(nodeA);
+    expect(useCanvasMissionStore.getState().draftNodeIds).toEqual(["n_auth"]);
 
-    // Triggering again for multi-node batch dispatch also stabilizes cleanly
-    useCanvasMissionStore.getState().requestDispatch(["n_auth", "n_other"]);
-    await waitFor(() => expect(useCanvasMissionStore.getState().dispatchNodeIds).toEqual([]));
+    useCanvasMissionStore.getState().addDraftNode("n_other");
+    expect(useCanvasMissionStore.getState().draftNodeIds).toEqual(["n_auth", "n_other"]);
+    useCanvasMissionStore.getState().removeDraftNode("n_other");
+    expect(useCanvasMissionStore.getState().draftNodeIds).toEqual(["n_auth"]);
+    useCanvasMissionStore.getState().closeDispatch();
+    expect(useCanvasMissionStore.getState().draftNodeIds).toEqual([]);
   });
 
   it("mounts CanvasAgentPeek with live AgentsStage without render loops and closes cleanly", async () => {

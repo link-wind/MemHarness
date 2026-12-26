@@ -103,7 +103,7 @@ export function boardContextMenu(model: NonNullable<ReturnType<typeof useBoardPr
           icon: <Bot size={13} aria-hidden="true" />,
           disabled: isReplay,
           onSelect: () => {
-            useCanvasMissionStore.getState().requestDispatch(multiSelectedIds);
+            useCanvasMissionStore.getState().openDispatch(multiSelectedIds);
           },
         },
         {

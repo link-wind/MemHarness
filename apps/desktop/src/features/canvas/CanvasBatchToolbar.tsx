@@ -1,4 +1,4 @@
-import { Check, FolderArchive, Layers, Trash2, X } from "lucide-react";
+import { Check, FolderArchive, Layers, Sparkles, Trash2, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 
@@ -18,6 +18,7 @@ interface CanvasBatchToolbarProps {
   selectedCount: number;
   canCompact: boolean;
   onCompact: (title: string) => Promise<void>;
+  onDispatch?: () => void;
   onBatchSetZone: (zone: NodeZone | null) => Promise<void>;
   onBatchSetProgress: (progress: NodeProgress) => Promise<void>;
   onBatchArchive: () => Promise<void>;
@@ -29,6 +30,7 @@ export function CanvasBatchToolbar({
   selectedCount,
   canCompact,
   onCompact,
+  onDispatch,
   onBatchSetZone,
   onBatchSetProgress,
   onBatchArchive,
@@ -101,9 +103,21 @@ export function CanvasBatchToolbar({
         </form>
       ) : (
         <>
-          {canCompact && (
+          {onDispatch && (
             <Button
               variant="primary"
+              size="xs"
+              pill
+              disabled={busy}
+              onClick={onDispatch}
+            >
+              <Sparkles size={13} aria-hidden="true" />
+              <span>{zh ? "派发智能体" : "Dispatch agent"}</span>
+            </Button>
+          )}
+          {canCompact && (
+            <Button
+              variant={onDispatch ? "secondary" : "primary"}
               size="xs"
               pill
               disabled={busy}

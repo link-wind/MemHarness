@@ -15,6 +15,7 @@ import { useModalStore } from "../../stores/useModalStore";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { CanvasAgentPeek } from "./CanvasAgentPeek";
+import { CanvasDispatchPane } from "./CanvasDispatchPane";
 import { CanvasOverlayHost } from "./CanvasOverlayHost";
 import { CanvasDetails } from "./CanvasPanels";
 import { BotOfferActions } from "./BotOfferCard";
@@ -232,12 +233,20 @@ function Desktop({ view, request }: { view: BotView; request: Request }) {
     useCommandRegistry.getState().setDeskContext(commands, sessions);
   }, [commandSig, sessionSig, deskGroup, memoryLabel]);
   useEffect(() => () => useCommandRegistry.getState().clearDeskContext(), []);
-  const peekSessionId = useCanvasMissionStore((s) => s.peekSessionId);
+  const { peekSessionId, draftNodeIds } = useCanvasMissionStore(
+    useShallow((s) => ({
+      peekSessionId: s.peekSessionId,
+      draftNodeIds: s.draftNodeIds,
+    })),
+  );
   const showPeek = desk.deskTool === "canvas" && Boolean(peekSessionId);
+  const showDispatch = desk.deskTool === "canvas" && !showPeek && draftNodeIds.length > 0;
   const hasLeft = left || showDirectory;
-  const hasRight = showPeek || showInspector || (right && !monitor && !deskTool);
+  const hasRight = showPeek || showDispatch || showInspector || (right && !monitor && !deskTool);
   const rightSlot = showPeek ? (
     <CanvasAgentPeek desk={desk} sessionId={peekSessionId!} />
+  ) : showDispatch ? (
+    <CanvasDispatchPane desk={desk} nodeIds={draftNodeIds} />
   ) : showInspector ? (
     <CanvasDetails zh={zh} />
   ) : right && !monitor && !deskTool ? (
