@@ -6,6 +6,7 @@ import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { BotHome } from "./BotHome";
+import { CompactRail } from "./CompactRail";
 import { DeskTabs } from "./DeskTabs";
 import type { DeskNavigation } from "./useDeskNavigation";
 import { WorkspaceRail } from "./WorkspaceRail";
@@ -252,12 +253,17 @@ describe("Single-shell desk & zero-friction startup", () => {
     expect(screen.getByRole("button", { name: "Open Project" })).toBeVisible();
   });
 
-  it("exposes one unified Memory button in WorkspaceRail and removes legacy agents/memory teleports", () => {
+  it("exposes one unified Memory button in the persistent rail and removes legacy agents/memory teleports", () => {
     const openMemory = vi.spyOn(useWorkspaceStore.getState(), "openProjectMemoryList");
     const setActivePage = vi.spyOn(useWorkspaceStore.getState(), "setActivePage");
     useWorkspaceStore.setState({ locale: "en", activePage: "bots", deskTool: "canvas", memoryViewMode: "list" });
 
-    const { rerender } = render(<WorkspaceRail desk={makeDesk()} />);
+    const { rerender } = render(
+      <>
+        <CompactRail desk={makeDesk()} />
+        <WorkspaceRail desk={makeDesk()} />
+      </>,
+    );
 
     expect(screen.queryByRole("button", { name: /Temporal Memory/i })).toBeNull();
     const memoryButtons = screen.getAllByRole("button", { name: "Memory" });
@@ -270,7 +276,12 @@ describe("Single-shell desk & zero-friction startup", () => {
 
     const deskWithDir = makeDesk();
     deskWithDir.layout.directory = true;
-    rerender(<WorkspaceRail desk={deskWithDir} />);
+    rerender(
+      <>
+        <CompactRail desk={deskWithDir} />
+        <WorkspaceRail desk={deskWithDir} />
+      </>,
+    );
     expect(screen.queryByRole("button", { name: /Manage sessions/i })).toBeNull();
     expect(setActivePage).not.toHaveBeenCalledWith("agents");
   });
@@ -336,10 +347,15 @@ describe("Single-shell desk & zero-friction startup", () => {
 
     render(<BotHome />);
 
-    // Main chat starts with the calm 3-tier wide sidebar: no permanent search box, no Tasks/All sessions clutter, no collapse button
-    const viewsNav = await screen.findByRole("navigation", { name: "Project views" });
-    expect(viewsNav).toBeVisible();
-    expect(screen.queryByRole("navigation", { name: "Workbench rail" })).toBeNull();
+    // Main chat starts with BOTH the persistent leftmost 48px rail AND the expanded secondary workspace sidebar
+    const rail = await screen.findByRole("navigation", { name: "Workbench rail" });
+    const sidebar = await screen.findByRole("complementary", { name: "Workspace sidebar" });
+    expect(rail).toBeVisible();
+    expect(sidebar).toBeVisible();
+    expect(rail.querySelector(".desk-rail-badge")).toHaveTextContent("2");
+    expect(rail.querySelector(".desk-rail-dot.is-warn")).not.toBeNull();
+    expect(within(sidebar).queryByRole("button", { name: "Memory" })).toBeNull();
+    expect(within(sidebar).queryByRole("button", { name: "Files & Git" })).toBeNull();
     expect(screen.queryByRole("searchbox", { name: "Search" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
@@ -347,7 +363,7 @@ describe("Single-shell desk & zero-friction startup", () => {
     expect(screen.queryByRole("button", { name: "All sessions" })).toBeNull();
     expect(screen.queryByText("Sessions")).toBeNull();
     // Single-line Bot row keeps a small avatar and no redundant Home chat child
-    const botBtn = document.querySelector<HTMLButtonElement>('[data-bot="b1"]');
+    const botBtn = sidebar.querySelector<HTMLButtonElement>('[data-bot="b1"]');
     expect(botBtn).not.toBeNull();
     expect(botBtn?.querySelector("img.desk-avatar")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Home chat" })).toBeNull();
@@ -359,33 +375,36 @@ describe("Single-shell desk & zero-friction startup", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("searchbox", { name: "Search" })).toBeNull();
 
-    // Entering Files & Git auto-collapses the sidebar into the compact icon rail (without a manual toggle button)
-    fireEvent.click(within(viewsNav).getByRole("button", { name: "Files & Git" }));
-    const toolRail = await screen.findByRole("navigation", { name: "Workbench rail" });
-    expect(toolRail).toBeVisible();
-    expect(screen.queryByRole("navigation", { name: "Project views" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
-    expect(toolRail.querySelector(".desk-rail-badge")).toHaveTextContent("2");
-    expect(toolRail.querySelector(".desk-rail-dot.is-warn")).not.toBeNull();
-    expect(within(toolRail).getByRole("button", { name: "Files & Git" })).toHaveAttribute("aria-pressed", "true");
+    // Clicking Chat on the persistent rail while already in chat toggles the secondary drawer while keeping the rail fixed
+    fireEvent.click(within(rail).getByRole("button", { name: "Chat" }));
+    expect(screen.getByRole("navigation", { name: "Workbench rail" })).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Workspace sidebar" })).toBeNull();
+    fireEvent.click(within(rail).getByRole("button", { name: "Chat" }));
+    expect(await screen.findByRole("complementary", { name: "Workspace sidebar" })).toBeVisible();
 
-    // Switching directly to Memory keeps the compact rail active and highlights Memory
-    fireEvent.click(within(toolRail).getByRole("button", { name: "Memory" }));
-    const memoryRail = await screen.findByRole("navigation", { name: "Workbench rail" });
-    expect(memoryRail).toBeVisible();
-    expect(within(memoryRail).getByRole("button", { name: "Memory" })).toHaveAttribute("aria-pressed", "true");
+    // Entering Files & Git auto-collapses the secondary sidebar while keeping the leftmost rail permanently visible
+    fireEvent.click(within(rail).getByRole("button", { name: "Files & Git" }));
+    expect(screen.getByRole("navigation", { name: "Workbench rail" })).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Workspace sidebar" })).toBeNull();
+    expect(within(rail).getByRole("button", { name: "Files & Git" })).toHaveAttribute("aria-pressed", "true");
 
-    // Keyboard shortcut '[' still toggles the wide sidebar open and back closed in Memory list view
+    // Switching directly to Memory keeps the rail permanently fixed and highlights Memory
+    fireEvent.click(within(rail).getByRole("button", { name: "Memory" }));
+    expect(screen.getByRole("navigation", { name: "Workbench rail" })).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Workspace sidebar" })).toBeNull();
+    expect(within(rail).getByRole("button", { name: "Memory" })).toHaveAttribute("aria-pressed", "true");
+
+    // Keyboard shortcut '[' still toggles the secondary sidebar open and back closed while rail stays fixed
     fireEvent.keyDown(window, { key: "[" });
-    expect(await screen.findByRole("navigation", { name: "Project views" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Toggle sidebar" })).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Workbench rail" })).toBeVisible();
+    expect(await screen.findByRole("complementary", { name: "Workspace sidebar" })).toBeVisible();
     fireEvent.keyDown(window, { key: "[" });
-    const collapsedAgain = await screen.findByRole("navigation", { name: "Workbench rail" });
-    expect(collapsedAgain).toBeVisible();
+    expect(screen.getByRole("navigation", { name: "Workbench rail" })).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Workspace sidebar" })).toBeNull();
 
-    // Clicking Chat on the compact rail returns to main chat and restores the expanded sidebar
-    fireEvent.click(within(collapsedAgain).getByRole("button", { name: "Chat" }));
-    expect(await screen.findByRole("navigation", { name: "Project views" })).toBeVisible();
-    expect(screen.queryByRole("navigation", { name: "Workbench rail" })).toBeNull();
+    // Clicking Chat on the persistent rail returns to main chat and restores the secondary sidebar
+    fireEvent.click(within(rail).getByRole("button", { name: "Chat" }));
+    expect(screen.getByRole("navigation", { name: "Workbench rail" })).toBeVisible();
+    expect(await screen.findByRole("complementary", { name: "Workspace sidebar" })).toBeVisible();
   });
 });

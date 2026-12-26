@@ -144,6 +144,9 @@
   padding: 8px 0 10px;
   background: transparent;
 }
+.desk-body:has(.desk-side:not([hidden])) > .desk-rail {
+  border-right: 1px solid var(--color-border-subtle);
+}
 .desk-rail-group {
   display: flex;
   flex-direction: column;
@@ -328,7 +331,8 @@
 .desk-mac .desk-rail {
   padding-top: 40px;
 }
-.desk-mac .desk-body:has(> .desk-rail) .desk-tabs {
+.desk-mac .desk-body:has(> .desk-rail) .desk-map-directory .desk-brand,
+.desk-mac .desk-body:has(> .desk-rail):not(:has(.desk-side:not([hidden]))) .desk-tabs {
   padding-left: 34px;
 }
 .desk-search {
@@ -796,10 +800,10 @@
   font-size: 12px;
   color: var(--secondary);
 }
-.desk-mac:not(:has(.desk-side)):not(:has(.desk-rail)) .desk-dual > section:nth-child(1 of :not([hidden])) .desk-bar {
+.desk-mac:not(:has(.desk-side:not([hidden]))):not(:has(.desk-rail)) .desk-dual > section:nth-child(1 of :not([hidden])) .desk-bar {
   padding-left: 76px;
 }
-.desk-mac .desk-body:has(> .desk-rail) .desk-dual > section:nth-child(1 of :not([hidden])) .desk-bar {
+.desk-mac .desk-body:has(> .desk-rail):not(:has(.desk-side:not([hidden]))) .desk-dual > section:nth-child(1 of :not([hidden])) .desk-bar {
   padding-left: 34px;
 }
 @media (max-width: 1180px) {

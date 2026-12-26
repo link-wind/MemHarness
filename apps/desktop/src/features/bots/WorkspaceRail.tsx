@@ -1,11 +1,9 @@
-import { useShallow } from "zustand/react/shallow";
-import { BrainCircuit, GitBranch, Plus, Search, Settings, SunMoon } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 
 import { ActionMenu } from "../../components/ui/ActionMenu";
 import { useEntityEntry } from "../../stores/keyed";
 import { useAttentionStore } from "../../stores/useAttentionStore";
 import { useModalStore } from "../../stores/useModalStore";
-import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { CanvasDirectory } from "./CanvasPanels";
 import { Avatar, Icon, SessionRow } from "./DeskControls";
 import { ProjectPicker } from "./ProjectPicker";
@@ -28,18 +26,11 @@ function BotUnreadDot({ botId, zh }: { botId: string; zh: boolean }) {
 
 export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
   const {
-    view, request, deskTool, showDeskTool, activeRunBySession, zh, t, bot, workers,
-    independent, dual, show, back, busy,
+    view, request, deskTool, activeRunBySession, zh, t, bot, workers,
+    independent, dual, show, back,
   } = desk;
   const { byBot, related, forBot, mine, count, ordered } = desk.model;
-  const { wsConnected, repoStatus, toggleThemeQuick } = useWorkspaceStore(
-    useShallow((s) => ({
-      wsConnected: s.wsConnected,
-      repoStatus: s.repoStatus,
-      toggleThemeQuick: s.toggleThemeQuick,
-    })),
-  );
-  const { openWorkspaceModal, openSettingsModal } = useModalStore.getState();
+  const { openWorkspaceModal } = useModalStore.getState();
 
   const {
     directory, showDirectory, query, setQuery, searchOpen, setSearchOpen,
@@ -65,8 +56,6 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
   );
   const botWorkers = workers.filter((s) => mine.has(s.id));
   const visibleIndependent = independent.filter((s) => match(s.title));
-  const dirtyCount = repoStatus?.dirty_files.length ?? 0;
-  const driftCount = (repoStatus?.stale_code_ref_count ?? 0) + (repoStatus?.missing_code_ref_count ?? 0);
   const canGoBack = Boolean(deskTool || monitor || activeTaskId || taskSource || !main || tools.length > 0);
   const showingSearch = Boolean(searchOpen || search);
 
@@ -83,31 +72,11 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
     }
   }
 
-  const sidebarSettings = (
-    <div className="desk-tools">
-      {(!wsConnected || busy > 0) && (
-        <span className="desk-live-chip" role="status">
-          <i className={"desk-live-dot" + (!wsConnected ? " is-offline" : "")} aria-hidden />
-          {!wsConnected
-            ? t("正在重连", "Reconnecting")
-            : t(`${busy} 运行中`, `${busy} running`)}
-        </span>
-      )}
-      <div className="ml-auto" />
-      <Icon label={t("切换主题", "Toggle theme")} onClick={() => toggleThemeQuick()}>
-        <SunMoon />
-      </Icon>
-      <Icon label={t("设置", "Settings")} onClick={() => openSettingsModal()}>
-        <Settings />
-      </Icon>
-    </div>
-  );
-
   return (
     <>
-      {showDirectory && <CanvasDirectory zh={zh}>{sidebarSettings}</CanvasDirectory>}
+      {showDirectory && <CanvasDirectory zh={zh} />}
       {left && (
-        <aside className="desk-side" hidden={showDirectory}>
+        <aside className="desk-side" hidden={showDirectory} aria-label={t("工作台侧栏", "Workspace sidebar")}>
           <div className="desk-mac-drag" data-tauri-drag-region="" />
           <ProjectPicker
             zh={zh}
@@ -129,33 +98,6 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
               />
             </label>
           )}
-          <nav className="desk-nav" aria-label={t("项目视图", "Project views")}>
-            <button
-              className="desk-row"
-              aria-pressed={deskTool === "canvas"}
-              onClick={() => useWorkspaceStore.getState().openProjectMemoryList()}
-            >
-              <BrainCircuit />
-              <span>{t("项目记忆", "Memory")}</span>
-              {driftCount > 0 && (
-                <i
-                  className="desk-nav-dot is-warn"
-                  aria-hidden
-                  title={t(`${driftCount} 处引用漂移`, `${driftCount} drifted`)}
-                />
-              )}
-            </button>
-            <button
-              className="desk-row"
-              aria-label={t("文件与 Git", "Files & Git")}
-              aria-pressed={deskTool === "files"}
-              onClick={() => showDeskTool("files")}
-            >
-              <GitBranch />
-              <span>{t("文件与 Git", "Files & Git")}</span>
-              <small>{dirtyCount || ""}</small>
-            </button>
-          </nav>
           <div className="desk-list">
             {directory ? (
               <SessionDirectory
@@ -274,7 +216,6 @@ export function WorkspaceRail({ desk }: { desk: DeskNavigation }) {
               </>
             )}
           </div>
-          {sidebarSettings}
         </aside>
       )}
     </>

@@ -77,7 +77,7 @@ function Outline({ zh }: Props) {
   </section>;
 }
 
-export function CanvasDirectory({ zh, children }: Props & { children: ReactNode }) {
+export function CanvasDirectory({ zh, children }: Props & { children?: ReactNode }) {
   const close = useWorkspaceStore(s => s.setLeftSidebarOpen);
   const id = useCanvasStore(s => s.activeCanvasId);
   return <div className="desk-side desk-map-directory">

@@ -251,7 +251,7 @@ function Desktop({ view, request }: { view: BotView; request: Request }) {
       <ComposerBots.Provider value={view}>
       <ComposerCommands.Provider value={actions}>
         <div className="desk-body">
-          {!hasLeft && <CompactRail desk={desk} />}
+          <CompactRail desk={desk} />
           <ResizablePaneShell
             storageId="mc:desk-shell"
             left={hasLeft ? <WorkspaceRail desk={desk} /> : undefined}

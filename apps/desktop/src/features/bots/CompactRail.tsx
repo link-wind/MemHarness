@@ -32,6 +32,10 @@ export function CompactRail({ desk }: { desk: DeskNavigation }) {
   const inChat = !deskTool && !monitor;
 
   function focusChat() {
+    if (inChat) {
+      setLeft((prev) => !prev);
+      return;
+    }
     setMonitor(undefined);
     returnToOrigin();
     setLeft(true);
