@@ -1,5 +1,7 @@
 # MemHarness
 
+> **Archived / Paused (`archive/2026-12-26`)**: This repository is currently archived after the `v0.8.0` desktop stability audit (`8abf112`). Active feature development is paused. See [ARCHIVE.md](ARCHIVE.md) for the archive summary, [docs/desktop-review-8abf112/review.md](docs/desktop-review-8abf112/review.md) ([offline HTML report](docs/desktop-review-8abf112/report.html)) for the full 22-issue audit, and [openspec/changes/desktop-stability-convergence/proposal.md](openspec/changes/desktop-stability-convergence/proposal.md) for the 5-phase stabilization plan if development resumes.
+
 **Flat `CLAUDE.md` files rot as codebases evolve, and unisolated coding agents lose project invariants or silently regress them.** MemHarness (`v0.8`) combines **code-anchored contractual memory** ([MemCanvas](https://github.com/link-wind/MemCanvas), single memory engine backed by `memcanvas.db`), a **deterministic verification harness** (`init` / `audit` / `run --verify` / `memharness-guards` and Desktop Verify Gate `/api/verify/*`), an **isolated multi-CLI execution runtime** (`harness.db`), and a **single-shell desktop workbench**.
 
 > **Version:** `v0.8.0` · **Memory Engine:** `MemCanvas@v0.4.0` (`memcanvas.db`) + Execution Store (`harness.db`) · **License:** Local-first / source-available workspace · **Deep-Dive:** [docs/engineering-deep-dive.md](docs/engineering-deep-dive.md)
