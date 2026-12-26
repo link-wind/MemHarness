@@ -56,36 +56,34 @@ export function MemoryActions({
       preferredCodingAgent: s.preferredCodingAgent,
     })),
   );
-  const { dispatchFocusNonce, dispatchNodeIds, clearDispatchRequest } = useCanvasMissionStore(
-    useShallow((s) => ({
-      dispatchFocusNonce: s.dispatchFocusNonce,
-      dispatchNodeIds: s.dispatchNodeIds,
-      clearDispatchRequest: s.clearDispatchRequest,
-    })),
-  );
+  const dispatchFocusNonce = useCanvasMissionStore((s) => s.dispatchFocusNonce);
 
   const [picked, setPicked] = useMemorySelection();
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [executor, setExecutor] = useState<CodingAgentId>(preferredCodingAgent || "codex");
   const inputRef = useRef<HTMLInputElement>(null);
+  const handledNonceRef = useRef(0);
 
   useEffect(() => {
     setExecutor(preferredCodingAgent || "codex");
   }, [preferredCodingAgent]);
 
   useEffect(() => {
-    if (!dispatchFocusNonce) return;
-    if (dispatchNodeIds.length > 1) {
-      setPicked(dispatchNodeIds);
-    } else if (dispatchNodeIds.length === 1) {
-      setPicked([]);
+    if (!dispatchFocusNonce || dispatchFocusNonce === handledNonceRef.current) return;
+    handledNonceRef.current = dispatchFocusNonce;
+    const mission = useCanvasMissionStore.getState();
+    const requested = mission.dispatchNodeIds;
+    if (requested.length > 1) {
+      setPicked(requested);
+    } else if (requested.length === 1) {
+      setPicked((prev) => (prev.length ? [] : prev));
     }
-    clearDispatchRequest();
+    mission.clearDispatchRequest();
     requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
-  }, [dispatchFocusNonce, dispatchNodeIds, clearDispatchRequest, setPicked]);
+  }, [dispatchFocusNonce, setPicked]);
 
   const nodes = detail?.nodes.filter((n) => n.status === "active") ?? [];
   const highlighted = nodes.find((n) => n.id === selected);

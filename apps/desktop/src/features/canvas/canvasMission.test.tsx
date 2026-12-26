@@ -5,6 +5,9 @@ import { useAgentThreadsStore } from "../../stores/useAgentThreadsStore";
 import { useCanvasMissionStore } from "../../stores/useCanvasMissionStore";
 import { useCanvasStore } from "../../stores/useCanvasStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import { requestNodeDispatch } from "../agents/dispatch";
+import { CanvasAgentPeek } from "../bots/CanvasAgentPeek";
+import type { DeskNavigation } from "../bots/useDeskNavigation";
 import { MemoryActions } from "../memory/MemoryActions";
 import { CanvasActiveAgentsBar } from "./CanvasActiveAgentsBar";
 import { CanvasNodeAgentStrip } from "./CanvasNodeAgentStrip";
@@ -204,5 +207,70 @@ describe("Canvas live agent presence and inline dispatch", () => {
     // User stays on the live canvas and the right-hand Peek Drawer opens automatically
     expect(useWorkspaceStore.getState().deskTool).toBe("canvas");
     expect(useCanvasMissionStore.getState().peekSessionId).toBe("s_new");
+  });
+
+  it("handles repeated requestNodeDispatch triggers without causing an infinite render loop (#185)", async () => {
+    useCanvasStore.setState({ detail: canvasDetail, activeCanvasId: "c1", selectedNodeId: null });
+    useWorkspaceStore.setState({
+      activePage: "bots",
+      deskTool: "canvas",
+      memoryViewMode: "graph",
+      preferredCodingAgent: "codex",
+    });
+
+    render(
+      <MemoryActions
+        task={null}
+        sessionId="s_home"
+        archived={false}
+        zh={false}
+        onDraft={vi.fn()}
+      />,
+    );
+
+    requestNodeDispatch(nodeA);
+    const input = await screen.findByRole("textbox", { name: "Canvas dispatch instruction" });
+    expect(input).toBeVisible();
+    expect(useCanvasMissionStore.getState().dispatchNodeIds).toEqual([]);
+
+    // Triggering again for multi-node batch dispatch also stabilizes cleanly
+    useCanvasMissionStore.getState().requestDispatch(["n_auth", "n_other"]);
+    await waitFor(() => expect(useCanvasMissionStore.getState().dispatchNodeIds).toEqual([]));
+  });
+
+  it("mounts CanvasAgentPeek with live AgentsStage without render loops and closes cleanly", async () => {
+    const s: AgentSession = {
+      id: "s_peek",
+      canvas_id: "c1",
+      title: "Auth Service",
+      executor: "codex",
+      bound_node_ids: ["n_auth"],
+      archived: false,
+      model: "",
+      turn_count: 1,
+      updated_at: "2026-01-01T00:00:00Z",
+    };
+    const loadHistory = vi.fn().mockResolvedValue(undefined);
+    useAgentThreadsStore.setState({ sessionsById: { s_peek: s }, loadHistory });
+    useCanvasStore.setState({ detail: canvasDetail, activeCanvasId: "c1" });
+    useWorkspaceStore.setState({ locale: "en", activePage: "bots", deskTool: "canvas", memoryViewMode: "graph" });
+    useCanvasMissionStore.getState().openPeek("s_peek");
+
+    const openSession = vi.fn();
+    const desk = {
+      t: (_cn: string, en: string) => en,
+      boardId: "c1",
+      plan: { taskForSession: () => undefined },
+      tabs: { openSession },
+    } as unknown as DeskNavigation;
+
+    render(<CanvasAgentPeek desk={desk} sessionId="s_peek" />);
+    const peek = screen.getByRole("complementary", { name: "Live agent peek" });
+    expect(peek).toBeVisible();
+    expect(peek.querySelector(".desk-peek-exec")).toHaveTextContent("Codex");
+    expect(screen.getByRole("button", { name: "Auth Service" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close agent peek" }));
+    expect(useCanvasMissionStore.getState().peekSessionId).toBeNull();
   });
 });

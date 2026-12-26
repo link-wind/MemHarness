@@ -44,8 +44,10 @@ function inboxLabel(item: AgentInboxItem, zh: boolean): string {
 }
 
 function runningLabel(run: ThreadRun | undefined, title: string, zh: boolean): string {
-  const lastStep = run?.liveSteps[run.liveSteps.length - 1];
-  const lastTool = lastStep?.tool_calls[lastStep.tool_calls.length - 1];
+  const steps = run?.liveSteps;
+  const lastStep = steps?.length ? steps[steps.length - 1] : undefined;
+  const calls = lastStep?.tool_calls;
+  const lastTool = calls?.length ? calls[calls.length - 1] : undefined;
   if (lastTool?.name) {
     return zh ? `执行 ${lastTool.name}` : `Running ${lastTool.name}`;
   }
@@ -141,7 +143,7 @@ function collectFromState(
     cache.set(session.id, entry);
     items.push(entry);
   }
-  items.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state]);
+  items.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.sessionId.localeCompare(b.sessionId));
   return items;
 }
 

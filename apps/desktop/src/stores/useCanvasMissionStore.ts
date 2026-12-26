@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { useWorkspaceStore } from "./useWorkspaceStore";
 
+const EMPTY_IDS: string[] = [];
+
 export interface CanvasMissionState {
   peekSessionId: string | null;
   dispatchFocusNonce: number;
@@ -15,28 +17,33 @@ export interface CanvasMissionState {
 export const useCanvasMissionStore = create<CanvasMissionState>((set) => ({
   peekSessionId: null,
   dispatchFocusNonce: 0,
-  dispatchNodeIds: [],
+  dispatchNodeIds: EMPTY_IDS,
   openPeek(sessionId) {
     const ws = useWorkspaceStore.getState();
     if (ws.canvasInspectorOpen) {
       ws.setRightSidebarOpen(false);
     }
-    set({ peekSessionId: sessionId });
+    set((s) => (s.peekSessionId === sessionId ? s : { peekSessionId: sessionId }));
   },
   closePeek() {
-    set({ peekSessionId: null });
+    set((s) => (s.peekSessionId === null ? s : { peekSessionId: null }));
   },
   requestDispatch(nodeIds) {
+    const unique = [...new Set(nodeIds)];
     set((s) => ({
-      dispatchNodeIds: [...new Set(nodeIds)],
+      dispatchNodeIds: unique.length ? unique : EMPTY_IDS,
       dispatchFocusNonce: s.dispatchFocusNonce + 1,
     }));
   },
   clearDispatchRequest() {
-    set({ dispatchNodeIds: [] });
+    set((s) => (s.dispatchNodeIds.length ? { dispatchNodeIds: EMPTY_IDS } : s));
   },
   reset() {
-    set({ peekSessionId: null, dispatchNodeIds: [] });
+    set((s) =>
+      s.peekSessionId === null && s.dispatchNodeIds.length === 0
+        ? s
+        : { peekSessionId: null, dispatchNodeIds: EMPTY_IDS },
+    );
   },
 }));
 
